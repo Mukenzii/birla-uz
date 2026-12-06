@@ -548,7 +548,7 @@ main {
   font-weight: 500;
   letter-spacing: -0.4px;
   display: block;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: proportional-nums;
   white-space: nowrap;
 }
 .metric > small {

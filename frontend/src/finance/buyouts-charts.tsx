@@ -316,6 +316,7 @@ export function Trend({
   );
 }
 export function MoneyFlow({ totals: t }: { totals: Totals }) {
+  const [activeExpense, setActiveExpense] = useState<string | null>(null);
   const expenses = [
     { name: "Себестоимость", value: t.cost },
     { name: "Комиссия Uzum", value: t.commission },
@@ -335,6 +336,7 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
     "#eceef3",
   ];
   const total = expenses.reduce((a, r) => a + r.value, 0);
+  const selectedExpense = expenses.find((e) => e.name === activeExpense);
   return (
     <div className="buy-two-col">
       <section className="card">
@@ -404,6 +406,9 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
                   data={expenses.filter((e) => e.value > 0)}
                   dataKey="value"
                   nameKey="name"
+                  onMouseEnter={(entry) => setActiveExpense(entry.name)}
+                  onMouseLeave={() => setActiveExpense(null)}
+                  onClick={(entry) => setActiveExpense(entry.name)}
                   innerRadius="70%"
                   outerRadius="92%"
                   stroke="white"
@@ -416,7 +421,6 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
                       <Cell key={e.name} fill={colors[expenses.indexOf(e)]} />
                     ))}
                 </Pie>
-                <Tooltip formatter={(v) => money(Number(v)) + " сум"} />
               </PieChart>
             </ResponsiveContainer>
             <div className="buy-donut-label">
@@ -427,14 +431,28 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
           <ul className="buy-expense-legend">
             {expenses.map((e, i) => (
               <li key={e.name}>
-                <span>
-                  <i style={{ background: colors[i] }} />
-                  {e.name}
-                </span>
-                <b>{compact(e.value)}</b>
+                <button
+                  type="button"
+                  className="buy-expense-option"
+                  aria-pressed={activeExpense === e.name}
+                  aria-label={`${e.name}: ${money(e.value)} сум`}
+                  onMouseEnter={() => setActiveExpense(e.name)}
+                  onMouseLeave={() => setActiveExpense(null)}
+                  onFocus={() => setActiveExpense(e.name)}
+                  onBlur={() => setActiveExpense(null)}
+                  onClick={() => setActiveExpense(e.name)}
+                >
+                  <span><i style={{ background: colors[i] }} />{e.name}</span>
+                  <b>{compact(e.value)}</b>
+                </button>
               </li>
             ))}
           </ul>
+        </div>
+        <div className="buy-expense-detail" aria-label="Подробности расходов">
+          <span>{selectedExpense?.name ?? "Все расходы"}</span>
+          <strong>{money(selectedExpense?.value ?? total)} <small>сум</small></strong>
+          <span>{selectedExpense && total ? `${percent(selectedExpense.value / total * 100)} расходов` : "Наведите на сектор или выберите статью"}</span>
         </div>
       </section>
     </div>

@@ -183,9 +183,9 @@
   margin: 12px 0 8px;
   font-size: 28px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: proportional-nums;
   line-height: 1.3;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.4px;
 }
 .buy-metric-value > span {
   font-size: 14px;
@@ -311,12 +311,14 @@
 .buy-settlement strong {
   font-size: 24px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.4px;
 }
 .buy-settlement small {
   font-size: 13px;
   color: var(--muted);
   font-weight: 400;
+  letter-spacing: 0;
 }
 .buy-settlement p {
   grid-column: 1 / -1;
@@ -966,3 +968,41 @@
     font-size: 20px;
   }
 }
+
+/* Expense details stay in the layout; never cover the ring or its total. */
+.buy-expense-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.buy-expense-option:hover,
+.buy-expense-option[aria-pressed="true"] { background: var(--bg); }
+.buy-expense-option > span { display: flex; align-items: center; gap: 8px; }
+.buy-expense-option b { white-space: nowrap; }
+.buy-expense-detail {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.buy-expense-detail > span:last-child { color: var(--muted); font-size: 12px; }
+.buy-expense-detail strong,
+.buy-report-value strong,
+.buy-donut-label strong {
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.4px;
+}
+.buy-expense-detail strong { font-size: 20px; font-weight: 500; }
+.buy-expense-detail small { color: var(--muted); font-size: 14px; font-weight: 400; letter-spacing: 0; }

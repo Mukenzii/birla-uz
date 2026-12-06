@@ -17,7 +17,7 @@ export const initialFilters = (): Filters => ({
   source: "Все",
 });
 export const money = (v: number) =>
-  new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(v);
+  new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(v).replace(/\u00a0/g, "\u202f");
 export const millions = (v: number) =>
   new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(v / 1e6) +
   " млн сум";
