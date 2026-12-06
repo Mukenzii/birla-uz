@@ -41,6 +41,7 @@ PRODUCT_REVISIT = int(os.getenv("FALAQ_PRODUCT_REVISIT_HOURS", "72")) * 3600
 INDEX_REVISIT = 7 * 86400
 GONE_RECHECK = 7 * 86400
 LOW_PRODUCT_QUEUE = 2000
+SHOP_SHARE = max(1, int(os.getenv("FALAQ_SHOP_SHARE", "3")))  # shop pages per product page
 
 
 class CollectError(Exception):
@@ -614,9 +615,10 @@ class Collector:
             self.sleep(self.interval)
             return "sitemap"
 
-        # Manual/watch targets first (priority < 5); otherwise alternate shops and products.
+        # Manual/watch targets first (priority < 5); otherwise mostly shops (each shop page also
+        # yields up to 60 listed products), one product page every SHOP_SHARE+1 turns.
         self.turn += 1
-        order = ("shop", "product") if self.turn % 2 else ("product", "shop")
+        order = ("product", "shop") if self.turn % (SHOP_SHARE + 1) == 0 else ("shop", "product")
         with db() as c:
             target = c.execute("SELECT * FROM pub_targets WHERE next_run<=? AND priority<5 ORDER BY priority,next_run LIMIT 1",
                                (now(),)).fetchone()

@@ -65,6 +65,7 @@ Settings come from environment variables (no `.env` file is loaded automatically
 | `FALAQ_COLLECTOR` | `1` | Public collector worker on/off (it still waits for **Ishga tushirish**) |
 | `FALAQ_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
 | `FALAQ_SHOP_REVISIT_HOURS` / `FALAQ_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
+| `FALAQ_SHOP_SHARE` | `3` | Shop pages fetched per product page |
 | `FALAQ_PLATFORM_ADMINS` | empty | Comma-separated emails allowed to start/pause the collector; empty = any owner in development, nobody in production |
 
 Example:
