@@ -44,4 +44,8 @@ Stop: `launchctl bootout gui/$(id -u)/io.falaq.analytics.prototype`
 Start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.falaq.analytics.prototype.plist`
 This address is local to this Mac and is not an Internet deployment.
 
-Custom controls: store dropdown uses Radix radio-menu; dates use a custom calendar with keyboard navigation, month controls and min/max bounds; returns uses a custom checkbox. No native select/date/checkbox UI. Input focus uses a single brand-blue border without a halo. Active transaction tabs are white with dark text and no shadow.
+Custom controls: store dropdown uses Radix radio-menu; dates use a custom calendar with keyboard navigation, month controls and min/max bounds; returns uses a custom checkbox. No native select/date/checkbox UI. Input focus uses the shared brand-blue outline with a 3px offset. Active transaction tabs are white with dark text and no shadow.
+
+## Shared UI system
+
+The Finance and Buyouts pages now share `ui/`. Open `#/ui-kit` for the live component catalogue; see [UI contracts and tokens](ui/README.md). Run `node src/finance/ui/audit.mjs` to check token usage before building.

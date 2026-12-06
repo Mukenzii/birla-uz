@@ -1,3 +1,6 @@
+import { MetricCard } from "./ui/metric-card";
+import { Card, ChartTooltip } from "./ui/primitives";
+import { Button, Heading } from "./ui/primitives";
 import { useState } from "react";
 import {
   Area,
@@ -92,25 +95,14 @@ export function Metrics({
   return (
     <section className="buy-metrics" aria-label="Основные показатели">
       {metrics.map((m) => (
-        <article className="card buy-metric" key={m.name}>
-          <h2>{m.name}</h2>
-          <div className="buy-metric-value">
-            {m.value}
-            <span>{m.unit}</span>
-          </div>
-          <p>{m.note}</p>
-          {compare && (
-            <span className="buy-delta">
-              {m.change.startsWith("+") ? (
-                <ArrowUp />
-              ) : m.change.startsWith("−") ? (
-                <ArrowDown />
-              ) : null}
-              {m.change}
-              <span>к прошлому периоду</span>
-            </span>
-          )}
-        </article>
+        <MetricCard
+          key={m.name}
+          name={m.name}
+          value={m.value}
+          unit={m.unit}
+          note={m.note}
+          change={compare ? m.change : undefined}
+        />
       ))}
     </section>
   );
@@ -145,10 +137,10 @@ export function Trend({
     (d) => d.current === null || (compare && d.previous === null),
   );
   return (
-    <section className="card buy-trend">
+    <Card as="section" className="buy-trend">
       <div className="buy-section-head">
         <div>
-          <h2>Динамика выкупов и прибыли</h2>
+          <Heading level={2}>Динамика выкупов и прибыли</Heading>
           <p>Как меняется результат в выбранном периоде</p>
         </div>
         <Segments<"days" | "weeks">
@@ -208,7 +200,7 @@ export function Trend({
               tickFormatter={shortDate}
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 12, fill: "var(--muted)" }}
+              tick={{ fontSize: "var(--text-caption)", fill: "var(--muted)" }}
               minTickGap={32}
             />
             <YAxis
@@ -217,7 +209,7 @@ export function Trend({
               }
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 12, fill: "var(--muted)" }}
+              tick={{ fontSize: "var(--text-caption)", fill: "var(--muted)" }}
               width={66}
             />
             <Tooltip
@@ -225,7 +217,7 @@ export function Trend({
                 if (!active || !payload?.length) return null;
                 const d = payload[0].payload;
                 return (
-                  <div className="chart-tooltip">
+                  <ChartTooltip>
                     <b>
                       {shortDate(d.date)}
                       {step === "weeks" ? ` — ${shortDate(d.until)}` : ""}
@@ -248,7 +240,7 @@ export function Trend({
                         </strong>
                       </span>
                     )}
-                  </div>
+                  </ChartTooltip>
                 );
               }}
             />
@@ -267,7 +259,7 @@ export function Trend({
                 type="monotone"
                 dataKey="previous"
                 name="Предыдущий период"
-                stroke="#9099ab"
+                stroke="var(--color-chart-previous)"
                 strokeWidth={1.5}
                 strokeDasharray="5 5"
                 dot={false}
@@ -312,11 +304,10 @@ export function Trend({
           </table>
         </div>
       </details>
-    </section>
+    </Card>
   );
 }
 export function MoneyFlow({ totals: t }: { totals: Totals }) {
-  const [activeExpense, setActiveExpense] = useState<string | null>(null);
   const expenses = [
     { name: "Себестоимость", value: t.cost },
     { name: "Комиссия Uzum", value: t.commission },
@@ -327,22 +318,21 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
     { name: "Налог", value: t.tax },
   ];
   const colors = [
-    "#0166FF",
-    "#5c92f5",
-    "#91b7fa",
-    "#bbc9df",
-    "#cbd2de",
-    "#dde2eb",
-    "#eceef3",
+    "var(--color-brand)",
+    "var(--color-chart-2)",
+    "var(--color-chart-3)",
+    "var(--color-chart-4)",
+    "var(--color-chart-5)",
+    "var(--color-chart-6)",
+    "var(--color-chart-7)",
   ];
   const total = expenses.reduce((a, r) => a + r.value, 0);
-  const selectedExpense = expenses.find((e) => e.name === activeExpense);
   return (
     <div className="buy-two-col">
-      <section className="card">
+      <Card as="section" className="">
         <div className="buy-section-head">
           <div>
-            <h2>От выручки к прибыли</h2>
+            <Heading level={2}>От выручки к прибыли</Heading>
             <p>Что остаётся после всех расходов</p>
           </div>
         </div>
@@ -381,11 +371,11 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
         <p className="buy-note">
           Выплата — ещё не прибыль. Себестоимость и налог учитываются отдельно.
         </p>
-      </section>
-      <section className="card">
+      </Card>
+      <Card as="section" className="">
         <div className="buy-section-head">
           <div>
-            <h2>Структура расходов</h2>
+            <Heading level={2}>Структура расходов</Heading>
             <p>
               {t.missing
                 ? "Неполный расчёт: не вся себестоимость заполнена"
@@ -406,12 +396,9 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
                   data={expenses.filter((e) => e.value > 0)}
                   dataKey="value"
                   nameKey="name"
-                  onMouseEnter={(entry) => setActiveExpense(entry.name)}
-                  onMouseLeave={() => setActiveExpense(null)}
-                  onClick={(entry) => setActiveExpense(entry.name)}
                   innerRadius="70%"
                   outerRadius="92%"
-                  stroke="white"
+                  stroke="var(--color-surface)"
                   strokeWidth={3}
                   isAnimationActive={false}
                 >
@@ -421,6 +408,17 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
                       <Cell key={e.name} fill={colors[expenses.indexOf(e)]} />
                     ))}
                 </Pie>
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    return (
+                      <ChartTooltip>
+                        <b>{payload[0].name}</b>
+                        <strong>{money(Number(payload[0].value))} сум</strong>
+                      </ChartTooltip>
+                    );
+                  }}
+                />
               </PieChart>
             </ResponsiveContainer>
             <div className="buy-donut-label">
@@ -431,30 +429,16 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
           <ul className="buy-expense-legend">
             {expenses.map((e, i) => (
               <li key={e.name}>
-                <button
-                  type="button"
-                  className="buy-expense-option"
-                  aria-pressed={activeExpense === e.name}
-                  aria-label={`${e.name}: ${money(e.value)} сум`}
-                  onMouseEnter={() => setActiveExpense(e.name)}
-                  onMouseLeave={() => setActiveExpense(null)}
-                  onFocus={() => setActiveExpense(e.name)}
-                  onBlur={() => setActiveExpense(null)}
-                  onClick={() => setActiveExpense(e.name)}
-                >
-                  <span><i style={{ background: colors[i] }} />{e.name}</span>
-                  <b>{compact(e.value)}</b>
-                </button>
+                <span>
+                  <i style={{ background: colors[i] }} />
+                  {e.name}
+                </span>
+                <b aria-label={`${money(e.value)} сум`}>{compact(e.value)}</b>
               </li>
             ))}
           </ul>
         </div>
-        <div className="buy-expense-detail" aria-label="Подробности расходов">
-          <span>{selectedExpense?.name ?? "Все расходы"}</span>
-          <strong>{money(selectedExpense?.value ?? total)} <small>сум</small></strong>
-          <span>{selectedExpense && total ? `${percent(selectedExpense.value / total * 100)} расходов` : "Наведите на сектор или выберите статью"}</span>
-        </div>
-      </section>
+      </Card>
     </div>
   );
 }

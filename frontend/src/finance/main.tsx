@@ -1,3 +1,7 @@
+import UICatalog from "./ui/catalog";
+import { Card, ChartTooltip } from "./ui/primitives";
+import { Segments } from "./ui/segments";
+import { Button, Input, Heading } from "./ui/primitives";
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -5,6 +9,7 @@ import {
   ChartNoAxesCombined,
   Wallet,
   ShoppingBag,
+  Blocks,
   Package,
   Store,
   Users,
@@ -58,22 +63,32 @@ import { StoreSelect, DatePicker } from "./controls";
 import "./style.css";
 import BuyoutsPage from "./buyouts";
 
+type Page = "finance" | "buyouts" | "ui-kit";
+const pageFromHash = (): Page =>
+  location.hash === "#/ui-kit"
+    ? "ui-kit"
+    : location.hash === "#/buyouts"
+      ? "buyouts"
+      : "finance";
+const pageTitles: Record<Page, string> = {
+  finance: "Финансы",
+  buyouts: "Выкупы и прибыль",
+  "ui-kit": "UI-кит",
+};
 function App() {
-  const [page, setPage] = useState(() =>
-    location.hash === "#/buyouts" ? "buyouts" : "finance",
-  );
+  const [page, setPage] = useState<Page>(pageFromHash);
   useEffect(() => {
     const sync = () => {
-      setPage(location.hash === "#/buyouts" ? "buyouts" : "finance");
+      setPage(pageFromHash());
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   useEffect(() => {
-    document.title = `${page === "buyouts" ? "Выкупы и прибыль" : "Финансы"} · Birla`;
+    document.title = `${pageTitles[page]} · Birla`;
   }, [page]);
-  function navigate(next: "finance" | "buyouts") {
+  function navigate(next: Page) {
     setPage(next);
     location.hash = "/" + next;
     setMobile(false);
@@ -217,36 +232,36 @@ function App() {
         />
       </div>
       <nav aria-label="Основная навигация">
-        <button onClick={() => jump("forecast")}>
+        <Button onClick={() => jump("forecast")}>
           <LayoutDashboard />
           Обзор
-        </button>
-        <button onClick={() => jump("transactions", "sales")}>
+        </Button>
+        <Button onClick={() => jump("transactions", "sales")}>
           <ChartNoAxesCombined />
           Аналитика
-        </button>
-        <button
+        </Button>
+        <Button
           className={page === "finance" ? "selected" : ""}
           aria-current={page === "finance" ? "page" : undefined}
           onClick={() => navigate("finance")}
         >
           <Wallet />
           Финансы
-        </button>
-        <button
+        </Button>
+        <Button
           className={page === "buyouts" ? "selected" : ""}
           aria-current={page === "buyouts" ? "page" : undefined}
           onClick={() => navigate("buyouts")}
         >
           <ShoppingBag />
           Выкупы и прибыль
-        </button>
-        <button onClick={() => jump("transactions", "sales")}>
+        </Button>
+        <Button onClick={() => jump("transactions", "sales")}>
           <Package />
           Товары
-        </button>
+        </Button>
         <div className="nav-divider" />
-        <button
+        <Button
           onClick={() => {
             setHelp("Магазины");
             setMobile(false);
@@ -254,8 +269,8 @@ function App() {
         >
           <Store />
           Магазины
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => {
             setHelp("Рабочее пространство");
             setMobile(false);
@@ -263,9 +278,9 @@ function App() {
         >
           <Users />
           Команда
-        </button>
+        </Button>
         <div className="nav-divider" />
-        <button
+        <Button
           onClick={() => {
             setHelp("Настройки прототипа");
             setMobile(false);
@@ -273,8 +288,8 @@ function App() {
         >
           <Settings />
           Настройки
-        </button>
-        <button
+        </Button>
+        <Button
           onClick={() => {
             setHelp("Как работает этот экран");
             setMobile(false);
@@ -282,7 +297,15 @@ function App() {
         >
           <CircleHelp />
           Помощь
-        </button>
+        </Button>
+        <Button
+          className={page === "ui-kit" ? "selected" : ""}
+          aria-current={page === "ui-kit" ? "page" : undefined}
+          onClick={() => navigate("ui-kit")}
+        >
+          <Blocks />
+          UI-кит
+        </Button>
       </nav>
       <div className="nav-foot">
         <span>RU · Русский</span>
@@ -317,41 +340,42 @@ function App() {
       </Modal>
       <main id="main" tabIndex={-1}>
         <header className="topbar">
-          <button
+          <Button
             className="mobile-menu icon-button"
             aria-label="Открыть меню"
             onClick={() => setMobile(true)}
           >
             <Menu />
-          </button>
+          </Button>
           <span className="breadcrumb">
-            Рабочее пространство <ChevronRight />{" "}
-            <b>{page === "buyouts" ? "Выкупы и прибыль" : "Финансы"}</b>
+            Рабочее пространство <ChevronRight /> <b>{pageTitles[page]}</b>
           </span>
           <div className="account">
-            <button
+            <Button
               className="company"
               onClick={() => setHelp("Рабочее пространство")}
             >
               <Store /> Falaq Nashr <ChevronDown />
-            </button>
-            <button
+            </Button>
+            <Button
               className="avatar"
               aria-label="Профиль рабочего пространства"
               onClick={() => setHelp("Рабочее пространство")}
             >
               FN
-            </button>
+            </Button>
           </div>
         </header>
-        {page === "buyouts" ? (
+        {page === "ui-kit" ? (
+          <UICatalog />
+        ) : page === "buyouts" ? (
           <BuyoutsPage />
         ) : (
           <>
-            <section className="card page-heading">
+            <Card as="section" className="page-heading">
               <div className="heading-row">
                 <div>
-                  <h1>Финансы</h1>
+                  <Heading level={1}>Финансы</Heading>
                   <p>Продажи, комиссии и оплата услуг — в одном месте</p>
                 </div>
                 <span className="demo-badge">
@@ -360,7 +384,7 @@ function App() {
                 </span>
               </div>
               <div className="toolbar">
-                <button
+                <Button
                   className="outline"
                   onClick={() => {
                     setDraftRange(range);
@@ -370,25 +394,25 @@ function App() {
                   <CalendarDays />
                   {rangeText(range)}
                   <ChevronDown />
-                </button>
+                </Button>
                 <StoreSelect value={shop} onChange={setShop} />
                 <span className="toolbar-note">
                   История операций за выбранный период
                 </span>
               </div>
-            </section>
-            <section className="card forecast" id="forecast">
+            </Card>
+            <Card as="section" className="forecast" id="forecast">
               <div className="section-heading">
                 <div>
-                  <h2>Прогноз денег</h2>
+                  <Heading level={2}>Прогноз денег</Heading>
                   <p>Ожидаемые выплаты Uzum на ближайшие 14 дней</p>
                 </div>
-                <button
+                <Button
                   className="text-button"
                   onClick={() => setHelp("Как считается прогноз")}
                 >
                   Как считается прогноз <ArrowUpRight />
-                </button>
+                </Button>
               </div>
               <div className="metrics">
                 <Metric
@@ -414,7 +438,7 @@ function App() {
                 />
               </div>
               <div className="chart-top">
-                <h3>Выплаты по дням</h3>
+                <Heading level={3}>Выплаты по дням</Heading>
                 <div className="legend">
                   <span>
                     <i />
@@ -449,14 +473,17 @@ function App() {
                   >
                     <CartesianGrid
                       vertical={false}
-                      stroke="#eceef2"
+                      stroke="var(--color-surface-hover)"
                       strokeDasharray="4 5"
                     />
                     <XAxis
                       dataKey="label"
                       tickLine={false}
                       axisLine={false}
-                      tick={{ fontSize: 12, fill: "#767985" }}
+                      tick={{
+                        fontSize: "var(--text-caption)",
+                        fill: "var(--color-muted)",
+                      }}
                       interval="preserveStartEnd"
                       minTickGap={12}
                       dy={8}
@@ -464,17 +491,20 @@ function App() {
                     <YAxis
                       tickLine={false}
                       axisLine={false}
-                      tick={{ fontSize: 12, fill: "#767985" }}
+                      tick={{
+                        fontSize: "var(--text-caption)",
+                        fill: "var(--color-muted)",
+                      }}
                       tickFormatter={(v) => (v === 0 ? "0" : v / 1e6 + " млн")}
                       width={64}
                     />
                     <Tooltip
-                      cursor={{ fill: "#f5f6f8", radius: 8 }}
+                      cursor={{ fill: "var(--color-canvas)", radius: 8 }}
                       content={({ active, payload }) => {
                         if (!active || !payload?.length) return null;
                         const d = payload[0].payload;
                         return (
-                          <div className="chart-tooltip">
+                          <ChartTooltip>
                             <b>{shortDate(d.date)}</b>
                             <span>
                               По выданным:{" "}
@@ -487,7 +517,7 @@ function App() {
                               Всего{" "}
                               <b>{money(d.confirmed + d.estimated)} сум</b>
                             </div>
-                          </div>
+                          </ChartTooltip>
                         );
                       }}
                     />
@@ -531,12 +561,12 @@ function App() {
                   </div>
                 </details>
               </div>
-            </section>
+            </Card>
             <div className="calculator-grid">
-              <section className="card calculator">
+              <Card as="section" className="calculator">
                 <div className="section-heading">
                   <div>
-                    <h2>Хватит ли на закупку?</h2>
+                    <Heading level={2}>Хватит ли на закупку?</Heading>
                     <p>Проверьте бюджет с учётом ожидаемых выплат</p>
                   </div>
                   <span className="calculator-icon">
@@ -547,7 +577,7 @@ function App() {
                   <label>
                     Сейчас на счёте
                     <div className="money-input">
-                      <input
+                      <Input
                         aria-label="Сейчас на счёте"
                         type="number"
                         min="0"
@@ -570,7 +600,7 @@ function App() {
                   <label>
                     Сумма закупки
                     <div className="money-input">
-                      <input
+                      <Input
                         aria-label="Сумма закупки"
                         type="number"
                         min="0"
@@ -631,10 +661,10 @@ function App() {
                   Расчёт сохранён в этом браузере · учитываются выплаты
                   выбранного магазина
                 </small>
-              </section>
-              <section className="card help-card">
+              </Card>
+              <Card as="section" className="help-card">
                 <span className="eyebrow">ПОЛЕЗНО ЗНАТЬ</span>
-                <h2>О выплатах</h2>
+                <Heading level={2}>О выплатах</Heading>
                 <p>
                   В модели Sellerman деньги становятся доступны через 10 дней
                   после выдачи заказа покупателю.
@@ -644,40 +674,31 @@ function App() {
                   "Как учитываются возвраты?",
                   "Что означает «К выводу»?",
                 ].map((t) => (
-                  <button
+                  <Button
                     className="text-button"
                     key={t}
                     onClick={() => setHelp(t)}
                   >
                     {t}
                     <ArrowUpRight />
-                  </button>
+                  </Button>
                 ))}
-              </section>
+              </Card>
             </div>
-            <section className="card transactions" id="transactions">
-              <div className="tabs" role="tablist" aria-label="Вид операций">
-                {(["sales", "expenses"] as const).map((t) => (
-                  <button
-                    role="tab"
-                    id={t + "-tab"}
-                    aria-controls="transaction-panel"
-                    aria-selected={tab === t}
-                    className={tab === t ? "active" : ""}
-                    key={t}
-                    onClick={() => setTab(t)}
-                    onKeyDown={(e) => {
-                      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-                        const next = t === "sales" ? "expenses" : "sales";
-                        setTab(next);
-                        document.getElementById(next + "-tab")?.focus();
-                      }
-                    }}
-                  >
-                    {t === "sales" ? "Продажи" : "Оплата услуг"}
-                  </button>
-                ))}
-              </div>
+            <Card as="section" className="transactions" id="transactions">
+              <Segments<"sales" | "expenses">
+                tabs
+                label="Вид операций"
+                value={tab}
+                items={
+                  [
+                    ["sales", "Продажи"],
+                    ["expenses", "Оплата услуг"],
+                  ] as const
+                }
+                onChange={setTab}
+                panelId="transaction-panel"
+              />
               <div
                 role="tabpanel"
                 id="transaction-panel"
@@ -685,18 +706,18 @@ function App() {
               >
                 <div className="section-heading table-heading">
                   <div>
-                    <h2>
+                    <Heading level={2}>
                       {tab === "sales"
                         ? "Детализация продаж"
                         : "Операции по услугам"}
-                    </h2>
+                    </Heading>
                     <p>
                       {rangeText(filter)} ·{" "}
                       {shop === "all" ? "Все магазины" : shop}
                     </p>
                   </div>
                   <div className="table-actions">
-                    <button
+                    <Button
                       className="outline"
                       onClick={exportRows}
                       disabled={
@@ -705,11 +726,11 @@ function App() {
                     >
                       <Download />
                       CSV
-                    </button>
-                    <button onClick={() => setFilterOpen(true)}>
+                    </Button>
+                    <Button onClick={() => setFilterOpen(true)}>
                       <SlidersHorizontal />
                       Фильтр
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 <div className="filter-chips">
@@ -725,12 +746,12 @@ function App() {
                         ? "Все источники оплаты"
                         : filter.source}
                   </span>
-                  <button
+                  <Button
                     className="text-button"
                     onClick={() => setFilter({ ...initialFilters(), ...range })}
                   >
                     Сбросить
-                  </button>
+                  </Button>
                 </div>
                 <TableSection
                   key={tab}
@@ -740,18 +761,18 @@ function App() {
                   onDetail={setDetail}
                 />
               </div>
-            </section>
+            </Card>
           </>
         )}
         <footer className="page-footer">
           <span>Falaq Analytics</span>
           <span>Демонстрационные данные · не финансовый отчёт</span>
-          <button
+          <Button
             className="text-button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           >
             Наверх ↑
-          </button>
+          </Button>
         </footer>
       </main>
       <FilterDialog
@@ -782,7 +803,7 @@ function App() {
             ["Этот месяц", "2026-12-01"],
             ["Ноябрь", "2026-11-01"],
           ].map(([name, from]) => (
-            <button
+            <Button
               key={name}
               onClick={() =>
                 setDraftRange({
@@ -792,7 +813,7 @@ function App() {
               }
             >
               {name}
-            </button>
+            </Button>
           ))}
         </div>
         {!validRange(draftRange) && (
@@ -801,14 +822,14 @@ function App() {
           </p>
         )}
         <div className="modal-actions">
-          <button onClick={() => setPeriodOpen(false)}>Отмена</button>
-          <button
+          <Button onClick={() => setPeriodOpen(false)}>Отмена</Button>
+          <Button
             className="primary"
             disabled={!validRange(draftRange)}
             onClick={() => applyRange(draftRange)}
           >
             Применить
-          </button>
+          </Button>
         </div>
       </Modal>
       <Modal
@@ -822,7 +843,9 @@ function App() {
               <Check />
               {detail.status}
             </span>
-            <h3 className="detail-title">{detail.title}</h3>
+            <Heading level={3} className="detail-title">
+              {detail.title}
+            </Heading>
             <dl className="detail-list">
               {[
                 ["Номер оплаты", detail.id],
@@ -908,11 +931,11 @@ function Help({
         </p>
         <div className="store-list">
           {["all", ...SHOPS].map((s) => (
-            <button key={s} onClick={() => onShop(s)}>
+            <Button key={s} onClick={() => onShop(s)}>
               <Store />
               <span>{s === "all" ? "Все магазины" : s}</span>
               <ChevronRight />
-            </button>
+            </Button>
           ))}
         </div>
       </>
@@ -924,9 +947,9 @@ function Help({
           Калькулятор сохраняется локально. Все числа демонстрационные,
           подключение к маркетплейсу не требуется.
         </p>
-        <button className="primary" onClick={onReset}>
+        <Button className="primary" onClick={onReset}>
           Сбросить настройки и расчёт
-        </button>
+        </Button>
       </>
     );
   const copy: Record<string, string> = {

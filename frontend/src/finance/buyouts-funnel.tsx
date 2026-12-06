@@ -1,3 +1,5 @@
+import { Card } from "./ui/primitives";
+import { Button, Heading } from "./ui/primitives";
 import { useState } from "react";
 import { ArrowRight, PackageCheck, Truck, CircleX, Undo2 } from "lucide-react";
 import { Modal } from "./parts";
@@ -58,10 +60,10 @@ export function Funnel({ rows }: { rows: Order[] }) {
       }, {}),
   );
   return (
-    <section className="card">
+    <Card as="section" className="">
       <div className="buy-section-head">
         <div>
-          <h2>От заказа к выкупу</h2>
+          <Heading level={2}>От заказа к выкупу</Heading>
           <p>В пути — не значит потеряно</p>
         </div>
         <Segments<"items" | "orders">
@@ -98,30 +100,30 @@ export function Funnel({ rows }: { rows: Order[] }) {
       </div>
       <div className="buy-funnel-bottom">
         <div className="buy-losses">
-          <button onClick={() => setDetail("cancelled")}>
+          <Button onClick={() => setDetail("cancelled")}>
             <CircleX />
             <span>
               Отменено<strong>{money(count(["cancelled"]))}</strong>
             </span>
             <ArrowRight />
-          </button>
-          <button onClick={() => setDetail("returned")}>
+          </Button>
+          <Button onClick={() => setDetail("returned")}>
             <Undo2 />
             <span>
               Возвращено<strong>{money(count(["returned"]))}</strong>
             </span>
             <ArrowRight />
-          </button>
-          <button onClick={() => setDetail("transit")}>
+          </Button>
+          <Button onClick={() => setDetail("transit")}>
             <Truck />
             <span>
               В пути<strong>{money(count(["transit"]))}</strong>
             </span>
             <ArrowRight />
-          </button>
+          </Button>
         </div>
         <div className="buy-reasons">
-          <h3>Причины невыкупа</h3>
+          <Heading level={3}>Причины невыкупа</Heading>
           {reasons.length ? (
             reasons.map(([reason, n]) => (
               <div key={reason}>
@@ -167,7 +169,7 @@ export function Funnel({ rows }: { rows: Order[] }) {
           )}
         </div>
       </Modal>
-    </section>
+    </Card>
   );
 }
 export function Insights({
@@ -218,7 +220,7 @@ export function Insights({
   return (
     <section className="buy-insights" aria-label="Подсказки по товарам">
       {cards.map((c) => (
-        <button
+        <Button
           className="card buy-insight"
           key={c.label}
           onClick={() => onSelect(c.p.id)}
@@ -230,7 +232,7 @@ export function Insights({
           </span>
           <strong>{c.p.title}</strong>
           <span>{c.note}</span>
-        </button>
+        </Button>
       ))}
     </section>
   );

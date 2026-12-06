@@ -1,3 +1,5 @@
+import { Card } from "./ui/primitives";
+import { Button, Input, Heading } from "./ui/primitives";
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -162,10 +164,10 @@ export default function BuyoutsPage() {
   }
   return (
     <div className="buyouts-page">
-      <section className="card page-heading">
+      <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <h1>Выкупы и прибыль</h1>
+            <Heading level={1}>Выкупы и прибыль</Heading>
             <p>От заказов к реальному результату магазина</p>
           </div>
           <div className="buy-inline">
@@ -173,25 +175,25 @@ export default function BuyoutsPage() {
               <i />
               Демо-данные
             </span>
-            <button
+            <Button
               className="icon-button"
               aria-label="Как считается отчёт"
               onClick={() => setHelp(true)}
             >
               <CircleHelp />
-            </button>
-            <button
+            </Button>
+            <Button
               className="primary"
               onClick={downloadReport}
               disabled={!rows.length}
             >
               <Download />
               Скачать отчёт
-            </button>
+            </Button>
           </div>
         </div>
         <div className="toolbar buy-filters">
-          <button
+          <Button
             className="outline"
             aria-haspopup="dialog"
             aria-expanded={periodOpen}
@@ -203,7 +205,7 @@ export default function BuyoutsPage() {
             <CalendarDays />
             {periodText(range)}
             <ChevronDown />
-          </button>
+          </Button>
           <StoreSelect value={shop} onChange={setShop} />
           <Choice
             label="Сравнение"
@@ -214,7 +216,7 @@ export default function BuyoutsPage() {
             ]}
             onChange={setCompare}
           />
-          <button
+          <Button
             aria-expanded={extra}
             aria-controls="buy-extra-filters"
             onClick={() => setExtra(!extra)}
@@ -224,7 +226,7 @@ export default function BuyoutsPage() {
             {activeCount > 0 && (
               <span className="buy-count">{activeCount}</span>
             )}
-          </button>
+          </Button>
         </div>
         <div
           className="buy-presets"
@@ -232,20 +234,20 @@ export default function BuyoutsPage() {
           aria-label="Быстрый выбор периода"
         >
           {PRESETS.map(([key, label]) => (
-            <button
+            <Button
               key={key}
               className={preset === key ? "is-selected" : ""}
               aria-pressed={preset === key}
               onClick={() => choosePeriod(key)}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="buy-filter-bottom">
           <label className="search-input">
             <Search />
-            <input
+            <Input
               aria-label="Поиск выкупов по товару или SKU"
               type="search"
               placeholder="Название товара или SKU"
@@ -265,10 +267,10 @@ export default function BuyoutsPage() {
               ]}
             />
           </div>
-          <button className="text-button buy-reset" onClick={reset}>
+          <Button className="text-button buy-reset" onClick={reset}>
             <RotateCcw />
             Сбросить
-          </button>
+          </Button>
         </div>
         {extra && (
           <div className="buy-extra-filters" id="buy-extra-filters">
@@ -308,25 +310,25 @@ export default function BuyoutsPage() {
             />
           </div>
         )}
-      </section>
+      </Card>
       <div className="buy-status">
         <span>
           {totals.missing ? <Info /> : <Check />}
           {totals.units
             ? `Себестоимость заполнена для ${percent(((totals.units - totals.missing) / totals.units) * 100)} выкупленных товаров`
             : "В выбранной выборке пока нет выкупов"}
-          <button className="text-button" onClick={() => setEditor(true)}>
+          <Button className="text-button" onClick={() => setEditor(true)}>
             Изменить
-          </button>
+          </Button>
         </span>
         <span>Демо на 7 декабря 2026 · Ташкент</span>
       </div>
       {notice && (
         <div className="buy-notice" role="status">
           {notice}
-          <button className="text-button" onClick={() => setNotice("")}>
+          <Button className="text-button" onClick={() => setNotice("")}>
             Скрыть
-          </button>
+          </Button>
         </div>
       )}
       {totals.missing > 0 && (
@@ -337,12 +339,12 @@ export default function BuyoutsPage() {
         </div>
       )}
       {!rows.length && (
-        <div className="card buy-empty" role="status">
+        <Card as="div" className="buy-empty" role="status">
           <Search />
-          <h2>Заказов не найдено</h2>
+          <Heading level={2}>Заказов не найдено</Heading>
           <p>Попробуйте другой период, магазин или название товара.</p>
-          <button onClick={reset}>Сбросить все фильтры</button>
-        </div>
+          <Button onClick={reset}>Сбросить все фильтры</Button>
+        </Card>
       )}
       <Metrics
         totals={totals}
@@ -356,7 +358,7 @@ export default function BuyoutsPage() {
         </p>
       )}
       <Trend query={query} costs={costs} compare={compare === "previous"} />
-      <div className="card buy-settlement">
+      <Card as="div" className="buy-settlement">
         <div>
           <span>К выплате после удержаний</span>
           <strong>
@@ -379,7 +381,7 @@ export default function BuyoutsPage() {
           В демо деньги доступны через 10 дней после получения заказа. Это
           модель, а не баланс кабинета Uzum.
         </p>
-      </div>
+      </Card>
       <MoneyFlow totals={totals} />
       <Funnel rows={rows} />
       <Insights
@@ -399,9 +401,9 @@ export default function BuyoutsPage() {
         focus={focused}
         onFocus={setFocused}
       />
-      <section className="card buy-report">
+      <Card as="section" className="buy-report">
         <div>
-          <h2>Итог за период</h2>
+          <Heading level={2}>Итог за период</Heading>
           <p>
             {periodText(range)} · {shop === "all" ? "Все магазины" : shop}
           </p>
@@ -419,20 +421,20 @@ export default function BuyoutsPage() {
           </strong>
         </div>
         <div className="buy-inline">
-          <button className="outline" onClick={() => window.print()}>
+          <Button className="outline" onClick={() => window.print()}>
             <FileText />
             Печать / PDF
-          </button>
-          <button
+          </Button>
+          <Button
             className="primary"
             onClick={downloadReport}
             disabled={!rows.length}
           >
             <Download />
             CSV для Excel
-          </button>
+          </Button>
         </div>
-      </section>
+      </Card>
       <Modal
         open={periodOpen}
         onClose={() => setPeriodOpen(false)}
@@ -464,8 +466,8 @@ export default function BuyoutsPage() {
           </div>
         </div>
         <div className="modal-actions">
-          <button onClick={() => setPeriodOpen(false)}>Отмена</button>
-          <button
+          <Button onClick={() => setPeriodOpen(false)}>Отмена</Button>
+          <Button
             className="primary"
             disabled={!validRange}
             onClick={() => {
@@ -475,7 +477,7 @@ export default function BuyoutsPage() {
             }}
           >
             Применить
-          </button>
+          </Button>
         </div>
       </Modal>
       <Modal

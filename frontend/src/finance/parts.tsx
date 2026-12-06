@@ -1,3 +1,6 @@
+import { Button, Input, Heading } from "./ui/primitives";
+import { Modal } from "./ui/dialog";
+export { Modal } from "./ui/dialog";
 import { DatePicker, CustomCheckbox } from "./controls";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -25,69 +28,6 @@ import {
   type Expense,
 } from "./data";
 
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-  className = "",
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open) {
-      const previous = document.activeElement as HTMLElement | null;
-      dialog.showModal();
-      const overflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        dialog.close();
-        document.body.style.overflow = overflow;
-        previous?.focus();
-      };
-    }
-  }, [open]);
-  return (
-    <dialog
-      className={"modal " + className}
-      ref={ref}
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault();
-        close.current();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          const r = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < r.left ||
-            e.clientX > r.right ||
-            e.clientY < r.top ||
-            e.clientY > r.bottom
-          )
-            onClose();
-        }
-      }}
-    >
-      <div className="modal-header">
-        <h2>{title}</h2>
-        <button className="icon-button" aria-label="Закрыть" onClick={onClose}>
-          <X />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
 export function RangeFields({
   value,
   onChange,
@@ -171,7 +111,7 @@ export function FilterDialog({
         />
         <div className="presets">
           {presets.map(([label, from]) => (
-            <button
+            <Button
               type="button"
               key={label}
               className={
@@ -189,7 +129,7 @@ export function FilterDialog({
               }
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         {tab === "sales" ? (
@@ -204,7 +144,7 @@ export function FilterDialog({
             <legend>Источник оплаты</legend>
             <div className="presets">
               {SOURCES.map((s) => (
-                <button
+                <Button
                   type="button"
                   key={s}
                   aria-pressed={draft.source === s}
@@ -212,7 +152,7 @@ export function FilterDialog({
                   onClick={() => setDraft({ ...draft, source: s })}
                 >
                   {s}
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
@@ -224,19 +164,19 @@ export function FilterDialog({
           </p>
         )}
         <div className="modal-actions">
-          <button
+          <Button
             type="button"
             onClick={() => setDraft({ ...initialFilters(), ...globalRange })}
           >
             Очистить
-          </button>
-          <button
+          </Button>
+          <Button
             className="primary"
             type="submit"
             disabled={!validRange(draft)}
           >
             Применить
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>
@@ -283,7 +223,7 @@ export function TableSection({
       <div className="search-row">
         <label className="search-input">
           <Search />
-          <input
+          <Input
             type="search"
             aria-label={saleMode ? "Поиск продаж" : "Поиск услуг"}
             placeholder={
@@ -318,13 +258,13 @@ export function TableSection({
           <thead>
             <tr>
               <th aria-sort={ascending ? "ascending" : "descending"}>
-                <button
+                <Button
                   className="sort-button"
                   onClick={() => setAscending((v) => !v)}
                 >
                   {saleMode ? "Создан, UZB" : "Дата оплаты"}
                   <ArrowUpDown />
-                </button>
+                </Button>
               </th>
               {(saleMode
                 ? [
@@ -370,10 +310,10 @@ export function TableSection({
         {!rows.length && (
           <div className="empty-state" role="status">
             <SearchX />
-            <h3>Операции не найдены</h3>
+            <Heading level={3}>Операции не найдены</Heading>
             <p>Попробуйте другой период, магазин или поисковый запрос.</p>
             {query && (
-              <button onClick={() => setQuery("")}>Очистить поиск</button>
+              <Button onClick={() => setQuery("")}>Очистить поиск</Button>
             )}
           </div>
         )}
@@ -391,13 +331,13 @@ export function TableSection({
           <span className="currency-note">· суммы в UZS</span>
         </span>
         <nav className="pagination" aria-label="Страницы таблицы">
-          <button
+          <Button
             aria-label="Предыдущая страница"
             disabled={safePage === 0}
             onClick={() => setPage(safePage - 1)}
           >
             <ChevronLeft />
-          </button>
+          </Button>
           {Array.from({ length: pages }, (_, i) => i)
             .filter(
               (i) => i === 0 || i === pages - 1 || Math.abs(i - safePage) <= 1,
@@ -407,23 +347,23 @@ export function TableSection({
                 {i > 0 && p - a[i - 1] > 1 && (
                   <span className="ellipsis">…</span>
                 )}
-                <button
+                <Button
                   aria-label={"Страница " + (p + 1)}
                   aria-current={p === safePage ? "page" : undefined}
                   className={p === safePage ? "active" : ""}
                   onClick={() => setPage(p)}
                 >
                   {p + 1}
-                </button>
+                </Button>
               </span>
             ))}
-          <button
+          <Button
             aria-label="Следующая страница"
             disabled={safePage === pages - 1}
             onClick={() => setPage(safePage + 1)}
           >
             <ChevronRight />
-          </button>
+          </Button>
         </nav>
       </div>
     </>
@@ -500,13 +440,13 @@ function ExpenseRow({
         </span>
       </td>
       <td>
-        <button
+        <Button
           className="text-button"
           aria-label={"Детали операции " + r.id}
           onClick={() => onDetail(r)}
         >
           Открыть
-        </button>
+        </Button>
       </td>
     </tr>
   );

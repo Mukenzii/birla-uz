@@ -1,3 +1,5 @@
+import { Card } from "./ui/primitives";
+import { Button, Heading } from "./ui/primitives";
 import { Fragment, useEffect, useState } from "react";
 import {
   ArrowDown,
@@ -141,25 +143,25 @@ export function ProductTable({
     </>
   );
   return (
-    <section className="card buy-products" id="buy-products">
+    <Card as="section" className="buy-products" id="buy-products">
       <div className="buy-section-head">
         <div>
-          <h2>Экономика товаров</h2>
+          <Heading level={2}>Экономика товаров</Heading>
           <p>От общей прибыли — к каждому товару и варианту</p>
         </div>
         <div className="buy-inline">
-          <button onClick={onEdit}>
+          <Button onClick={onEdit}>
             <Pencil />
             Себестоимость
-          </button>
-          <button
+          </Button>
+          <Button
             className="outline"
             onClick={download}
             disabled={!filtered.length}
           >
             <Download />
             CSV
-          </button>
+          </Button>
         </div>
       </div>
       <Segments<Filter>
@@ -178,24 +180,24 @@ export function ProductTable({
       {focus && (
         <p className="buy-focused">
           Выбран товар из подсказки{" "}
-          <button className="text-button" onClick={() => onFocus("")}>
+          <Button className="text-button" onClick={() => onFocus("")}>
             Показать все
-          </button>
+          </Button>
         </p>
       )}
       {!filtered.length ? (
         <div className="buy-empty" role="status">
           <SearchX />
-          <h3>Товары не найдены</h3>
+          <Heading level={3}>Товары не найдены</Heading>
           <p>Измените период или фильтры.</p>
-          <button
+          <Button
             onClick={() => {
               setFilter("all");
               onFocus("");
             }}
           >
             Сбросить фильтр таблицы
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -226,7 +228,7 @@ export function ProductTable({
                           : "none"
                       }
                     >
-                      <button onClick={() => setOrder(key)}>
+                      <Button onClick={() => setOrder(key)}>
                         Выкуплено
                         {sort === key ? (
                           ascending ? (
@@ -235,7 +237,7 @@ export function ProductTable({
                             <ArrowDown />
                           )
                         ) : null}
-                      </button>
+                      </Button>
                     </th>
                   ))}
                   <th scope="col">Выкуп</th>
@@ -251,7 +253,7 @@ export function ProductTable({
                           : "none"
                       }
                     >
-                      <button onClick={() => setOrder(key)}>
+                      <Button onClick={() => setOrder(key)}>
                         Выручка
                         {sort === key ? (
                           ascending ? (
@@ -260,7 +262,7 @@ export function ProductTable({
                             <ArrowDown />
                           )
                         ) : null}
-                      </button>
+                      </Button>
                     </th>
                   ))}
                   <th scope="col">Себест.</th>
@@ -277,7 +279,7 @@ export function ProductTable({
                           : "none"
                       }
                     >
-                      <button onClick={() => setOrder(key)}>
+                      <Button onClick={() => setOrder(key)}>
                         {key === "profit" ? "Прибыль" : "Маржа"}
                         {sort === key ? (
                           ascending ? (
@@ -286,7 +288,7 @@ export function ProductTable({
                             <ArrowDown />
                           )
                         ) : null}
-                      </button>
+                      </Button>
                     </th>
                   ))}
                 </tr>
@@ -296,7 +298,7 @@ export function ProductTable({
                   <Fragment key={p.id}>
                     <tr>
                       <th scope="row">
-                        <button
+                        <Button
                           className="buy-product-name"
                           aria-expanded={expanded.includes(p.id)}
                           onClick={() => toggle(p.id)}
@@ -312,7 +314,7 @@ export function ProductTable({
                               {p.shop} · {p.variants.length} SKU
                             </small>
                           </span>
-                        </button>
+                        </Button>
                       </th>
                       {cells(p)}
                     </tr>
@@ -337,23 +339,23 @@ export function ProductTable({
               из {filtered.length} товаров
             </span>
             <div className="buy-inline">
-              <button
+              <Button
                 aria-label="Предыдущая страница товаров"
                 disabled={safePage === 1}
                 onClick={() => setPage(safePage - 1)}
               >
                 ←
-              </button>
+              </Button>
               <span>
                 {safePage} / {pages}
               </span>
-              <button
+              <Button
                 aria-label="Следующая страница товаров"
                 disabled={safePage === pages}
                 onClick={() => setPage(safePage + 1)}
               >
                 →
-              </button>
+              </Button>
             </div>
           </div>
         </>
@@ -363,6 +365,6 @@ export function ProductTable({
         «Высокие расходы» — более 30% выручки без себестоимости; «низкий выкуп»
         — менее 80%.
       </p>
-    </section>
+    </Card>
   );
 }

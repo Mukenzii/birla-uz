@@ -1,85 +1,12 @@
+import { Button, Input } from "./ui/primitives";
 import { useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { Modal } from "./parts";
 import { VARIANTS, effectiveCost, type Costs } from "./buyouts-data";
 
-export function Choice({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>
-        <button
-          className="buy-choice store-trigger"
-          aria-label={`${label}: ${options.find((o) => o.value === value)?.label || value}`}
-        >
-          <span>{options.find((o) => o.value === value)?.label || label}</span>
-          <ChevronDown className="trigger-chevron" />
-        </button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content
-        className="custom-popup store-menu"
-        align="start"
-        sideOffset={8}
-        collisionPadding={12}
-        loop
-      >
-        <DropdownMenu.Label className="menu-caption">
-          {label}
-        </DropdownMenu.Label>
-        <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
-          {options.map((o) => (
-            <DropdownMenu.RadioItem
-              className="store-option"
-              key={o.value}
-              value={o.value}
-            >
-              <span>{o.label}</span>
-              <DropdownMenu.ItemIndicator className="option-check">
-                <Check />
-              </DropdownMenu.ItemIndicator>
-            </DropdownMenu.RadioItem>
-          ))}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
-  );
-}
-export function Segments<T extends string>({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  items: readonly (readonly [T, string])[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div className="buy-segments tabs" role="group" aria-label={label}>
-      {items.map(([v, title]) => (
-        <button
-          key={v}
-          className={value === v ? "active" : ""}
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-        >
-          {title}
-        </button>
-      ))}
-    </div>
-  );
-}
+export { Select as Choice } from "./ui/select";
+export { Segments } from "./ui/segments";
 export function CostEditor({
   costs,
   onSave,
@@ -116,7 +43,7 @@ export function CostEditor({
       </p>
       <label className="search-input">
         <Search />
-        <input
+        <Input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -135,7 +62,7 @@ export function CostEditor({
                 {v.id} · {v.variant}
               </small>
             </span>
-            <input
+            <Input
               aria-label={`Себестоимость ${v.id}`}
               type="number"
               min="0"
@@ -155,8 +82,8 @@ export function CostEditor({
         </p>
       )}
       <div className="modal-actions">
-        <button onClick={onClose}>Отмена</button>
-        <button
+        <Button onClick={onClose}>Отмена</Button>
+        <Button
           className="primary"
           disabled={!valid}
           onClick={() =>
@@ -171,7 +98,7 @@ export function CostEditor({
           }
         >
           Сохранить
-        </button>
+        </Button>
       </div>
     </Modal>
   );
