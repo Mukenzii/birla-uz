@@ -1,0 +1,2 @@
+product_id,title,store_name,observed_at,source,price,weekly_buyers,stock,category
+DEMO-PUBLIC-1,Suniy namuna,Demo do‘kon,2026-12-01T12:00:00+05:00,synthetic-example,50000,20,,Kitoblar

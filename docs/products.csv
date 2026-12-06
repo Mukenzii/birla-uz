@@ -1,0 +1,3 @@
+sku,title,store_id,price,stock,category
+DEMO-SKU-1,Namuna kitob,demo-shop,50000,12,Kitoblar
+DEMO-SKU-2,Boshqa variant,demo-shop,60000,,Kitoblar

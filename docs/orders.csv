@@ -1,0 +1,2 @@
+id,sku,title,store_id,order_id,day,ordered,sold,cancelled,returned,price,commission,logistics
+demo-line-1,DEMO-SKU-1,Namuna kitob,demo-shop,demo-order-1,2026-12-01,3,2,0,1,50000,10000,6000

@@ -1,0 +1,67 @@
+import os, sqlite3
+from pathlib import Path
+from contextlib import contextmanager
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = Path(os.getenv("FALAQ_DATA_DIR", str(ROOT / "data")))
+DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+DB = DATA / "analytics.sqlite3"
+
+@contextmanager
+def db():
+    c = sqlite3.connect(DB, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield c
+        c.commit()
+    except Exception:
+        c.rollback()
+        raise
+    finally:
+        c.close()
+
+def init():
+    with db() as c:
+        c.execute("PRAGMA journal_mode=WAL")
+        c.executescript("""
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS tenants(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS members(tenant_id TEXT REFERENCES tenants(id),user_id TEXT REFERENCES users(id),role TEXT NOT NULL,PRIMARY KEY(tenant_id,user_id));
+CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),tenant_id TEXT REFERENCES tenants(id),expires REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS attempts(ip TEXT,at REAL);
+CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES tenants(id),name TEXT NOT NULL,secret TEXT NOT NULL,state TEXT DEFAULT 'pending',last_success TEXT,error TEXT,next_run REAL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS stores(id TEXT,tenant_id TEXT NOT NULL,connection_id TEXT REFERENCES connections(id),name TEXT NOT NULL,PRIMARY KEY(tenant_id,id));
+CREATE TABLE IF NOT EXISTS records(tenant_id TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,store_id TEXT NOT NULL,day TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(tenant_id,kind,id));
+CREATE INDEX IF NOT EXISTS records_scope ON records(tenant_id,kind,day,store_id);
+CREATE TABLE IF NOT EXISTS costs(tenant_id TEXT,sku TEXT,cost INTEGER NOT NULL,PRIMARY KEY(tenant_id,sku));
+CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,connection_id TEXT,state TEXT NOT NULL,started_at TEXT NOT NULL,finished_at TEXT,message TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS one_job ON jobs(connection_id) WHERE state='running';
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,email TEXT NOT NULL,role TEXT NOT NULL,expires REAL NOT NULL,used INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS reviews(id TEXT,tenant_id TEXT,rating INTEGER,product TEXT,text TEXT,draft TEXT DEFAULT '',state TEXT DEFAULT 'new',PRIMARY KEY(tenant_id,id));
+CREATE TABLE IF NOT EXISTS watches(tenant_id TEXT,product_id TEXT,PRIMARY KEY(tenant_id,product_id));
+-- Shared public-market dataset: observations of public Uzum pages only. Never tenant data.
+CREATE TABLE IF NOT EXISTS pub_state(key TEXT PRIMARY KEY,value TEXT);
+CREATE TABLE IF NOT EXISTS pub_sitemaps(url TEXT PRIMARY KEY,kind TEXT NOT NULL,status TEXT NOT NULL,found INTEGER,fetched_at TEXT,error TEXT);
+CREATE TABLE IF NOT EXISTS pub_targets(kind TEXT NOT NULL,entity_id TEXT NOT NULL,url TEXT NOT NULL,priority INTEGER NOT NULL DEFAULT 5,
+  next_run REAL NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,last_error TEXT,
+  last_success TEXT,discovered_at TEXT NOT NULL,source TEXT NOT NULL,PRIMARY KEY(kind,entity_id));
+CREATE INDEX IF NOT EXISTS pub_targets_due ON pub_targets(kind,next_run);
+CREATE INDEX IF NOT EXISTS pub_targets_status ON pub_targets(kind,status);
+CREATE TABLE IF NOT EXISTS pub_shops(slug TEXT PRIMARY KEY,id INTEGER,title TEXT,rating REAL,reviews INTEGER,orders INTEGER,
+  total_products INTEGER,official INTEGER,brand INTEGER,registered_at TEXT,observed_at TEXT,categories TEXT,status TEXT,
+  median_price INTEGER,orders_delta INTEGER,window_days REAL,orders_per_day REAL,revenue_per_day_est INTEGER);
+CREATE INDEX IF NOT EXISTS pub_shops_orders ON pub_shops(orders);
+CREATE TABLE IF NOT EXISTS pub_shop_obs(slug TEXT NOT NULL,observed_at TEXT NOT NULL,rating REAL,reviews INTEGER,orders INTEGER,
+  total_products INTEGER,median_price INTEGER,listed INTEGER,PRIMARY KEY(slug,observed_at));
+CREATE TABLE IF NOT EXISTS pub_products(id TEXT PRIMARY KEY,title TEXT,shop_slug TEXT,shop_title TEXT,shop_id INTEGER,category_id INTEGER,
+  category TEXT,category_path TEXT,rating REAL,reviews INTEGER,orders_counter INTEGER,available INTEGER,min_price INTEGER,
+  max_price INTEGER,full_price INTEGER,photo TEXT,stock_type TEXT,observed_at TEXT,source TEXT,status TEXT,archived INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS pub_products_shop ON pub_products(shop_slug);
+CREATE INDEX IF NOT EXISTS pub_products_category ON pub_products(category_id);
+CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at TEXT NOT NULL,source TEXT NOT NULL,sell_price INTEGER,
+  max_price INTEGER,full_price INTEGER,available INTEGER,rating REAL,reviews INTEGER,orders_counter INTEGER,skus TEXT,
+  PRIMARY KEY(product_id,observed_at,source));
+""")
+    os.chmod(DB, 0o600)
