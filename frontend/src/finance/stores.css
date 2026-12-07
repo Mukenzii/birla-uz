@@ -1,0 +1,202 @@
+/* Birla · Магазины */
+.sto-page {
+  display: grid;
+  gap: var(--space-20);
+}
+.sto-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.sto-section-head h2 {
+  font-size: var(--text-section);
+  font-weight: var(--weight-section);
+}
+.sto-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+}
+.sto-public,
+.sto-conns,
+.sto-add {
+  display: grid;
+  gap: var(--space-16);
+}
+.sto-public-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-20);
+}
+.sto-public-body .sto-stats {
+  flex: 1 1 420px;
+}
+.sto-public-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  font-size: var(--text-body-lg);
+  font-weight: var(--weight-semibold);
+}
+.sto-public-name > svg,
+.sto-conn-head > svg,
+.sto-detached svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--color-muted);
+  flex: none;
+}
+.sto-public-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+.sto-public-pick .pub-picker {
+  width: min(640px, 100%);
+}
+.sto-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-brand);
+  text-decoration: none;
+}
+.sto-link:hover {
+  text-decoration: underline;
+}
+.sto-link svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.sto-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-12);
+  margin: 0;
+}
+.sto-stats > div {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  border-radius: var(--radius-12);
+  background: var(--color-surface-subtle);
+}
+.sto-stats dt {
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.sto-stats dd {
+  margin: 0;
+  font-weight: var(--weight-semibold);
+}
+.sto-list {
+  display: grid;
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sto-conn {
+  display: grid;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  border: var(--stroke) solid var(--color-border);
+  border-radius: var(--radius-16);
+}
+.sto-conn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-10);
+}
+.sto-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-left: auto;
+}
+.sto-danger.ui-button {
+  color: var(--color-danger);
+}
+.sto-danger.ui-button:hover {
+  background: var(--color-danger-soft);
+}
+.sto-rename {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.sto-rename .ui-input {
+  width: 220px;
+  height: var(--control-sm);
+}
+.sto-rename .ui-button {
+  height: var(--control-sm);
+}
+.sto-job {
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.sto-shops table {
+  min-width: 640px;
+}
+.sto-shops td {
+  height: auto;
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-10);
+}
+.sto-detached {
+  display: grid;
+  gap: var(--space-8);
+}
+.sto-detached ul {
+  display: grid;
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sto-detached li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.sto-detached small {
+  color: var(--color-muted);
+}
+.sto-add-form {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(240px, 2fr) auto;
+  align-items: end;
+  gap: var(--space-12);
+}
+.sto-add-form .form-error {
+  grid-column: 1 / -1;
+}
+.modal.sto-modal {
+  display: grid;
+  gap: var(--space-16);
+}
+.modal.sto-modal .modal-header {
+  margin-bottom: 0;
+}
+.sto-purge {
+  justify-self: start;
+}
+.sto-danger-button.ui-button {
+  background: var(--color-danger);
+  color: var(--color-surface);
+}
+@media (max-width: 760px) {
+  .sto-add-form {
+    grid-template-columns: 1fr;
+  }
+  .sto-actions {
+    margin-left: 0;
+  }
+}

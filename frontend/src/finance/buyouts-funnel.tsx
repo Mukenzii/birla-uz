@@ -6,6 +6,7 @@ import { Modal } from "./parts";
 import { money, shortDate } from "./data";
 import {
   VARIANTS,
+  LIVE,
   compact,
   percent,
   productRows,
@@ -147,7 +148,7 @@ export function Funnel({ rows }: { rows: Order[] }) {
         title={detail ? labels[detail] : ""}
       >
         <p className="modal-intro">
-          Демонстрационные заказы из текущей выборки.
+          {LIVE ? "Заказы" : "Демонстрационные заказы"} из текущей выборки.
         </p>
         <div className="buy-order-details">
           {rows.filter((r) => r.status === detail).length ? (

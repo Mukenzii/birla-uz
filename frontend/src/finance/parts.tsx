@@ -16,6 +16,7 @@ import {
 import {
   TODAY,
   SOURCES,
+  MODE,
   money,
   dateCell,
   shortDate,
@@ -82,8 +83,8 @@ export function FilterDialog({
     tab === "sales"
       ? [
           ["Неделя", addDays(TODAY, -6)],
-          ["Месяц", "2026-12-01"],
-          ["Год", "2026-01-01"],
+          ["Месяц", TODAY.slice(0, 8) + "01"],
+          ["Год", TODAY.slice(0, 5) + "01-01"],
         ]
       : [
           ["Сегодня", TODAY],
@@ -372,7 +373,10 @@ export function TableSection({
 function SalesRow({ row: r }: { row: Sale }) {
   return (
     <tr>
-      <td>{dateCell(r.created)} · 14:32</td>
+      <td>
+        {dateCell(r.created)}
+        {MODE === "demo" ? " · 14:32" : ""}
+      </td>
       <td>{r.received ? dateCell(r.received) : "—"}</td>
       <td className="mono">{r.id}</td>
       <td className="product-cell">
@@ -389,10 +393,12 @@ function SalesRow({ row: r }: { row: Sale }) {
       </td>
       <td>{r.qty}</td>
       <td>{money(r.price)}</td>
-      <td className="muted-cell">{money(r.cost)}</td>
+      <td className="muted-cell">{r.cost == null ? "—" : money(r.cost)}</td>
       <td className="payout-cell">
         {r.returned ? (
           <span title="Возвращённый заказ не включён в сумму к выводу">—</span>
+        ) : r.payout == null ? (
+          <span title="Заказ ещё не выдан">—</span>
         ) : (
           money(r.payout)
         )}

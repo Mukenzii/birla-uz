@@ -1,0 +1,163 @@
+/* Аналитика page. Tokens only (see ui/tokens.css). */
+.an-page,
+.an-public {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+.an-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+.an-toolbar {
+  margin-top: var(--space-20);
+}
+.an-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-16);
+}
+.an-card {
+  padding: var(--space-24);
+  min-width: 0;
+}
+.an-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-16);
+}
+.an-card > .ui-heading {
+  margin-bottom: var(--space-16);
+}
+.an-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.an-title small,
+.an-muted {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}
+.an-public-head .an-card-head {
+  margin-bottom: 0;
+}
+.an-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-24);
+}
+
+/* heatmap */
+.an-heat-wrap {
+  overflow-x: auto;
+}
+.an-heat {
+  display: grid;
+  gap: var(--space-4);
+  align-items: center;
+}
+.an-heat-row {
+  display: contents;
+}
+.an-heat-week,
+.an-heat-day {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+.an-heat-day {
+  text-align: left;
+  padding-right: var(--space-8);
+}
+.an-heat-cell {
+  display: block;
+  aspect-ratio: 1.6;
+  border-radius: var(--radius-4);
+  background: var(--color-chart-1);
+}
+.an-heat-cell.off {
+  background: var(--color-surface-subtle);
+}
+
+/* product table */
+.an-search {
+  position: relative;
+  flex: 1;
+  min-width: 14rem;
+}
+.an-search > svg {
+  position: absolute;
+  left: var(--space-14);
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--color-placeholder);
+  pointer-events: none;
+}
+.an-search .ui-input {
+  width: 100%;
+  padding-left: var(--space-44);
+}
+.an-card .table-wrap {
+  overflow-x: auto;
+  margin-top: var(--space-16);
+}
+.an-table {
+  min-width: 0;
+}
+.an-table td {
+  height: auto;
+  padding: var(--space-12) var(--space-10);
+}
+.an-table th {
+  padding: var(--space-8) var(--space-10);
+}
+.an-sort.ui-button {
+  padding: 0;
+  gap: var(--space-4);
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  min-height: 0;
+}
+.an-sort svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.an-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  white-space: normal;
+  min-width: 14rem;
+}
+.an-name small,
+.an-delta {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+.an-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}
+.an-pager span {
+  margin-right: auto;
+}
+
+@media (max-width: 64rem) {
+  .an-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,7 +1,11 @@
-export const TODAY = "2026-12-06";
-export const DEFAULT_RANGE = { from: "2026-12-01", to: TODAY };
-export const SHOPS = ["Falaq Nashr", "Noma Nashr", "Marjon Nashr"];
-export const SOURCES = [
+export type Mode = "demo" | "live";
+export let MODE: Mode = "demo";
+const DEMO_TODAY = "2026-12-06";
+const DEMO_SHOPS = ["Falaq Nashr", "Noma Nashr", "Marjon Nashr"];
+export let TODAY = DEMO_TODAY;
+export let DEFAULT_RANGE = { from: "2026-12-01", to: TODAY };
+export let SHOPS = DEMO_SHOPS;
+const DEMO_SOURCES = [
   "Все",
   "Uzum Market",
   "Логистика",
@@ -9,6 +13,7 @@ export const SOURCES = [
   "Склад",
   "Центр подготовки товаров",
 ];
+export let SOURCES = DEMO_SOURCES;
 export type Range = { from: string; to: string };
 export type Filters = Range & { returns: boolean; source: string };
 export const initialFilters = (): Filters => ({
@@ -35,9 +40,42 @@ export const shortDate = (date: string) =>
 export const dateCell = (date: string) =>
   date.slice(8, 10) + "." + date.slice(5, 7);
 export const rangeText = (r: Range) =>
-  shortDate(r.from) + " — " + shortDate(r.to) + " 2026";
+  shortDate(r.from) +
+  " — " +
+  shortDate(r.to) +
+  " " +
+  r.to.slice(0, 4);
 const values = [0, 42, 31, 45, 48, 39, 41, 43, 45, 46, 92, 58, 51, 47];
-export function forecastFor(shop: string) {
+export type ForecastRow = {
+  date: string;
+  label: string;
+  confirmed: number;
+  estimated: number;
+};
+export type Transit = { amount: number; units: number; buyout: number | null };
+let liveForecast: { date: string; shop: string; confirmed: number; estimated: number }[] = [];
+let liveTransit: Record<string, Transit> = {};
+export function transitFor(shop: string): Transit {
+  if (MODE === "live")
+    return liveTransit[shop === "all" ? "all" : shop] || { amount: 0, units: 0, buyout: liveTransit.all?.buyout ?? null };
+  const factor =
+    shop === "all" ? 1 : ([0.65, 0.23, 0.12][SHOPS.indexOf(shop)] ?? 1);
+  return { amount: 31200000 * factor, units: Math.round(480 * factor), buyout: 68 };
+}
+export function forecastFor(shop: string): ForecastRow[] {
+  if (MODE === "live")
+    return Array.from({ length: 14 }, (_, i) => {
+      const date = addDays(TODAY, i);
+      const rows = liveForecast.filter(
+        (r) => r.date === date && (shop === "all" || r.shop === shop),
+      );
+      return {
+        date,
+        label: i === 0 ? "Сегодня" : dateCell(date),
+        confirmed: rows.reduce((a, r) => a + r.confirmed, 0),
+        estimated: rows.reduce((a, r) => a + r.estimated, 0),
+      };
+    });
   const factor =
     shop === "all" ? 1 : ([0.65, 0.23, 0.12][SHOPS.indexOf(shop)] ?? 1);
   return values.map((v, i) => {
@@ -72,14 +110,14 @@ export type Sale = {
   title: string;
   qty: number;
   price: number;
-  cost: number;
-  payout: number;
+  cost: number | null;
+  payout: number | null;
   commission: number;
   logistics: number;
   returned: boolean;
   shop: string;
 };
-export const sales: Sale[] = Array.from({ length: 72 }, (_, i) => {
+const demoSales: Sale[] = Array.from({ length: 72 }, (_, i) => {
   const qty = i % 4 === 1 ? 2 : 1,
     price = [89000, 40000, 92000, 45000, 99000, 62000][i % 6];
   const commission = Math.round(price * qty * 0.2),
@@ -117,7 +155,7 @@ export type Expense = {
   source: string;
   status: string;
 };
-export const expenses: Expense[] = Array.from({ length: 42 }, (_, i) => {
+const demoExpenses: Expense[] = Array.from({ length: 42 }, (_, i) => {
   const source = SOURCES[1 + (i % 5)];
   return {
     id: String(20001014 - i),
@@ -137,6 +175,42 @@ export const expenses: Expense[] = Array.from({ length: 42 }, (_, i) => {
     status: "Проведено",
   };
 });
+export let sales: Sale[] = demoSales;
+export let expenses: Expense[] = demoExpenses;
+export type FinanceData = {
+  today: string;
+  shops: string[];
+  sources: string[];
+  sales: Sale[];
+  expenses: Expense[];
+  forecast: { date: string; shop: string; confirmed: number; estimated: number }[];
+  transit: Record<string, Transit>;
+};
+export function applyFinance(mode: Mode, d?: FinanceData) {
+  MODE = mode;
+  if (mode === "live" && d) {
+    TODAY = d.today;
+    SHOPS = d.shops;
+    SOURCES = ["Все", ...d.sources];
+    sales = d.sales;
+    expenses = d.expenses;
+    liveForecast = d.forecast;
+    liveTransit = d.transit;
+  } else {
+    TODAY = DEMO_TODAY;
+    SHOPS = DEMO_SHOPS;
+    SOURCES = DEMO_SOURCES;
+    sales = demoSales;
+    expenses = demoExpenses;
+  }
+  DEFAULT_RANGE = { from: TODAY.slice(0, 8) + "01", to: TODAY };
+}
+export const monthStart = (d: string) => d.slice(0, 8) + "01";
+export function previousMonth(d: string): Range {
+  const first = monthStart(d);
+  const last = addDays(first, -1);
+  return { from: monthStart(last), to: last };
+}
 export function validRange(r: Range) {
   return !!r.from && !!r.to && r.from <= r.to;
 }

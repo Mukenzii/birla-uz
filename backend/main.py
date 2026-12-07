@@ -13,6 +13,7 @@ from .analytics import period_range, summarize, market_report, stamp, today
 from .uzum import run_sync
 from .demo import sample
 from . import collector, public_market
+from . import birla_api
 
 def uid():return str(uuid.uuid4())
 def log(c,u,action):c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",(u["tenant_id"],u["email"],action,stamp()))
@@ -21,7 +22,7 @@ def records(tenant,kind,store=""):
         return [json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind=? AND (?='' OR store_id=?)",(tenant,kind,store,store))]
 def scheduler(stop):
     while not stop.wait(15):
-        with db() as c:ids=[r[0] for r in c.execute("SELECT id FROM connections WHERE next_run<? AND state!='running'",(time.time(),))]
+        with db() as c:ids=[r[0] for r in c.execute("SELECT id FROM connections WHERE next_run<? AND state NOT IN ('running','disabled')",(time.time(),))]
         for i in ids:
             if stop.is_set():return
             run_sync(i)
@@ -38,6 +39,15 @@ async def lifespan(app):
     yield
     stop.set()
 app=FastAPI(title="Falaq Analytics",lifespan=lifespan)
+app.include_router(birla_api.router)
+from . import competitors_api
+app.include_router(competitors_api.router)
+from . import birla_insights, birla_catalog, birla_account
+app.include_router(birla_insights.router)
+app.include_router(birla_catalog.router)
+app.include_router(birla_account.router)
+from . import birla_store
+app.include_router(birla_store.router)
 
 @app.middleware("http")
 async def guards(request,call_next):
@@ -45,8 +55,9 @@ async def guards(request,call_next):
         if int(request.headers.get("content-length","0"))>3_000_000:return JSONResponse({"detail":"Fayl juda katta."},413)
         if request.method not in ("GET","HEAD","OPTIONS"):
             origin=request.headers.get("origin")
-            allowed=os.getenv("FALAQ_ORIGIN","http://127.0.0.1:8877")
-            if origin and origin!=allowed:return JSONResponse({"detail":"Origin rad etildi."},403)
+            default="http://127.0.0.1:8877" if os.getenv("FALAQ_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178"
+            allowed={o.strip() for o in os.getenv("FALAQ_ORIGIN",default).split(",") if o.strip()}
+            if origin and origin not in allowed:return JSONResponse({"detail":"Origin rad etildi."},403)
             if request.headers.get("x-falaq-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)
     response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
@@ -152,6 +163,7 @@ def sync(cid:str,bg:BackgroundTasks,u=Depends(current)):
         r=c.execute("SELECT state FROM connections WHERE id=? AND tenant_id=?",(cid,u["tenant_id"])).fetchone()
         if not r:raise HTTPException(404,"Ulanish topilmadi.")
         if r["state"]=="running":raise HTTPException(409,"Import davom etmoqda.")
+        if r["state"]=="disabled":raise HTTPException(409,"Ulanish o'chirilgan.")
         log(c,u,"uzum.sync.requested")
     bg.add_task(run_sync,cid);return {"ok":True}
 @app.get("/api/jobs")
@@ -357,6 +369,7 @@ DIST=ROOT/"frontend/dist"
 if DIST.exists():
     app.mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets")
     app.mount("/brand",StaticFiles(directory=DIST/"brand"),name="brand")
+    if (DIST/"fonts").exists():app.mount("/fonts",StaticFiles(directory=DIST/"fonts"),name="fonts")
     @app.get("/{path:path}")
     def spa(path:str):
         if path.startswith("api/"):raise HTTPException(404,"Not found")

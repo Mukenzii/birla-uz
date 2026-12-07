@@ -1,0 +1,130 @@
+/* Account pages (settings, team) and app-wide interface preferences. Tokens only. */
+.acct-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-bottom: var(--space-20);
+}
+.acct-form {
+  display: grid;
+  gap: var(--space-16);
+  max-width: 560px;
+}
+.acct-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+.acct-divided {
+  margin-top: var(--space-24);
+  padding-top: var(--space-20);
+  border-top: var(--stroke) solid var(--color-border);
+}
+.acct-status {
+  font-size: var(--text-label);
+}
+.acct-status.ok {
+  color: var(--color-success);
+}
+.acct-status.error {
+  color: var(--color-danger);
+}
+.acct-list {
+  list-style: none;
+  display: grid;
+  gap: var(--space-8);
+  margin-top: var(--space-20);
+}
+.acct-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-14);
+  background: var(--color-surface-subtle);
+  box-shadow: var(--shadow-border);
+}
+.acct-list li > div {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.acct-list li span {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+.acct-prefs {
+  display: grid;
+  gap: var(--space-16);
+}
+.acct-pref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+}
+.acct-pref > span {
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+.acct-table-wrap {
+  overflow-x: auto;
+}
+.acct-table {
+  min-width: 0;
+  white-space: normal;
+}
+.acct-table td {
+  height: auto;
+  padding: var(--space-12) var(--space-10);
+  vertical-align: middle;
+}
+.acct-table td.acct-nowrap,
+.acct-table th {
+  white-space: nowrap;
+}
+.acct-muted {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}
+.acct-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-12);
+  margin-top: var(--space-16);
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+
+/* Interface preferences, applied on <html> from Settings → Интерфейс. */
+:root[data-density="compact"] .card {
+  padding: var(--space-16);
+}
+:root[data-density="compact"] td {
+  height: auto;
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-10);
+}
+:root[data-density="compact"] th {
+  padding-top: var(--space-10);
+  padding-bottom: var(--space-10);
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+@media (max-width: 640px) {
+  .acct-list li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

@@ -359,7 +359,7 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
           </div>
           <div>
             <span>
-              Налог<small>Демонстрационная ставка 1%</small>
+              Налог<small>Расчётная ставка 1%</small>
             </span>
             <span>−{money(t.tax)}</span>
           </div>

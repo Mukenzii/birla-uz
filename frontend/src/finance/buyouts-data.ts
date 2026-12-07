@@ -1,10 +1,12 @@
 import { addDays, SHOPS, type Range } from "./data";
 
-// Deliberately synthetic, reproducible data. No seller account or API is connected.
-export const AS_OF = "2026-12-07";
-export const DATA_START = "2026-01-01";
-export const MIN_DATE = "2026-09-01";
-export const START_RANGE = { from: "2026-12-01", to: AS_OF };
+// Demo mode: deliberately synthetic, reproducible data. Live mode: applyBuyouts() swaps in
+// the tenant's own Uzum records from /api/birla/overview in the same shapes.
+export let LIVE = false;
+export let AS_OF = "2026-12-07";
+export let DATA_START = "2026-01-01";
+export let MIN_DATE = "2026-09-01";
+export let START_RANGE = { from: "2026-12-01", to: AS_OF };
 export type Basis = "received" | "ordered";
 export type Status = "bought" | "returned" | "cancelled" | "transit";
 export type Variant = {
@@ -31,7 +33,7 @@ const titles = [
   "Икки қария",
   "Энтереста",
 ];
-export const VARIANTS: Variant[] = titles.flatMap((title, i) =>
+const DEMO_VARIANTS: Variant[] = titles.flatMap((title, i) =>
   Array.from({ length: [0, 5, 8].includes(i) ? 3 : 1 }, (_, j) => ({
     id: `BOOK-${String(i + 1).padStart(3, "0")}-${j + 1}`,
     bookId: `book-${i}`,
@@ -59,11 +61,14 @@ export type Order = {
   qty: number;
   price: number;
   reason: string;
+  // Live orders carry Uzum's actual fees for the bought part; demo orders use model rates.
+  commission?: number;
+  logistics?: number;
 };
-export const ORDERS: Order[] = [];
+const DEMO_ORDERS: Order[] = [];
 let day = 0;
 for (let date = DATA_START; date <= AS_OF; date = addDays(date, 1), day++) {
-  VARIANTS.forEach((v, i) => {
+  DEMO_VARIANTS.forEach((v, i) => {
     const n = (day * 37 + i * 53 + day * i * 7) % 997;
     if (n % 5 === 0) return;
     const received = addDays(date, 1 + (n % 5));
@@ -75,7 +80,7 @@ for (let date = DATA_START; date <= AS_OF; date = addDays(date, 1), day++) {
         : n % 17 === 0
           ? "returned"
           : "bought";
-    ORDERS.push({
+    DEMO_ORDERS.push({
       id: `DEMO-${day}-${i}`,
       sku: v.id,
       ordered: date,
@@ -94,6 +99,36 @@ for (let date = DATA_START; date <= AS_OF; date = addDays(date, 1), day++) {
           : "",
     });
   });
+}
+export let VARIANTS: Variant[] = DEMO_VARIANTS;
+export let ORDERS: Order[] = DEMO_ORDERS;
+let bySku = new Map(VARIANTS.map((v) => [v.id, v]));
+export type BuyoutsData = {
+  as_of: string;
+  data_start: string;
+  variants: Variant[];
+  orders: Order[];
+};
+export function applyBuyouts(d?: BuyoutsData) {
+  if (d) {
+    LIVE = true;
+    AS_OF = d.as_of;
+    DATA_START = d.data_start;
+    MIN_DATE = d.data_start;
+    VARIANTS = d.variants;
+    ORDERS = d.orders;
+    const monthFirst = AS_OF.slice(0, 8) + "01";
+    START_RANGE = { from: monthFirst < MIN_DATE ? MIN_DATE : monthFirst, to: AS_OF };
+  } else {
+    LIVE = false;
+    AS_OF = "2026-12-07";
+    DATA_START = "2026-01-01";
+    MIN_DATE = "2026-09-01";
+    VARIANTS = DEMO_VARIANTS;
+    ORDERS = DEMO_ORDERS;
+    START_RANGE = { from: "2026-12-01", to: AS_OF };
+  }
+  bySku = new Map(VARIANTS.map((v) => [v.id, v]));
 }
 export type Query = {
   range: Range;
@@ -126,12 +161,11 @@ export function selectOrders(q: Query, range = q.range) {
       eventDate(o, q.basis) <= range.to,
   );
 }
-const bySku = new Map(VARIANTS.map((v) => [v.id, v]));
 export type Costs = Record<string, number | null>;
 export function effectiveCost(sku: string, overrides: Costs): number | null {
   return Object.prototype.hasOwnProperty.call(overrides, sku)
     ? overrides[sku]
-    : bySku.get(sku)!.cost;
+    : (bySku.get(sku)?.cost ?? null);
 }
 export function summary(rows: Order[], costs: Costs = {}) {
   const bought = rows.filter((r) => r.status === "bought");
@@ -142,17 +176,24 @@ export function summary(rows: Order[], costs: Costs = {}) {
     cancelled = qty("cancelled"),
     transit = qty("transit");
   const revenue = bought.reduce((a, r) => a + r.qty * r.price, 0);
+  const real = (r: Order) => r.commission !== undefined;
   const commission = bought.reduce(
-      (a, r) => a + Math.round(r.price * r.qty * 0.19),
+      (a, r) =>
+        a + (real(r) ? r.commission! : Math.round(r.price * r.qty * 0.19)),
       0,
     ),
-    logistics = units * 5250;
-  const promotion = bought.reduce(
+    logistics = bought.reduce(
+      (a, r) => a + (real(r) ? (r.logistics ?? 0) : r.qty * 5250),
+      0,
+    );
+  // Promotion, storage and other services are not per order in Uzum; live mode shows them on Finance.
+  const demoUnits = bought.filter((r) => !real(r));
+  const promotion = demoUnits.reduce(
       (a, r) => a + Math.round(r.price * r.qty * 0.018),
       0,
     ),
-    storage = units * 240,
-    other = units * 180;
+    storage = demoUnits.reduce((a, r) => a + r.qty * 240, 0),
+    other = demoUnits.reduce((a, r) => a + r.qty * 180, 0);
   const withholding = commission + logistics + promotion + storage + other;
   const missing = bought
     .filter((r) => effectiveCost(r.sku, costs) === null)
@@ -234,8 +275,10 @@ export function periodPreset(key: string): Range {
       };
     case "month":
       return { from: AS_OF.slice(0, 7) + "-01", to: AS_OF };
-    case "last-month":
-      return { from: "2026-11-01", to: "2026-11-30" };
+    case "last-month": {
+      const last = addDays(AS_OF.slice(0, 8) + "01", -1);
+      return { from: last.slice(0, 8) + "01", to: last };
+    }
     case "30":
       return { from: addDays(AS_OF, -29), to: AS_OF };
     default:
@@ -254,10 +297,12 @@ export const PRESETS = [
 ];
 export function productRows(rows: Order[], costs: Costs) {
   const present = new Set(rows.map((r) => r.sku));
-  return titles
-    .map((title, i) => {
+  const books = new Map<string, Variant>();
+  for (const v of VARIANTS) if (!books.has(v.bookId)) books.set(v.bookId, v);
+  return Array.from(books.values())
+    .map(({ bookId, title, shop }) => {
       const variants = VARIANTS.filter(
-        (v) => v.bookId === `book-${i}` && present.has(v.id),
+        (v) => v.bookId === bookId && present.has(v.id),
       ).map((v) => ({
         ...v,
         ...summary(
@@ -266,9 +311,9 @@ export function productRows(rows: Order[], costs: Costs) {
         ),
       }));
       return {
-        id: `book-${i}`,
+        id: bookId,
         title,
-        shop: SHOPS[i % 3],
+        shop,
         variants,
         ...summary(
           rows.filter((r) => variants.some((v) => v.id === r.sku)),

@@ -1,0 +1,221 @@
+/* Обзор page. Tokens only (see ui/tokens.css). */
+.ov-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+.ov-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  flex-wrap: wrap;
+}
+.ov-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-16);
+}
+.ov-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-24);
+}
+.ov-card {
+  padding: var(--space-24);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.ov-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.ov-link.ui-button {
+  gap: var(--space-4);
+  color: var(--color-brand);
+}
+.ov-link svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.ov-muted {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}
+
+/* attention list */
+.ov-attention {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.ov-attention .ui-button {
+  width: 100%;
+  justify-content: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--radius-12);
+  background: var(--color-surface-subtle);
+  text-align: left;
+  white-space: normal;
+  height: auto;
+}
+.ov-attention .ui-button > span:not(.ui-badge) {
+  flex: 1;
+  color: var(--color-ink);
+  font-size: var(--text-label);
+}
+.ov-attention .ui-button > svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-muted);
+}
+
+/* top products */
+.ov-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+}
+.ov-top-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  font-size: var(--text-label);
+}
+.ov-top-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-top small {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+.ov-bar {
+  height: var(--space-6);
+  margin: var(--space-6) 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-subtle);
+  overflow: hidden;
+}
+.ov-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-chart-1);
+}
+.ov-card .table-wrap {
+  overflow-x: auto;
+}
+.ov-table {
+  min-width: 0;
+}
+.ov-table td {
+  height: auto;
+  padding: var(--space-12) var(--space-10);
+}
+.ov-table th {
+  padding: var(--space-8) var(--space-10);
+}
+.ov-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  white-space: normal;
+  min-width: 12rem;
+}
+.ov-name small {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+
+/* competitor */
+.ov-comp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-14);
+}
+.ov-comp-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  font-size: var(--text-body-lg);
+}
+.ov-comp dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin: 0;
+}
+.ov-comp dt {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+.ov-comp dd {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-number-sm);
+  font-weight: var(--weight-semibold);
+}
+.ov-tip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  margin: 0;
+  font-size: var(--text-label);
+}
+
+/* shortcuts */
+.ov-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-16);
+}
+.ov-shortcut.ui-button {
+  justify-content: flex-start;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  height: auto;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-border);
+  text-align: left;
+}
+.ov-shortcut > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ov-shortcut small {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-shortcut svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--color-brand);
+}
+
+@media (max-width: 64rem) {
+  .ov-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ov-comp dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

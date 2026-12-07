@@ -27,6 +27,8 @@ import {
   Download,
   Search,
   ArrowDownLeft,
+  Swords,
+  LogOut,
 } from "lucide-react";
 import {
   BarChart,
@@ -50,6 +52,9 @@ import {
   dateCell,
   rangeText,
   forecastFor,
+  transitFor,
+  monthStart,
+  previousMonth,
   validRange,
   filterSales,
   filterExpenses,
@@ -62,35 +67,72 @@ import { FilterDialog, Modal, RangeFields, TableSection } from "./parts";
 import { StoreSelect, DatePicker } from "./controls";
 import "./style.css";
 import BuyoutsPage from "./buyouts";
+import CompetitorsPage from "./competitors";
+import { SessionRoot, useSession, DataStatus } from "./session";
+import PublicFinance from "./public-finance";
 
-type Page = "finance" | "buyouts" | "ui-kit";
-const pageFromHash = (): Page =>
-  location.hash === "#/ui-kit"
-    ? "ui-kit"
-    : location.hash === "#/buyouts"
-      ? "buyouts"
-      : "finance";
-const pageTitles: Record<Page, string> = {
-  finance: "Финансы",
-  buyouts: "Выкупы и прибыль",
-  "ui-kit": "UI-кит",
+import { ROUTES, pageFromLocation, pathFor, type Page } from "./routes";
+import OverviewPage from "./overview";
+import AnalyticsPage from "./analytics";
+import ProductsPage from "./products";
+import StoresPage from "./stores";
+import TeamPage from "./team";
+import SettingsPage from "./settings";
+import HelpPage from "./help";
+const pageTitles: Record<Page, string> = Object.fromEntries(
+  ROUTES.map((r) => [r.page, r.title]),
+) as Record<Page, string>;
+const NAV_ICONS: Record<Page, typeof Wallet> = {
+  overview: LayoutDashboard,
+  analytics: ChartNoAxesCombined,
+  finance: Wallet,
+  buyouts: ShoppingBag,
+  competitors: Swords,
+  products: Package,
+  stores: Store,
+  team: Users,
+  settings: Settings,
+  help: CircleHelp,
+  "ui-kit": Blocks,
 };
+const weekday = (date: string) =>
+  new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" }).format(
+    new Date(date + "T12:00:00Z"),
+  );
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "B";
 function App() {
-  const [page, setPage] = useState<Page>(pageFromHash);
+  const session = useSession();
+  const live = session.mode === "live";
+  const workspaceName = live ? session.user?.workspace || "Рабочее пространство" : "Falaq Nashr";
+  const [page, setPage] = useState<Page>(pageFromLocation);
   useEffect(() => {
+    // Old finance.html#/x links land on their real address.
+    if (location.pathname !== pathFor(page)) history.replaceState(null, "", pathFor(page) + location.search);
     const sync = () => {
-      setPage(pageFromHash());
+      setPage(pageFromLocation());
       window.scrollTo(0, 0);
     };
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    const go = (e: Event) => navigate((e as CustomEvent<Page>).detail);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("birla:navigate", go);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("birla:navigate", go);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     document.title = `${pageTitles[page]} · Birla`;
   }, [page]);
   function navigate(next: Page) {
     setPage(next);
-    location.hash = "/" + next;
+    if (location.pathname !== pathFor(next)) history.pushState(null, "", pathFor(next));
     setMobile(false);
     window.scrollTo(0, 0);
   }
@@ -145,8 +187,7 @@ function App() {
     .filter((r) => r.date <= calculator.date)
     .reduce((s, r) => s + r.confirmed + r.estimated, 0);
   const remainder = calculator.balance + untilDate - calculator.purchase;
-  const factor =
-    shop === "all" ? 1 : ([0.65, 0.23, 0.12][SHOPS.indexOf(shop)] ?? 1);
+  const transit = transitFor(shop);
   const filter = tab === "sales" ? salesFilter : expenseFilter;
   const setFilter = tab === "sales" ? setSalesFilter : setExpenseFilter;
   const saleRows = filterSales(salesFilter, shop),
@@ -232,88 +273,32 @@ function App() {
         />
       </div>
       <nav aria-label="Основная навигация">
-        <Button onClick={() => jump("forecast")}>
-          <LayoutDashboard />
-          Обзор
-        </Button>
-        <Button onClick={() => jump("transactions", "sales")}>
-          <ChartNoAxesCombined />
-          Аналитика
-        </Button>
-        <Button
-          className={page === "finance" ? "selected" : ""}
-          aria-current={page === "finance" ? "page" : undefined}
-          onClick={() => navigate("finance")}
-        >
-          <Wallet />
-          Финансы
-        </Button>
-        <Button
-          className={page === "buyouts" ? "selected" : ""}
-          aria-current={page === "buyouts" ? "page" : undefined}
-          onClick={() => navigate("buyouts")}
-        >
-          <ShoppingBag />
-          Выкупы и прибыль
-        </Button>
-        <Button onClick={() => jump("transactions", "sales")}>
-          <Package />
-          Товары
-        </Button>
-        <div className="nav-divider" />
-        <Button
-          onClick={() => {
-            setHelp("Магазины");
-            setMobile(false);
-          }}
-        >
-          <Store />
-          Магазины
-        </Button>
-        <Button
-          onClick={() => {
-            setHelp("Рабочее пространство");
-            setMobile(false);
-          }}
-        >
-          <Users />
-          Команда
-        </Button>
-        <div className="nav-divider" />
-        <Button
-          onClick={() => {
-            setHelp("Настройки прототипа");
-            setMobile(false);
-          }}
-        >
-          <Settings />
-          Настройки
-        </Button>
-        <Button
-          onClick={() => {
-            setHelp("Как работает этот экран");
-            setMobile(false);
-          }}
-        >
-          <CircleHelp />
-          Помощь
-        </Button>
-        <Button
-          className={page === "ui-kit" ? "selected" : ""}
-          aria-current={page === "ui-kit" ? "page" : undefined}
-          onClick={() => navigate("ui-kit")}
-        >
-          <Blocks />
-          UI-кит
-        </Button>
+        {ROUTES.filter((r) => r.nav).map((r) => {
+          const Icon = NAV_ICONS[r.page];
+          return (
+            <React.Fragment key={r.page}>
+              {r.dividerBefore && <div className="nav-divider" />}
+              <Button
+                className={page === r.page ? "selected" : ""}
+                aria-current={page === r.page ? "page" : undefined}
+                onClick={() => navigate(r.page)}
+              >
+                <Icon />
+                {r.title}
+              </Button>
+            </React.Fragment>
+          );
+        })}
       </nav>
       <div className="nav-foot">
         <span>RU · Русский</span>
-        <small>Falaq Analytics · 2026</small>
-        <span className="demo-nav">
-          <i />
-          Интерактивный прототип
-        </span>
+        <small>Birla · 2026</small>
+        {!live && (
+          <span className="demo-nav">
+            <i />
+            Демо-режим
+          </span>
+        )}
       </div>
     </>
   );
@@ -353,23 +338,45 @@ function App() {
           <div className="account">
             <Button
               className="company"
-              onClick={() => setHelp("Рабочее пространство")}
+              onClick={() => navigate("stores")}
             >
-              <Store /> Falaq Nashr <ChevronDown />
+              <Store /> {workspaceName} <ChevronDown />
             </Button>
             <Button
               className="avatar"
               aria-label="Профиль рабочего пространства"
-              onClick={() => setHelp("Рабочее пространство")}
+              onClick={() => navigate("settings")}
             >
-              FN
+              {initials(live ? session.user?.name || workspaceName : workspaceName)}
             </Button>
           </div>
         </header>
         {page === "ui-kit" ? (
           <UICatalog />
+        ) : page === "competitors" ? (
+          <CompetitorsPage />
+        ) : page === "overview" ? (
+          <OverviewPage />
+        ) : page === "analytics" ? (
+          <AnalyticsPage />
+        ) : page === "products" ? (
+          <ProductsPage />
+        ) : page === "stores" ? (
+          <StoresPage />
+        ) : page === "team" ? (
+          <TeamPage />
+        ) : page === "settings" ? (
+          <SettingsPage />
+        ) : page === "help" ? (
+          <HelpPage />
         ) : page === "buyouts" ? (
-          <BuyoutsPage />
+          live && !session.hasData ? (
+            <PublicFinance page="buyouts" />
+          ) : (
+            <BuyoutsPage />
+          )
+        ) : live && !session.hasData ? (
+          <PublicFinance page="finance" />
         ) : (
           <>
             <Card as="section" className="page-heading">
@@ -378,10 +385,7 @@ function App() {
                   <Heading level={1}>Финансы</Heading>
                   <p>Продажи, комиссии и оплата услуг — в одном месте</p>
                 </div>
-                <span className="demo-badge">
-                  <i />
-                  Демо-данные
-                </span>
+                <DataStatus />
               </div>
               <div className="toolbar">
                 <Button
@@ -428,13 +432,27 @@ function App() {
                 <Metric
                   label="Самый денежный день"
                   value={millions(peak.confirmed + peak.estimated)}
-                  note={shortDate(peak.date) + " · среда"}
+                  note={
+                    peak.confirmed + peak.estimated
+                      ? shortDate(peak.date) + " · " + weekday(peak.date)
+                      : "Нет ожидаемых выплат"
+                  }
                   accent
                 />
                 <Metric
                   label="Заказы в пути"
-                  value={millions(31200000 * factor)}
-                  note={Math.round(480 * factor) + " товаров · выкуп около 68%"}
+                  value={millions(transit.amount)}
+                  note={
+                    transit.units +
+                    " товаров" +
+                    (transit.buyout === null
+                      ? ""
+                      : " · выкуп " +
+                        new Intl.NumberFormat("ru-RU", {
+                          maximumFractionDigits: 0,
+                        }).format(transit.buyout) +
+                        "%")
+                  }
                 />
               </div>
               <div className="chart-top">
@@ -454,7 +472,11 @@ function App() {
                 className="chart"
                 role="img"
                 aria-label={
-                  "График выплат с 6 по 19 декабря. Всего " +
+                  "График выплат с " +
+                  shortDate(forecast[0].date) +
+                  " по " +
+                  shortDate(forecast[forecast.length - 1].date) +
+                  ". Всего " +
                   millions(total) +
                   ". Подробные значения доступны в таблице под графиком."
                 }
@@ -765,8 +787,12 @@ function App() {
           </>
         )}
         <footer className="page-footer">
-          <span>Falaq Analytics</span>
-          <span>Демонстрационные данные · не финансовый отчёт</span>
+          <span>Birla</span>
+          <span>
+            {live
+              ? "Uzum Seller API · данные магазина"
+              : "Демонстрационные данные · не финансовый отчёт"}
+          </span>
           <Button
             className="text-button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -797,21 +823,15 @@ function App() {
         </p>
         <RangeFields value={draftRange} onChange={setDraftRange} />
         <div className="presets">
-          {[
-            ["Сегодня", TODAY],
-            ["Последние 7 дней", addDays(TODAY, -6)],
-            ["Этот месяц", "2026-12-01"],
-            ["Ноябрь", "2026-11-01"],
-          ].map(([name, from]) => (
-            <Button
-              key={name}
-              onClick={() =>
-                setDraftRange({
-                  from,
-                  to: name === "Ноябрь" ? "2026-11-30" : TODAY,
-                })
-              }
-            >
+          {(
+            [
+              ["Сегодня", { from: TODAY, to: TODAY }],
+              ["Последние 7 дней", { from: addDays(TODAY, -6), to: TODAY }],
+              ["Этот месяц", { from: monthStart(TODAY), to: TODAY }],
+              ["Прошлый месяц", previousMonth(TODAY)],
+            ] as [string, Range][]
+          ).map(([name, r]) => (
+            <Button key={name} onClick={() => setDraftRange(r)}>
               {name}
             </Button>
           ))}
@@ -867,15 +887,25 @@ function App() {
                 </div>
               ))}
             </dl>
-            <p className="modal-intro">
-              Демонстрационная операция. Списания и возвраты показаны отдельно.
-            </p>
+            {!live && (
+              <p className="modal-intro">
+                Демонстрационная операция. Списания и возвраты показаны
+                отдельно.
+              </p>
+            )}
           </>
         )}
       </Modal>
       <Modal open={!!help} onClose={() => setHelp("")} title={help}>
         <Help
           topic={help}
+          live={live}
+          user={session.user}
+          workspace={workspaceName}
+          onLogout={() => {
+            setHelp("");
+            session.logout();
+          }}
           onShop={(s) => {
             setShop(s);
             setHelp("");
@@ -916,13 +946,39 @@ function Metric({
 }
 function Help({
   topic,
+  live,
+  user,
+  workspace,
+  onLogout,
   onShop,
   onReset,
 }: {
   topic: string;
+  live: boolean;
+  user: { name: string; email: string; role: string } | null;
+  workspace: string;
+  onLogout: () => void;
   onShop: (s: string) => void;
   onReset: () => void;
 }) {
+  if (topic === "Рабочее пространство")
+    return (
+      <>
+        <div className="account-user">
+          <strong>{workspace}</strong>
+          {user && (
+            <small>
+              {user.name} · {user.email} · {user.role}
+            </small>
+          )}
+          {!live && <small>Демо-режим</small>}
+        </div>
+        <Button className="outline" onClick={onLogout}>
+          <LogOut />
+          {live ? "Выйти" : "Выйти из демо-режима"}
+        </Button>
+      </>
+    );
   if (topic === "Магазины")
     return (
       <>
@@ -940,13 +996,15 @@ function Help({
         </div>
       </>
     );
-  if (topic === "Настройки прототипа")
+  if (topic === "Настройки")
     return (
       <>
-        <p className="modal-intro">
-          Калькулятор сохраняется локально. Все числа демонстрационные,
-          подключение к маркетплейсу не требуется.
-        </p>
+        {!live && (
+          <p className="modal-intro">
+            Калькулятор сохраняется локально. Все числа демонстрационные,
+            подключение к маркетплейсу не требуется.
+          </p>
+        )}
         <Button className="primary" onClick={onReset}>
           Сбросить настройки и расчёт
         </Button>
@@ -966,21 +1024,35 @@ function Help({
     "Как работает этот экран":
       "Выберите период и магазин, изучите выплаты на графике, проверьте бюджет закупки. Ниже переключайтесь между продажами и услугами, применяйте фильтры, ищите операции и выгружайте CSV. Все действия работают на демонстрационных данных.",
   };
+  const liveCopy: Record<string, string> = {
+    "Как считается прогноз":
+      "Синие столбцы: выданные заказы (выручка − комиссия − логистика), дата выдачи + 10 дней. Светлые: заказы в пути × выкуп × (1 − доля удержаний), дата заказа + 13 дней. Выкуп и удержания считаются по вашим заказам за 90 дней.",
+    "Чем прогноз отличается от выплаты?":
+      "Прогноз построен по заказам из Uzum Seller API. Фактическая выплата зависит от выкупа, возвратов и расчётов площадки.",
+    "Как учитываются возвраты?":
+      "В продажах включите фильтр «Только возвраты». В оплате услуг возврат — операция со знаком плюс, списание — со знаком минус.",
+    "Как работает этот экран":
+      "Выберите период и магазин. Данные обновляются при синхронизации с Uzum.",
+  };
   return (
     <>
       <p className="help-copy">
-        {copy[topic] || copy["Как работает этот экран"]}
+        {(live && liveCopy[topic]) ||
+          copy[topic] ||
+          (live ? liveCopy : copy)["Как работает этот экран"]}
       </p>
+      {!live && (
       <div className="info-note">
         <CircleHelp />
         Дата демонстрации: 6 декабря 2026 года. Данные не запрашиваются у
         маркетплейсов.
       </div>
+      )}
     </>
   );
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <SessionRoot>{(version) => <App key={version} />}</SessionRoot>
   </React.StrictMode>,
 );

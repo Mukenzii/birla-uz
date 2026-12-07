@@ -77,7 +77,7 @@ def collect(secret):
                 price=r.get("sellPrice",r.get("sellerPrice"))
                 if sold and price is None:raise ImportFailure("Sotilgan mahsulot narxi yo‘q.")
                 orders.append({"id":sid+":"+str(r["id"]),"order_id":str(r["orderId"]),"sku":sku,"title":r.get("productTitle") or r.get("skuTitle") or sku,
-                 "store_id":sid,"day":day(r["date"]),"ordered":qty,"sold":sold,"cancelled":cancel,"returned":returned,
+                 "store_id":sid,"day":day(r["date"]),"issued":day(r["dateIssued"]) if r.get("dateIssued") else None,"ordered":qty,"sold":sold,"cancelled":cancel,"returned":returned,
                  "price":price or 0,"revenue":sold*(price or 0),"commission":r.get("commission") or 0,
                  "logistics":r.get("logisticDeliveryFee") or 0,"status":r.get("status","UNKNOWN"),
                  "financial_complete":r.get("commission") is not None and r.get("logisticDeliveryFee") is not None,

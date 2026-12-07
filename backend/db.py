@@ -40,6 +40,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_job ON jobs(connection_id) WHERE state='ru
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,email TEXT NOT NULL,role TEXT NOT NULL,expires REAL NOT NULL,used INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS reviews(id TEXT,tenant_id TEXT,rating INTEGER,product TEXT,text TEXT,draft TEXT DEFAULT '',state TEXT DEFAULT 'new',PRIMARY KEY(tenant_id,id));
+CREATE TABLE IF NOT EXISTS birla_own_shops(tenant_id TEXT NOT NULL,seller_slug TEXT NOT NULL,slug TEXT NOT NULL,mine INTEGER NOT NULL,PRIMARY KEY(tenant_id,seller_slug,slug));
 CREATE TABLE IF NOT EXISTS watches(tenant_id TEXT,product_id TEXT,PRIMARY KEY(tenant_id,product_id));
 -- Shared public-market dataset: observations of public Uzum pages only. Never tenant data.
 CREATE TABLE IF NOT EXISTS pub_state(key TEXT PRIMARY KEY,value TEXT);

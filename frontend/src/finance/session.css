@@ -1,0 +1,78 @@
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-24);
+  background: var(--color-canvas);
+}
+.auth-card {
+  width: min(100%, 26rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  align-items: stretch;
+}
+.auth-card[aria-busy="true"] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+.auth-logo {
+  width: 7.5rem;
+  height: auto;
+}
+.auth-form,
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.connect-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.connect-form {
+  width: min(100%, 28rem);
+  align-self: center;
+}
+.connection-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: min(100%, 40rem);
+  align-self: center;
+}
+.connection-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+.connection-list li > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-muted);
+}
+.connection-list strong {
+  flex: 1;
+  font-weight: var(--weight-medium);
+}
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.account-user {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-16);
+}
+.account-user small {
+  color: var(--color-muted);
+  font-size: var(--text-label);
+}

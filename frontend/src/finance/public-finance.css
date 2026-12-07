@@ -1,0 +1,103 @@
+/* Finance/Buyouts public-data view. Tokens only. */
+.pubfin-badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  flex-wrap: wrap;
+}
+.pubfin-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-12);
+  margin-bottom: var(--space-12);
+}
+.pubfin-metrics .card {
+  margin-bottom: 0;
+}
+.pubfin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-12);
+  margin-bottom: var(--space-12);
+}
+.pubfin-grid .card {
+  margin-bottom: 0;
+}
+.pubfin .ui-heading {
+  margin-bottom: var(--space-16);
+}
+.pubfin-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.pubfin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-brand);
+  text-decoration: none;
+  font-size: var(--text-label);
+}
+.pubfin-link:hover {
+  text-decoration: underline;
+}
+.pubfin-link svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.pubfin-table {
+  width: 100%;
+  font-size: var(--text-label);
+  font-variant-numeric: var(--number-width-table);
+}
+.pubfin-table th {
+  color: var(--color-muted);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  padding: var(--space-10) var(--space-12);
+  border-bottom: var(--stroke) solid var(--color-border);
+  white-space: nowrap;
+}
+.pubfin-table td {
+  padding: var(--space-10) var(--space-12);
+  border-bottom: var(--stroke) solid var(--color-border);
+}
+.pubfin-table tr:last-child td {
+  border-bottom: 0;
+}
+.pubfin-product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: var(--layout-sidebar);
+}
+.pubfin-product img {
+  width: var(--control-md);
+  height: var(--control-md);
+  object-fit: cover;
+  border-radius: var(--radius-8);
+  flex: none;
+}
+.pubfin-note {
+  margin-top: var(--space-12);
+  color: var(--color-subtle);
+  font-size: var(--text-caption);
+}
+.pubfin-connect .ui-heading {
+  margin-bottom: var(--space-8);
+}
+@media (max-width: 1100px) {
+  .pubfin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pubfin-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .pubfin-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

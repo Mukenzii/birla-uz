@@ -147,6 +147,25 @@ Estimate definitions:
 - *Sharh / kun* for products = review-count growth between shop-listing observations 20 h–8 days apart. Reviews are a velocity signal, not unit sales.
 - Product rounded lifetime counters are never multiplied into revenue. Stock decreases are not used as sales.
 
+## Competitor analysis (Birla → Конкуренты)
+
+Open `http://127.0.0.1:5178/finance.html#/competitors`, enter your Uzum store (link or address) and press **Анализировать**. Code: `backend/competitors.py`, routes in `backend/competitors_api.py`:
+
+- `GET /api/birla/competitors?shop=` returns the analysis (or `pending` while the store is queued).
+- `GET /api/birla/competitors/search?q=` suggests stores.
+- `POST /api/birla/competitors/analyze {shop}` queues the pages that improve the analysis (owner/editor, 50 a day per business).
+
+Algorithm, public Uzum pages only:
+
+1. **Profile.** Sections and product counts (shop page), leaf categories (product pages), product-title words, review-weighted average price, rating, reviews, discount share, FBO share.
+2. **Candidates.** Shops sharing a section or leaf category, plus shops whose product titles contain the seller's characteristic words.
+3. **Similarity.** With leaf data on both sides: 0.45·(0.6·leaf + 0.4·section) + 0.35·text + 0.20·price. Without it: 0.30·(0.5·section) + 0.50·text + 0.20·price. Text is the TF-IDF cosine of titles; price is exp(−|ln(a/b)|). A shop counts only if titles (≥ 0.08) or leaf categories (≥ 0.2) overlap.
+4. **Revenue estimate (monthly).** Orders/month × average order price. Orders/month come from counter growth between two visits 20 h–8 days apart; until then, lifetime orders ÷ months since registration. This is an estimate from public counters, not verified revenue.
+5. **Main competitor.** Highest threat = similarity² × √(revenue ÷ largest candidate revenue).
+6. **Tips.** Rule checks against the main competitor and the top-5 group: price gap, rating gap with the weakest products, reviews per order, assortment, categories competitors sell and you don't, discounts, FBO share, products without reviews, competitor best-sellers you have nothing like, official status.
+
+**Analyse** also queues your store, your products' pages (leaf categories and order counters), the top competitors' best products, and unvisited same-niche stores (store address contains a niche word). These are queued at priorities 1–3, so they run before the general crawl. Accuracy grows with collector coverage, shown under the report.
+
 ## CSV files
 
 Examples in docs/ are synthetic and explicitly labeled. UTF-8 with headers. Blank stock means unknown. Money is integer UZS. Orders require line id, order id, SKU, store, date, units and fee fields. Product SKU keys must be globally unique within a business; recommended format shopId:skuId. Product and order SKU values must match. Reimporting the same key replaces it; all rows validate before commit. Do not mix overlapping CSV and API order sources without reconciling IDs.

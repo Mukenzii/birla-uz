@@ -14,10 +14,13 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { StoreSelect, DatePicker } from "./controls";
+import { DataStatus } from "./session";
+import { api } from "./api";
 import { Modal } from "./parts";
 import { money, shortDate, type Range } from "./data";
 import {
   AS_OF,
+  LIVE,
   MIN_DATE,
   START_RANGE,
   VARIANTS,
@@ -116,6 +119,18 @@ export default function BuyoutsPage() {
   function saveCosts(next: Costs) {
     setCosts(next);
     setEditor(false);
+    if (LIVE) {
+      const changed = Object.entries(next).filter(
+        ([, v]) => typeof v === "number",
+      ) as [string, number][];
+      Promise.all(
+        changed.map(([sku, cost]) =>
+          api("/api/costs", { method: "POST", body: { sku, cost } }),
+        ),
+      )
+        .then(() => setNotice("Себестоимость сохранена в аккаунте. Показатели пересчитаны."))
+        .catch((e) => setNotice(e.message));
+    }
     try {
       localStorage.setItem("birla.buyouts.costs", JSON.stringify(next));
       setNotice(
@@ -171,10 +186,7 @@ export default function BuyoutsPage() {
             <p>От заказов к реальному результату магазина</p>
           </div>
           <div className="buy-inline">
-            <span className="demo-badge">
-              <i />
-              Демо-данные
-            </span>
+            <DataStatus />
             <Button
               className="icon-button"
               aria-label="Как считается отчёт"
@@ -321,7 +333,10 @@ export default function BuyoutsPage() {
             Изменить
           </Button>
         </span>
-        <span>Демо на 7 декабря 2026 · Ташкент</span>
+        <span>
+          {LIVE ? "Uzum" : "Демо"} на {shortDate(AS_OF)} {AS_OF.slice(0, 4)} ·
+          Ташкент
+        </span>
       </div>
       {notice && (
         <div className="buy-notice" role="status">
@@ -441,7 +456,8 @@ export default function BuyoutsPage() {
         title="Период отчёта"
       >
         <p className="modal-intro">
-          Демонстрационные данные: с 1 сентября по 7 декабря 2026 года.
+          {LIVE ? "Данные Uzum" : "Демонстрационные данные"}: с{" "}
+          {shortDate(MIN_DATE)} по {shortDate(AS_OF)} {AS_OF.slice(0, 4)} года.
         </p>
         <div className="range-fields">
           <div className="control-field">
@@ -511,13 +527,21 @@ export default function BuyoutsPage() {
             «Заказы / товары» меняет только единицы воронки; карточки остаются в
             товарах.
           </p>
-          <p>
-            <strong>Демо-расходы:</strong> комиссия 19%, продвижение 1,8%, налог
-            1%; логистика 5 250, хранение 240 и прочие удержания 180 сум на
-            выкупленную единицу. Это демонстрационные допущения, не действующие
-            тарифы Uzum. Затраты рассчитываются по каждой записи, затем
-            суммируются.
-          </p>
+          {LIVE ? (
+            <p>
+              <strong>Расходы:</strong> комиссия и логистика — фактические
+              суммы Uzum по каждому заказу; налог 1% — расчётная ставка.
+              Продвижение и хранение показаны в разделе «Финансы».
+            </p>
+          ) : (
+            <p>
+              <strong>Демо-расходы:</strong> комиссия 19%, продвижение 1,8%,
+              налог 1%; логистика 5 250, хранение 240 и прочие удержания 180 сум
+              на выкупленную единицу. Это демонстрационные допущения, не
+              действующие тарифы Uzum. Затраты рассчитываются по каждой записи,
+              затем суммируются.
+            </p>
+          )}
           <p>
             <strong>Сравнение</strong> — предыдущий период той же длительности.
             Поиск и фильтры пересчитывают весь отчёт; фильтры таблицы меняют
