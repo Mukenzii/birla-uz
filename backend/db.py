@@ -65,4 +65,12 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
   max_price INTEGER,full_price INTEGER,available INTEGER,rating REAL,reviews INTEGER,orders_counter INTEGER,skus TEXT,
   PRIMARY KEY(product_id,observed_at,source));
 """)
+        cols = {r[1] for r in c.execute("PRAGMA table_info(connections)")}
+        if "progress" not in cols:
+            c.execute("ALTER TABLE connections ADD COLUMN progress TEXT")
+        # A sync that was running when the server stopped will never finish: release it so it can run again.
+        c.execute("UPDATE jobs SET state='error',finished_at=started_at,message='Прервано перезапуском сервера.' "
+                  "WHERE state='running'")
+        c.execute("UPDATE connections SET state=CASE WHEN last_success IS NULL THEN 'pending' ELSE 'ready' END,"
+                  "progress=NULL,next_run=0 WHERE state='running'")
     os.chmod(DB, 0o600)

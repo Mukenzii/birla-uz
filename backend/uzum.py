@@ -23,7 +23,7 @@ def get(client,path,params=None):
         except ValueError:raise ImportFailure("Uzum javobi JSON emas.")
     raise ImportFailure("Uzum javobi olinmadi.")
 
-def pages(client,path,params,key,total_key=None):
+def pages(client,path,params,key,total_key=None,on_page=None):
     rows=[];seen=set()
     for page in range(1000):
         body=get(client,path,{**params,"page":page,"size":100})
@@ -40,23 +40,48 @@ def pages(client,path,params,key,total_key=None):
         if total_key:
             total=body.get(total_key)
             if type(total)!=int or total<0:raise ImportFailure("Sahifalar soni yo‘q.")
+            if on_page:on_page(len(rows),total)
             if len(rows)==total:return rows
             if not items or len(rows)>total:raise ImportFailure("Import to‘liq emas.")
-        elif len(items)<100:return rows
+        elif on_page:on_page(len(rows),None)
+        if not total_key and len(items)<100:return rows
     raise ImportFailure("Sahifalar limiti oshdi.")
 
 def day(v):
     if isinstance(v,(int,float)):return datetime.fromtimestamp(v/1000,TZ).date().isoformat()
     return datetime.fromisoformat(str(v).replace("Z","+00:00")).astimezone(TZ).date().isoformat()
 
-def collect(secret):
+# Share of one shop's import taken by each step (orders are by far the most pages).
+STAGES={"products":(0.0,0.15),"orders":(0.15,0.85),"expenses":(0.85,1.0)}
+
+class Progress:
+    """Writes the running import's stage and percent to connections.progress, at most once a second."""
+    def __init__(self,connection_id):
+        self.cid=connection_id;self.last=0.0;self.shops=1
+    def __call__(self,stage,shop=0,done=0,total=None,force=False):
+        if stage in STAGES:
+            lo,hi=STAGES[stage]
+            part=min(1.0,done/total) if total else (0.5 if done else 0.0)
+            percent=(shop+lo+(hi-lo)*part)/max(1,self.shops)*95
+        else:percent={"shops":1,"saving":97}.get(stage,0)
+        now=time.monotonic()
+        if not force and now-self.last<1:return
+        self.last=now
+        state={"stage":stage,"shop":shop+1,"shops":self.shops,"done":done,"total":total,"percent":round(percent,1),"at":stamp()}
+        with db() as c:c.execute("UPDATE connections SET progress=? WHERE id=?",(json.dumps(state),self.cid))
+
+def collect(secret,report=None):
+    report=report or (lambda *a,**k:None)
     with httpx.Client(headers={"Authorization":secret,"Accept":"application/json"},timeout=30,follow_redirects=False) as client:
         shops=get(client,"/v1/shops")
         if not isinstance(shops,list):raise ImportFailure("Do‘konlar javobi noto‘g‘ri.")
+        if hasattr(report,"shops"):report.shops=max(1,len(shops))
+        report("shops",force=True)
         products=[];orders=[];expenses=[]
-        for shop in shops:
+        for i,shop in enumerate(shops):
             sid=str(shop["id"]);aliases=defaultdict(set)
-            for p in pages(client,f"/v1/product/shop/{sid}",{"filter":"ALL","sortBy":"ID","order":"ASC"},"productList","totalProductsAmount"):
+            for p in pages(client,f"/v1/product/shop/{sid}",{"filter":"ALL","sortBy":"ID","order":"ASC"},"productList","totalProductsAmount",
+                     on_page=lambda d,t:report("products",i,d,t)):
                 for s in p.get("skuList",[]):
                     sku=sid+":"+str(s["skuId"])
                     for alias in [s.get("skuTitle"),s.get("article"),s.get("sellerItemCode")]:
@@ -67,7 +92,8 @@ def collect(secret):
             start=datetime.combine(today()-timedelta(days=89),datetime.min.time(),TZ)
             end=datetime.combine(today()+timedelta(days=1),datetime.min.time(),TZ)
             params={"shopIds":sid,"dateFrom":int(start.timestamp()*1000),"dateTo":int(end.timestamp()*1000)-1}
-            for r in pages(client,"/v1/finance/orders",{**params,"group":"false"},"orderItems","totalElements"):
+            for r in pages(client,"/v1/finance/orders",{**params,"group":"false"},"orderItems","totalElements",
+                     on_page=lambda d,t:report("orders",i,d,t)):
                 if str(r.get("shopId"))!=sid:raise ImportFailure("Javobdagi do‘kon ID mos emas.")
                 qty=int(r["amount"]);cancel=qty if r.get("status")=="CANCELED" else int(r.get("cancelled") or 0)
                 returned=int(r.get("amountReturns") or 0)
@@ -82,7 +108,7 @@ def collect(secret):
                  "logistics":r.get("logisticDeliveryFee") or 0,"status":r.get("status","UNKNOWN"),
                  "financial_complete":r.get("commission") is not None and r.get("logisticDeliveryFee") is not None,
                  "source":"uzum","sku_mapped":len(candidates)==1})
-            for r in pages(client,"/v1/finance/expenses",params,"payments"):
+            for r in pages(client,"/v1/finance/expenses",params,"payments",on_page=lambda d,t:report("expenses",i,d,t)):
                 if str(r.get("shopId"))!=sid:raise ImportFailure("Xarajat do‘koni mos emas.")
                 if r.get("status") not in ("CONFIRMED","REFUNDED"):continue
                 amount=abs(int(r["paymentPrice"]))
@@ -101,7 +127,9 @@ def run_sync(connection_id):
         c.execute("UPDATE connections SET state='running',next_run=? WHERE id=?",(time.time()+7200,connection_id))
     tenant=conn["tenant_id"]
     try:
-        shops,products,orders,expenses=collect(cipher().decrypt(conn["secret"].encode()).decode())
+        report=Progress(connection_id)
+        shops,products,orders,expenses=collect(cipher().decrypt(conn["secret"].encode()).decode(),report)
+        report("saving",len(shops)-1,len(orders),len(orders),force=True)
         with db() as c:
             for shop in shops:
                 sid=str(shop["id"])
@@ -117,10 +145,10 @@ def run_sync(connection_id):
                 for row in items:
                     rid=row.get("id",row.get("sku"))
                     c.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?)",(tenant,kind,rid,row["store_id"],row.get("day",today().isoformat()),json.dumps(row)))
-            c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL WHERE id=?",(stamp(),connection_id))
+            c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL,progress=NULL WHERE id=?",(stamp(),connection_id))
             c.execute("UPDATE jobs SET state='done',finished_at=?,message=? WHERE id=?",(stamp(),f"{len(products)} SKU · {len(orders)} buyurtma satri · 90 kun",jid))
     except Exception as e:
         message=str(e) if isinstance(e,ImportFailure) else "Import bajarilmadi. Oldingi ma’lumot saqlandi."
         with db() as c:
-            c.execute("UPDATE connections SET state='error',error=? WHERE id=?",(message,connection_id))
+            c.execute("UPDATE connections SET state='error',error=?,progress=NULL WHERE id=?",(message,connection_id))
             c.execute("UPDATE jobs SET state='error',finished_at=?,message=? WHERE id=?",(stamp(),message,jid))

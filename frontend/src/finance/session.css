@@ -66,6 +66,43 @@
   align-items: center;
   gap: var(--space-8);
 }
+.sync-meter {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 15rem;
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-control);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+.sync-meter-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.sync-meter-head b {
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.sync-meter-head small {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.sync-meter-track {
+  height: var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.sync-meter-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-warning);
+  transition: width 0.6s ease;
+}
 .account-user {
   display: flex;
   flex-direction: column;

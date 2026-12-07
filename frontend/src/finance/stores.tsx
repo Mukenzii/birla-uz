@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "lucide-react";
-import { api } from "./api";
-import { DataStatus, useSession } from "./session";
+import { api, type SyncProgress } from "./api";
+import { DataStatus, SyncMeter, useSession } from "./session";
 import { SHOPS } from "./data";
 import { PublicStoreStatus, StorePicker, usePublicStore } from "./public-store";
 import { Modal } from "./ui/dialog";
@@ -17,6 +17,7 @@ type Conn = {
   last_success: string | number | null;
   error: string | null;
   enabled: boolean;
+  progress?: SyncProgress | null;
   next_sync: string | number | null;
   stores: ShopStat[];
   job: Job;
@@ -175,7 +176,7 @@ function Connections() {
   const running = !!data?.connections.some((c) => c.state === "running");
   useEffect(() => {
     if (!running) return;
-    const id = window.setInterval(load, 4000);
+    const id = window.setInterval(load, 2000);
     return () => window.clearInterval(id);
   }, [running, load]);
   const after = async () => {
@@ -306,7 +307,7 @@ function ConnectionRow({
         ) : (
           <strong>{c.name}</strong>
         )}
-        <Badge tone={tone}>{label}</Badge>
+        {isRunning ? <SyncMeter progress={c.progress} /> : <Badge tone={tone}>{label}</Badge>}
         <div className="sto-actions">
           {canEdit && c.enabled && !isRunning && (
             <Button

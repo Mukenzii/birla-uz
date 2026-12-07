@@ -172,7 +172,7 @@ def stores(u=Depends(current)):
     since30 = (today() - timedelta(days=29)).isoformat()
     with db() as c:
         conns = [dict(r) for r in c.execute(
-            "SELECT id,name,state,last_success,error,next_run FROM connections WHERE tenant_id=? ORDER BY rowid", (t,))]
+            "SELECT id,name,state,last_success,error,next_run,progress FROM connections WHERE tenant_id=? ORDER BY rowid", (t,))]
         by_conn = defaultdict(list)
         for r in c.execute("SELECT id,name,connection_id FROM stores WHERE tenant_id=?", (t,)):
             by_conn[r["connection_id"]].append({"id": r["id"], "name": r["name"]})
@@ -199,6 +199,7 @@ def stores(u=Depends(current)):
                           "revenue_30": st["revenue"] if st else 0})
         out.append({**{k: conn[k] for k in ("id", "name", "state", "last_success", "error")},
                     "enabled": conn["state"] != "disabled",
+                    "progress": json.loads(conn["progress"]) if conn["progress"] else None,
                     "next_sync": None if conn["state"] == "disabled" or not conn["next_run"] else conn["next_run"],
                     "stores": shops, "job": jobs.get(conn["id"]),
                     "totals": {k: sum(s[k] for s in shops) for k in ("products", "orders_30", "units_30", "revenue_30")}})

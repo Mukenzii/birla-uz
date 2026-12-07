@@ -147,7 +147,7 @@ class Connection(BaseModel):
     api_key:str=Field(min_length=16,max_length=4096)
 @app.get("/api/connections")
 def connections(u=Depends(current)):
-    with db() as c:return [dict(r) for r in c.execute("SELECT id,name,state,last_success,error,next_run FROM connections WHERE tenant_id=?",(u["tenant_id"],))]
+    with db() as c:return [dict(r)|{"progress":json.loads(r["progress"]) if r["progress"] else None} for r in c.execute("SELECT id,name,state,last_success,error,next_run,progress FROM connections WHERE tenant_id=?",(u["tenant_id"],))]
 @app.post("/api/connections")
 def connect(a:Connection,bg:BackgroundTasks,u=Depends(current)):
     permit(u,("owner",));cid=uid()

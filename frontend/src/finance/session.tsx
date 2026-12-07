@@ -9,7 +9,7 @@ import {
 import { PlugZap, RefreshCw, Store } from "lucide-react";
 import { Button, Card, Field, Heading, Badge } from "./ui/primitives";
 import { Segments } from "./ui/segments";
-import { api, ApiError, type Connection } from "./api";
+import { api, ApiError, type Connection, type SyncProgress } from "./api";
 import { applyFinance, type FinanceData } from "./data";
 import { applyBuyouts, type BuyoutsData } from "./buyouts-data";
 import "./session.css";
@@ -90,7 +90,7 @@ export function SessionRoot({
         setConnections(next);
         if (!next.some((c) => c.state === "running")) load();
       } catch {}
-    }, 4000);
+    }, 2000);
     return () => clearInterval(timer);
   }, [mode, syncing, load]);
 
@@ -252,6 +252,37 @@ const stateLabel = (c: Connection) =>
         ? c.error || "Ошибка"
         : "Ожидает";
 
+const STAGE_LABEL: Record<SyncProgress["stage"], string> = {
+  shops: "Магазины",
+  products: "Товары",
+  orders: "Заказы",
+  expenses: "Расходы",
+  saving: "Сохранение",
+};
+const count = (n: number) => new Intl.NumberFormat("ru-RU").format(n);
+
+/** "Заказы 5 200 из 12 230 · магазин 1 из 2" */
+export function syncDetail(p: SyncProgress) {
+  const amount = p.total ? `${count(p.done)} из ${count(p.total)}` : p.done ? count(p.done) : "";
+  const shop = p.shops > 1 && p.stage !== "saving" ? ` · магазин ${p.shop} из ${p.shops}` : "";
+  return `${STAGE_LABEL[p.stage]}${amount ? " " + amount : ""}${shop}`;
+}
+
+export function SyncMeter({ progress }: { progress: SyncProgress | null | undefined }) {
+  const pct = Math.max(1, Math.min(99, Math.round(progress?.percent ?? 0)));
+  return (
+    <span className="sync-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <span className="sync-meter-head">
+        <b>Синхронизация {progress ? `${pct}%` : "…"}</b>
+        {progress && <small>{syncDetail(progress)}</small>}
+      </span>
+      <span className="sync-meter-track">
+        <i style={{ width: `${progress ? pct : 4}%` }} />
+      </span>
+    </span>
+  );
+}
+
 export function DataStatus() {
   const s = useSession();
   if (s.mode === "demo")
@@ -261,12 +292,17 @@ export function DataStatus() {
         Демо-данные
       </span>
     );
+  const running = s.connections.find((c) => c.state === "running");
+  if (running)
+    return (
+      <span className="live-status">
+        <SyncMeter progress={running.progress} />
+      </span>
+    );
   return (
     <span className="live-status">
-      <Badge tone={s.syncing ? "warning" : s.hasData ? "success" : "neutral"}>
-        {s.syncing
-          ? "Синхронизация…"
-          : s.generatedAt
+      <Badge tone={s.hasData ? "success" : "neutral"}>
+        {s.generatedAt
             ? "Uzum · " +
               new Intl.DateTimeFormat("ru-RU", {
                 day: "numeric",

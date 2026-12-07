@@ -54,4 +54,14 @@ export type Connection = {
   state: string;
   last_success: string | null;
   error: string | null;
+  progress?: SyncProgress | null;
+};
+export type SyncProgress = {
+  stage: "shops" | "products" | "orders" | "expenses" | "saving";
+  shop: number;
+  shops: number;
+  done: number;
+  total: number | null;
+  percent: number;
+  at: string;
 };
