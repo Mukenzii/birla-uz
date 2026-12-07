@@ -113,7 +113,7 @@ def products(q="", sort="reviews", page=0, size=25, shop_slug="", category_id=No
         total = c.execute(f"SELECT COUNT(*) FROM pub_products WHERE {where}", args).fetchone()[0]
         rows = [dict(r) for r in c.execute(
             f"""SELECT id,title,shop_slug,shop_title,category,category_id,rating,reviews,orders_counter,available,
-                       min_price,max_price,full_price,photo,stock_type,observed_at,source
+                       min_price,max_price,full_price,photo,stock_type,observed_at,source,orders_lower_bound
                 FROM pub_products WHERE {where} ORDER BY {order}, id LIMIT ? OFFSET ?""", args + [size, page * size])]
     return {"rows": rows, "total": total, "page": page, "size": size}
 
@@ -125,7 +125,7 @@ def product(pid):
             return None
         out = dict(row)
         history = [dict(r) for r in c.execute(
-            """SELECT observed_at,source,sell_price,max_price,full_price,available,rating,reviews,orders_counter,skus
+            """SELECT observed_at,source,sell_price,max_price,full_price,available,rating,reviews,orders_counter,skus,orders_lower_bound
                FROM pub_product_obs WHERE product_id=? ORDER BY observed_at DESC LIMIT 120""", (pid,))][::-1]
         out["skus"] = next((json.loads(h["skus"]) for h in reversed(history) if h["skus"]), [])
         for h in history:

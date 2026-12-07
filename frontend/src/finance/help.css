@@ -1,11 +1,7 @@
 /* Help page. Tokens only. */
-.help-page {
-  display: grid;
-  gap: var(--space-24);
-}
 .help-section {
   display: grid;
-  gap: var(--space-16);
+  gap: var(--space-24);
   align-content: start;
 }
 .help-head {
@@ -27,7 +23,7 @@
   transform: translateY(-50%);
   width: var(--icon-sm);
   height: var(--icon-sm);
-  color: var(--color-placeholder);
+  color: var(--color-icon-secondary);
   pointer-events: none;
 }
 .help-search .ui-input {
@@ -66,6 +62,8 @@
   width: 100%;
   justify-content: flex-start;
   text-align: left;
+  white-space: normal;
+  height: auto;
   font-weight: var(--weight-medium);
 }
 .help-answer {
@@ -86,7 +84,6 @@
 .help-grid {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-24);
 }
 .help-shortcuts {
   display: grid;

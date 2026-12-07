@@ -1,7 +1,7 @@
 import { Card } from "./ui/primitives";
 import { Button, Heading } from "./ui/primitives";
 import { useState } from "react";
-import { ArrowRight, PackageCheck, Truck, CircleX, Undo2 } from "lucide-react";
+import { ArrowRight, PackageCheck, Truck, CircleX, Undo2 } from "@/icons";
 import { Modal } from "./parts";
 import { money, shortDate } from "./data";
 import {

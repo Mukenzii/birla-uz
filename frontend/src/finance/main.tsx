@@ -2,7 +2,8 @@ import UICatalog from "./ui/catalog";
 import { Card, ChartTooltip } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Button, Input, Heading } from "./ui/primitives";
-import React, { useEffect, useRef, useState, type ReactNode } from "react";
+import React, { useEffect, useState, type ReactNode } from "react";
+import { version as appVersion } from "../../package.json";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
@@ -29,10 +30,11 @@ import {
   ArrowDownLeft,
   Swords,
   LogOut,
-} from "lucide-react";
+} from "@/icons";
 import {
   BarChart,
   Bar,
+  Rectangle,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -99,6 +101,9 @@ const weekday = (date: string) =>
   new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" }).format(
     new Date(date + "T12:00:00Z"),
   );
+function PayoutBaseBar({ payload, ...props }: React.ComponentProps<typeof Rectangle> & { payload?: { estimated: number } }) {
+  return <Rectangle {...props} stroke="none" radius={(payload?.estimated ?? 0) > 0 ? 0 : [5, 5, 0, 0]} />;
+}
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -107,6 +112,16 @@ const initials = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("") || "B";
 function App() {
+  const [menuMode, setMenuMode] = useState<"expanded" | "compact">(() => {
+    try {
+      const saved = localStorage.getItem("birla.sidebar.mode");
+      if (saved === "compact") return saved;
+    } catch {}
+    return "expanded";
+  });
+  useEffect(() => {
+    try { localStorage.setItem("birla.sidebar.mode", menuMode); } catch {}
+  }, [menuMode]);
   const session = useSession();
   const live = session.mode === "live";
   const workspaceName = live ? session.user?.workspace || "Рабочее пространство" : "Falaq Nashr";
@@ -265,6 +280,16 @@ function App() {
   const nav = (
     <>
       <div className="brand">
+        <Button
+          className="sidebar-toggle icon-button"
+          aria-label={menuMode === "compact" ? "Развернуть меню" : "Свернуть меню"}
+          title={menuMode === "compact" ? "Развернуть меню" : "Свернуть меню"}
+          aria-controls="desktop-navigation"
+          aria-expanded={menuMode !== "compact"}
+          onClick={() => setMenuMode(menuMode === "compact" ? "expanded" : "compact")}
+        >
+          <Menu />
+        </Button>
         <img
           src="/brand/birla-black.svg"
           alt="Birla"
@@ -281,18 +306,22 @@ function App() {
               <Button
                 className={page === r.page ? "selected" : ""}
                 aria-current={page === r.page ? "page" : undefined}
+                aria-label={r.title}
+                title={r.title}
                 onClick={() => navigate(r.page)}
               >
-                <Icon />
-                {r.title}
+                <Icon variant="solid" />
+                <span className="nav-label">{r.title}</span>
               </Button>
             </React.Fragment>
           );
         })}
       </nav>
+    </>
+  );
+  const navFooter = (
       <div className="nav-foot">
-        <span>RU · Русский</span>
-        <small>Birla · 2026</small>
+        <small>Birla · версия {appVersion}</small>
         {!live && (
           <span className="demo-nav">
             <i />
@@ -300,10 +329,9 @@ function App() {
           </span>
         )}
       </div>
-    </>
   );
   return (
-    <div className="finance-app" id="top">
+    <div className="finance-app" id="top" data-menu={menuMode}>
       <a
         className="skip-link"
         href="#main"
@@ -314,7 +342,10 @@ function App() {
       >
         Перейти к содержимому
       </a>
-      <aside className="sidebar">{nav}</aside>
+      <aside className="sidebar" id="desktop-navigation">
+        <div className="sidebar-content">{nav}</div>
+        {navFooter}
+      </aside>
       <Modal
         open={mobile}
         onClose={() => setMobile(false)}
@@ -322,6 +353,7 @@ function App() {
         className="mobile-navigation"
       >
         {nav}
+        {navFooter}
       </Modal>
       <main id="main" tabIndex={-1}>
         <header className="topbar">
@@ -547,15 +579,15 @@ function App() {
                       dataKey="confirmed"
                       stackId="payout"
                       fill="var(--brand)"
-                      radius={[5, 5, 0, 0]}
+                      radius={0}
+                      shape={<PayoutBaseBar />}
                       isAnimationActive={false}
                     />
                     <Bar
                       dataKey="estimated"
                       stackId="payout"
                       fill="var(--brand-chart-soft)"
-                      stroke="var(--brand)"
-                      strokeWidth={1}
+                      stroke="none"
                       radius={[5, 5, 0, 0]}
                       isAnimationActive={false}
                     />

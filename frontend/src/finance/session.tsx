@@ -6,10 +6,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { PlugZap, RefreshCw, Store } from "lucide-react";
+import { PlugZap, RefreshCw, Store } from "@/icons";
 import { Button, Card, Field, Heading, Badge } from "./ui/primitives";
 import { Segments } from "./ui/segments";
-import { api, ApiError, type Connection, type SyncProgress } from "./api";
+import { api, ApiError, canSyncConnection, type Connection, type SyncProgress } from "./api";
 import { applyFinance, type FinanceData } from "./data";
 import { applyBuyouts, type BuyoutsData } from "./buyouts-data";
 import "./session.css";
@@ -82,17 +82,18 @@ export function SessionRoot({
   }, [load]);
 
   const syncing = connections.some((c) => c.state === "running");
+  const waiting = connections.some((c) => c.state === "waiting");
   useEffect(() => {
-    if (mode !== "live" || !syncing) return;
+    if (mode !== "live" || (!syncing && !waiting)) return;
     const timer = setInterval(async () => {
       try {
         const next = await api<Connection[]>("/api/connections");
         setConnections(next);
-        if (!next.some((c) => c.state === "running")) load();
+        if (!next.some((c) => c.state === "running" || c.state === "waiting")) load();
       } catch {}
-    }, 2000);
+    }, syncing ? 2000 : 15000);
     return () => clearInterval(timer);
-  }, [mode, syncing, load]);
+  }, [mode, syncing, waiting, load]);
 
   const session: Session = {
     mode,
@@ -104,7 +105,7 @@ export function SessionRoot({
     reload: load,
     syncAll: async () => {
       for (const c of connections)
-        if (c.state !== "running")
+        if (canSyncConnection(c))
           await api(`/api/connections/${c.id}/sync`, { method: "POST" }).catch(
             () => {},
           );
@@ -244,7 +245,9 @@ function AuthScreen({
 }
 
 const stateLabel = (c: Connection) =>
-  c.state === "running"
+  c.state === "waiting"
+    ? "Ожидание повторной попытки"
+    : c.state === "running"
     ? "Синхронизация…"
     : c.state === "ready"
       ? "Подключено"
@@ -285,6 +288,7 @@ export function SyncMeter({ progress }: { progress: SyncProgress | null | undefi
 
 export function DataStatus() {
   const s = useSession();
+  const waiting = s.connections.some((c) => c.state === "waiting");
   if (s.mode === "demo")
     return (
       <span className="demo-badge">
@@ -301,8 +305,8 @@ export function DataStatus() {
     );
   return (
     <span className="live-status">
-      <Badge tone={s.hasData ? "success" : "neutral"}>
-        {s.generatedAt
+      <Badge tone={waiting ? "warning" : s.hasData ? "success" : "neutral"}>
+        {waiting ? "Uzum · ожидает повтора" : s.generatedAt
             ? "Uzum · " +
               new Intl.DateTimeFormat("ru-RU", {
                 day: "numeric",
@@ -318,7 +322,7 @@ export function DataStatus() {
           className="icon-button"
           aria-label="Синхронизировать"
           title="Синхронизировать"
-          disabled={s.syncing}
+          disabled={s.syncing || !s.connections.some(canSyncConnection)}
           onClick={() => s.syncAll()}
         >
           <RefreshCw />
@@ -366,7 +370,7 @@ export function ConnectPanel() {
                 tone={
                   c.state === "error"
                     ? "danger"
-                    : c.state === "running"
+                    : c.state === "running" || c.state === "waiting"
                       ? "warning"
                       : c.state === "ready"
                         ? "success"
@@ -375,9 +379,10 @@ export function ConnectPanel() {
               >
                 {stateLabel(c)}
               </Badge>
-              {c.state !== "running" && (
+              {c.state !== "running" && c.state !== "disabled" && (
                 <Button
                   className="outline"
+                  disabled={!canSyncConnection(c)}
                   onClick={async () => {
                     await api(`/api/connections/${c.id}/sync`, { method: "POST" }).catch(
                       (err) => setError(err.message),

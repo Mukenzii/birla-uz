@@ -16,7 +16,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { ArrowDown, ArrowUp, Download, KeyRound, Search, Store, Tag } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, KeyRound, Search, Store, Tag } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading, Input } from "./ui/primitives";
 import { Segments } from "./ui/segments";
@@ -299,7 +299,7 @@ export default function AnalyticsPage() {
 
   if (session.mode === "live" && !session.hasData)
     return (
-      <div className="an-page">
+      <div className="ui-page an-page">
         <Card as="section" className="page-heading">
           <div className="heading-row">
             <div>
@@ -369,7 +369,7 @@ export default function AnalyticsPage() {
   const legendClick = (e: { dataKey?: unknown }) => toggle(String(e.dataKey));
   const SortHead = ({ k, children }: { k: SortKey; children: string }) => (
     <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <Button variant="ghost" className="an-sort" onClick={() => sortBy(k)}>
+      <Button variant="text" className="an-sort" onClick={() => sortBy(k)}>
         {children}
         {sort.key === k && (sort.dir === 1 ? <ArrowUp /> : <ArrowDown />)}
       </Button>
@@ -377,7 +377,7 @@ export default function AnalyticsPage() {
   );
 
   return (
-    <div className="an-page">
+    <div className="ui-page an-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
@@ -408,7 +408,7 @@ export default function AnalyticsPage() {
         </div>
       </Card>
 
-      <section className="an-metrics" aria-label="Итоги периода">
+      <section className="ui-metric-grid ui-metric-grid--three an-metrics" aria-label="Итоги периода">
         <MetricCard name="Выручка" value={compact(data.t.revenue)} unit="сум" note="Выкупленные товары" change={delta(data.t.revenue, data.p.revenue)} />
         <MetricCard name="Заказы" value={money(data.t.orders)} note={`Продано ${money(data.t.units)} шт.`} change={delta(data.t.orders, data.p.orders)} />
         <MetricCard name="Процент выкупа" value={percent(data.t.buyout)} note="От завершённых" change={delta(data.t.buyout, data.p.buyout, true)} />
@@ -469,7 +469,7 @@ export default function AnalyticsPage() {
         </ResponsiveContainer>
       </Card>
 
-      <div className="an-grid">
+      <div className="ui-card-grid an-grid">
         <Card as="section" className="an-card">
           <Heading level={2}>Возвраты и отмены</Heading>
           <ResponsiveContainer width="100%" height={280}>
@@ -685,7 +685,7 @@ export function PublicFrame({
   const { state, slug, setSlug } = store;
   const [editing, setEditing] = useState(false);
   return (
-    <section className="an-public" aria-label={title}>
+    <section className="ui-page an-public" aria-label={title}>
       <Card as="div" className="an-card an-public-head">
         <div className="an-card-head">
           <div className="an-title">
@@ -815,7 +815,7 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
   }
   const Head = ({ k, children }: { k: PubSort; children: string }) => (
     <th aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <Button variant="ghost" className="an-sort" onClick={() => sortBy(k)}>
+      <Button variant="text" className="an-sort" onClick={() => sortBy(k)}>
         {children}
         {sort.key === k && (sort.dir === 1 ? <ArrowUp /> : <ArrowDown />)}
       </Button>
@@ -824,7 +824,7 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
 
   return (
     <>
-      <section className="an-metrics" aria-label="Магазин на Uzum">
+      <section className="ui-metric-grid ui-metric-grid--three an-metrics" aria-label="Магазин на Uzum">
         <MetricCard name="Выручка в месяц" value={r.monthly_revenue == null ? "—" : compact(r.monthly_revenue)} unit={r.monthly_revenue == null ? "" : "сум"} note={basisNote(r.basis)} />
         <MetricCard name="Заказов в месяц" value={r.monthly_orders == null ? "—" : money(Math.round(r.monthly_orders))} note={basisNote(r.basis)} />
         <MetricCard name="Средняя цена" value={d.shop.avg_price == null ? "—" : compact(d.shop.avg_price)} unit={d.shop.avg_price == null ? "" : "сум"} note={`Товаров: ${money(d.totals.products_observed)}${d.totals.products_total ? ` из ${money(d.totals.products_total)}` : ""}`} />
@@ -832,7 +832,7 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
         <MetricCard name="Остаток" value={d.totals.stock_value == null ? "—" : compact(d.totals.stock_value)} unit={d.totals.stock_value == null ? "" : "сум"} note={d.totals.stock_units == null ? "Нет данных об остатках" : `${money(d.totals.stock_units)} шт.`} />
       </section>
 
-      <div className="an-grid">
+      <div className="ui-card-grid an-grid">
         <Card as="section" className="an-card">
           <div className="an-card-head">
             <Heading level={2}>Категории</Heading>
@@ -902,7 +902,7 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
         </Card>
       </div>
 
-      <div className="an-grid">
+      <div className="ui-card-grid an-grid">
         <Card as="section" className="an-card">
           <Heading level={2}>Запас в днях</Heading>
           {stock.length === 0 ? (

@@ -1,6 +1,6 @@
 // Finance / Buyouts without a seller API key: public Uzum estimates for the seller's store.
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Card, ChartTooltip, Heading } from "./ui/primitives";
 import { ConnectPanel } from "./session";

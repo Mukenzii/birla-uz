@@ -54,6 +54,7 @@ export type Connection = {
   state: string;
   last_success: string | null;
   error: string | null;
+  retry_until?: number;
   progress?: SyncProgress | null;
 };
 export type SyncProgress = {
@@ -65,3 +66,7 @@ export type SyncProgress = {
   percent: number;
   at: string;
 };
+
+export function canSyncConnection(c: { state: string; retry_until?: number }) {
+  return c.state !== "running" && c.state !== "disabled" && (c.retry_until ?? 0) * 1000 <= Date.now();
+}

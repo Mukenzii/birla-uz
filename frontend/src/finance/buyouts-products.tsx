@@ -9,7 +9,7 @@ import {
   Download,
   Pencil,
   SearchX,
-} from "lucide-react";
+} from "@/icons";
 import { money } from "./data";
 import {
   compact,

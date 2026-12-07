@@ -172,7 +172,7 @@ def stores(u=Depends(current)):
     since30 = (today() - timedelta(days=29)).isoformat()
     with db() as c:
         conns = [dict(r) for r in c.execute(
-            "SELECT id,name,state,last_success,error,next_run,progress FROM connections WHERE tenant_id=? ORDER BY rowid", (t,))]
+            "SELECT id,name,state,last_success,error,next_run,progress,retry_until FROM connections WHERE tenant_id=? ORDER BY rowid", (t,))]
         by_conn = defaultdict(list)
         for r in c.execute("SELECT id,name,connection_id FROM stores WHERE tenant_id=?", (t,)):
             by_conn[r["connection_id"]].append({"id": r["id"], "name": r["name"]})
@@ -197,7 +197,7 @@ def stores(u=Depends(current)):
             shops.append({**s, "products": product_counts.get(s["id"], 0),
                           "orders_30": len(st["orders"]) if st else 0, "units_30": st["units"] if st else 0,
                           "revenue_30": st["revenue"] if st else 0})
-        out.append({**{k: conn[k] for k in ("id", "name", "state", "last_success", "error")},
+        out.append({**{k: conn[k] for k in ("id", "name", "state", "last_success", "error", "retry_until")},
                     "enabled": conn["state"] != "disabled",
                     "progress": json.loads(conn["progress"]) if conn["progress"] else None,
                     "next_sync": None if conn["state"] == "disabled" or not conn["next_run"] else conn["next_run"],
@@ -214,7 +214,7 @@ class ConnectionPatch(BaseModel):
 
 
 def _conn(c, tenant, cid):
-    r = c.execute("SELECT id,name,state,last_success FROM connections WHERE id=? AND tenant_id=?", (cid, tenant)).fetchone()
+    r = c.execute("SELECT id,name,state,last_success,retry_until FROM connections WHERE id=? AND tenant_id=?", (cid, tenant)).fetchone()
     if not r:
         raise HTTPException(404, "Подключение не найдено.")
     return r
@@ -236,9 +236,10 @@ def patch_connection(cid: str, a: ConnectionPatch, u=Depends(current)):
             if r["state"] == "running":
                 raise HTTPException(409, "Идёт синхронизация.")
             if a.enabled:
-                state = "ready" if r["last_success"] else "pending"
+                waiting = r["retry_until"] > time.time()
+                state = "waiting" if waiting else "ready" if r["last_success"] else "pending"
                 c.execute("UPDATE connections SET state=?,next_run=? WHERE id=? AND tenant_id=?",
-                          (state, time.time(), cid, u["tenant_id"]))
+                          (state, r["retry_until"] if waiting else time.time(), cid, u["tenant_id"]))
                 _audit(c, u, "uzum.connection.enabled")
             else:
                 c.execute("UPDATE connections SET state='disabled',next_run=? WHERE id=? AND tenant_id=?",

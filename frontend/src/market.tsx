@@ -20,7 +20,7 @@ import {
   Store,
   Activity,
   X,
-} from "lucide-react";
+} from "@/icons";
 import { Button } from "@/components/ui/button";
 import {
   Card,

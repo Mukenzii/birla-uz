@@ -15,7 +15,7 @@ import {
   Pie,
   Cell,
 } from "recharts";
-import { ArrowDown, ArrowUp, Info } from "lucide-react";
+import { ArrowDown, ArrowUp, Info } from "@/icons";
 import { money, shortDate } from "./data";
 import {
   chartBuckets,

@@ -1,0 +1,41 @@
+/* Page spacing follows Buyouts: one owner for each gap between cards. */
+.ui-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.ui-card-grid {
+  display: grid;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.ui-page > .card,
+.ui-card-grid > .card {
+  margin: 0;
+}
+.ui-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-12);
+  min-width: 0;
+}
+.ui-metric-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.recharts-cartesian-axis-tick-value,
+.recharts-default-legend {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+}
+@media (max-width: 1100px) {
+  .ui-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ui-metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

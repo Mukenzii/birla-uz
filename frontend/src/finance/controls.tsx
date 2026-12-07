@@ -1,4 +1,4 @@
-import { Store } from "lucide-react";
+import { Store } from "@/icons";
 import { SHOPS } from "./data";
 import { Select } from "./ui/select";
 export { DatePicker, CustomCheckbox } from "./ui/controls";

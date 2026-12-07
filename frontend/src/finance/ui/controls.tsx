@@ -14,7 +14,7 @@ import {
   ChevronRight,
   CalendarDays,
   Check,
-} from "lucide-react";
+} from "@/icons";
 import { SHOPS, TODAY, addDays } from "../data";
 
 function monthStart(date: string) {

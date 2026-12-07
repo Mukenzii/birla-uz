@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
-  margin-bottom: var(--space-20);
+  margin-bottom: var(--space-24);
 }
 .acct-form {
   display: grid;
@@ -35,7 +35,8 @@
   list-style: none;
   display: grid;
   gap: var(--space-8);
-  margin-top: var(--space-20);
+  margin: var(--space-20) 0 0;
+  padding: 0;
 }
 .acct-list li {
   display: flex;

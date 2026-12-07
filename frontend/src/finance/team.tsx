@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Copy, MailPlus, Search, UserMinus } from "lucide-react";
+import { Copy, MailPlus, Search, UserMinus } from "@/icons";
 import { Badge, Button, Card, Field, Heading, Input } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
@@ -61,7 +61,7 @@ export default function TeamPage() {
 
   const owner = team?.role === "owner";
   return (
-    <div className="acct-page">
+    <div className="ui-page acct-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>

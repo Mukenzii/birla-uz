@@ -15,7 +15,7 @@ export function Button({
   type = "button",
   ...props
 }: ComponentPropsWithRef<"button"> & {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "outline" | "ghost" | "text" | "danger";
   size?: "sm" | "md" | "lg";
   loading?: boolean;
 }) {

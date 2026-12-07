@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "lucide-react";
-import { api, type SyncProgress } from "./api";
+import { ExternalLink, KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "@/icons";
+import { api, canSyncConnection, type SyncProgress } from "./api";
 import { DataStatus, SyncMeter, useSession } from "./session";
 import { SHOPS } from "./data";
 import { PublicStoreStatus, StorePicker, usePublicStore } from "./public-store";
@@ -19,6 +19,7 @@ type Conn = {
   enabled: boolean;
   progress?: SyncProgress | null;
   next_sync: string | number | null;
+  retry_until?: number;
   stores: ShopStat[];
   job: Job;
   totals: { products: number; orders_30: number; units_30: number; revenue_30: number };
@@ -43,6 +44,7 @@ const STATE: Record<string, [string, "success" | "warning" | "danger" | "neutral
   ready: ["Подключено", "success"],
   running: ["Синхронизация…", "warning"],
   error: ["Ошибка", "danger"],
+  waiting: ["Ожидание повторной попытки", "warning"],
   disabled: ["Отключено", "neutral"],
   pending: ["Ожидает", "neutral"],
 };
@@ -51,7 +53,7 @@ export default function StoresPage() {
   const session = useSession();
   const live = session.mode === "live";
   return (
-    <div className="sto-page">
+    <div className="ui-page sto-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <Heading level={1}>Магазины</Heading>
@@ -174,11 +176,12 @@ function Connections() {
     load();
   }, [load]);
   const running = !!data?.connections.some((c) => c.state === "running");
+  const waiting = !!data?.connections.some((c) => c.state === "waiting");
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(load, 2000);
+    if (!running && !waiting) return;
+    const id = window.setInterval(load, running ? 2000 : 15000);
     return () => window.clearInterval(id);
-  }, [running, load]);
+  }, [running, waiting, load]);
   const after = async () => {
     await load();
     session.reload();
@@ -274,6 +277,8 @@ function ConnectionRow({
     }
   };
   const isRunning = c.state === "running";
+  const isWaiting = c.state === "waiting";
+  const hasImported = !!c.last_success;
   return (
     <li className="sto-conn">
       <div className="sto-conn-head">
@@ -313,6 +318,8 @@ function ConnectionRow({
             <Button
               className="outline"
               loading={busy === "sync"}
+              disabled={!canSyncConnection(c)}
+              title={isWaiting ? `Повторная попытка: ${when(c.next_sync)}` : undefined}
               onClick={() => run("sync", () => api(`/api/connections/${c.id}/sync`, { method: "POST" }))}
             >
               <RefreshCw />
@@ -360,28 +367,33 @@ function ConnectionRow({
           <dd>{when(c.last_success)}</dd>
         </div>
         <div>
-          <dt>Следующая</dt>
+          <dt>{isWaiting ? "Повторная попытка" : "Следующая"}</dt>
           <dd>{c.enabled ? when(c.next_sync) : "—"}</dd>
         </div>
         <div>
           <dt>Товары</dt>
-          <dd>{num(c.totals.products)}</dd>
+          <dd>{hasImported ? num(c.totals.products) : "—"}</dd>
         </div>
         <div>
           <dt>Заказы 30 дн.</dt>
-          <dd>{num(c.totals.orders_30)}</dd>
+          <dd>{hasImported ? num(c.totals.orders_30) : "—"}</dd>
         </div>
         <div>
           <dt>Выручка 30 дн.</dt>
-          <dd>{num(c.totals.revenue_30)} сум</dd>
+          <dd>{hasImported ? `${num(c.totals.revenue_30)} сум` : "—"}</dd>
         </div>
       </dl>
-      {c.error && (
+      {isWaiting ? (
+        <p className="sto-notice" role="status">
+          Uzum временно ограничил частоту запросов. Повторная попытка — {when(c.next_sync)}.
+          {hasImported ? " Показываем данные последней успешной синхронизации." : " Данные магазина ещё не загружены."}
+        </p>
+      ) : c.error && (
         <p className="form-error" role="alert">
           {c.error}
         </p>
       )}
-      {c.job?.message && (
+      {!isWaiting && c.job?.message && c.job.message !== c.error && (
         <p className="sto-job">
           {when(c.job.started_at)} · {c.job.message}
         </p>

@@ -68,7 +68,7 @@ def build(tenant, store=""):
     with db() as c:
         stores = {r["id"]: r["name"] for r in c.execute("SELECT id,name FROM stores WHERE tenant_id=?", (tenant,))}
         conns = [dict(r) | {"progress": json.loads(r["progress"]) if r["progress"] else None} for r in c.execute(
-            "SELECT id,name,state,last_success,error,progress FROM connections WHERE tenant_id=?", (tenant,))]
+            "SELECT id,name,state,last_success,error,progress,retry_until FROM connections WHERE tenant_id=?", (tenant,))]
         costs = {r["sku"]: r["cost"] for r in c.execute("SELECT sku,cost FROM costs WHERE tenant_id=?", (tenant,))}
         rows = defaultdict(list)
         for r in c.execute(

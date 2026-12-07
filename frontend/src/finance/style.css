@@ -1,6 +1,7 @@
 @import "./ui/fonts.css";
 @import "./ui/tokens.css";
 @import "./ui/components.css";
+@import "./ui/layout.css";
 :root {
   font-family: var(--font-ui);
   color: var(--text);
@@ -76,6 +77,56 @@ button.outline {
 }
 button.outline:hover {
   background: var(--canvas);
+}
+.sidebar-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.sidebar-toggle {
+  display: none;
+}
+.sidebar .sidebar-toggle {
+  display: inline-flex;
+  color: var(--color-nav-text);
+}
+.sidebar .brand {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--canvas);
+  gap: var(--space-8);
+  padding-inline: var(--space-4);
+}
+.sidebar .sidebar-toggle {
+  flex-shrink: 0;
+}
+.topbar > .breadcrumb {
+  margin-right: auto;
+}
+@media (min-width: 1024px) {
+  .finance-app[data-menu="compact"] > .sidebar {
+    width: var(--layout-sidebar-rail);
+  }
+  .finance-app[data-menu="compact"] > main {
+    margin-left: var(--layout-sidebar-rail);
+  }
+  .finance-app[data-menu="compact"] .sidebar .brand img {
+    display: none;
+  }
+  .finance-app[data-menu="compact"] .sidebar nav button {
+    padding-right: 0;
+  }
+  .finance-app[data-menu="compact"] .sidebar .nav-label {
+    display: none;
+  }
+  .finance-app[data-menu="compact"] .sidebar .nav-foot {
+    visibility: hidden;
+  }
+  .finance-app[data-menu="compact"] .sidebar .nav-divider {
+    width: auto;
+    margin-inline: var(--space-16);
+  }
 }
 button.text-button {
   background: transparent;
@@ -181,6 +232,7 @@ input::placeholder {
 .sidebar nav button,
 .mobile-navigation nav button {
   background: transparent;
+  color: var(--color-nav-text);
   justify-content: flex-start;
   gap: var(--space-16);
   padding: var(--space-10) var(--space-20);
@@ -193,9 +245,21 @@ input::placeholder {
 }
 .sidebar nav button svg,
 .mobile-navigation nav button svg {
+  color: var(--color-nav-icon);
   width: 21px;
   height: 21px;
   stroke-width: 1.7;
+}
+.sidebar nav button {
+  height: var(--control-md);
+  flex-shrink: 0;
+  min-width: 0;
+}
+.sidebar .nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sidebar nav button:hover,
 .mobile-navigation nav button:hover {
@@ -205,7 +269,11 @@ input::placeholder {
 .mobile-navigation nav button.selected {
   background: var(--card);
   border-radius: var(--radius-16);
-  color: var(--text);
+  color: var(--color-nav-active);
+}
+.sidebar nav button.selected svg,
+.mobile-navigation nav button.selected svg {
+  color: var(--color-brand);
 }
 .nav-divider {
   height: 1px;
@@ -216,12 +284,17 @@ input::placeholder {
 }
 .nav-foot {
   margin-top: auto;
-  padding: var(--space-40) var(--space-16) 0;
+  padding: var(--space-24) var(--space-16) 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
+  gap: var(--space-8);
   font-size: var(--text-caption);
   color: var(--muted);
+}
+.sidebar > .nav-foot {
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .nav-foot small {
   font-size: var(--text-caption);
@@ -726,7 +799,7 @@ main {
 .search-input svg {
   width: 16px;
   height: 16px;
-  color: var(--color-placeholder);
+  color: var(--color-icon-secondary);
 }
 .search-input input {
   height: 39px;
@@ -1687,7 +1760,7 @@ textarea {
 .date-trigger > svg {
   width: 18px;
   height: 18px;
-  color: var(--muted);
+  color: var(--color-icon-secondary);
 }
 .date-trigger:hover {
   background: var(--color-surface);
@@ -1730,7 +1803,14 @@ textarea {
 .store-option > svg {
   width: 17px;
   height: 17px;
-  color: var(--muted);
+  color: var(--color-icon-secondary);
+}
+.store-trigger > svg,
+.company > svg,
+button.ui-button.outline > svg,
+button.ui-button[data-variant="outline"] > svg,
+button.ui-button[data-variant="secondary"] > svg {
+  color: var(--color-icon-secondary);
 }
 .store-option > span:not(.option-check) {
   flex: 1;

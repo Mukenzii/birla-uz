@@ -16,7 +16,7 @@ import statistics
 import threading
 import time
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qsl, urlencode, urlunsplit
 
 import httpx
 
@@ -149,10 +149,17 @@ class Fetcher:
     def _get(self, url: str, limit: int) -> tuple[int, str, str]:
         current = url
         for _ in range(MAX_REDIRECTS + 1):
+            deadline = getattr(self, "deadline", None)
+            timeout = {}
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise httpx.ReadTimeout("public request deadline exceeded")
+                timeout = {"timeout": min(10, remaining)}
             parts = urlsplit(current)
             if parts.scheme != "https" or parts.hostname not in ALLOWED_HOSTS:
                 raise Blocked(f"redirect left allowed hosts: {parts.hostname}")
-            with self.client.stream("GET", current) as r:
+            with self.client.stream("GET", current, **timeout) as r:
                 if r.is_redirect:
                     location = r.headers.get("location", "")
                     current = str(httpx.URL(current).join(location))
@@ -163,6 +170,8 @@ class Fetcher:
                     raise RateLimited(retry_after(r.headers.get("retry-after")))
                 body = bytearray()
                 for chunk in r.iter_bytes():
+                    if deadline is not None and time.monotonic() > deadline:
+                        raise httpx.ReadTimeout("public request deadline exceeded")
                     body += chunk
                     if len(body) > limit:
                         raise CollectError("response too large")
@@ -234,7 +243,7 @@ def parse_shop(html: str, slug: str) -> dict:
     if not link or link.lower() != slug.lower():
         raise StateError("shop page does not match requested shop")
     listing = []
-    for p in (unit.get("products") or [])[:60]:
+    for p in (unit.get("products") or [])[:240]:
         if not isinstance(p, dict) or num(p.get("productId"), int) is None:
             continue
         prices = p.get("prices") or {}
@@ -242,6 +251,8 @@ def parse_shop(html: str, slug: str) -> dict:
         checkout = p.get("checkout") or {}
         listing.append({
             "id": str(p["productId"]),
+            "sku_id": num(p.get("skuId"), int),
+            "sku_group_id": num(p.get("skuGroupId"), int),
             "title": text(p.get("title"), 300),
             "sell_price": amount(prices, "sell", "amount"),
             "full_price": amount(prices, "full", "amount"),
@@ -264,13 +275,16 @@ def parse_shop(html: str, slug: str) -> dict:
         "title": text(unit.get("title"), 300),
         "rating": num(unit.get("rating")),
         "reviews": num(unit.get("reviews"), int),
-        "orders": num(unit.get("orders"), int),
+        "orders": None,  # Public counters do not guarantee exact order totals.
+        "orders_lower_bound": num(unit.get("orders"), int),
         "total_products": num(unit.get("totalProducts"), int),
         "official": bool(unit.get("official")),
         "brand": bool(unit.get("isBrandShop")),
         "registered_at": iso(reg / 1000) if reg else None,
         "categories": categories,
         "listing": listing,
+        "current_page": num(page.get("currentPage"), int),
+        "last_page": page.get("isLastPage") if isinstance(page.get("isLastPage"), bool) else None,
     }
 
 
@@ -340,7 +354,8 @@ def product_from_state(state: dict, pid: str) -> dict:
         "category_path": " / ".join(x for x in path[1:] if x) or None,
         "rating": num(p.get("rating")),
         "reviews": num(p.get("feedbackQuantity"), int),
-        "orders_counter": num(p.get("ordersAmount"), int),
+        "orders_counter": None,
+        "orders_lower_bound": num(p.get("ordersAmount"), int),
         "available": num(p.get("totalAvailableAmount"), int),
         "archived": bool(p.get("isBlockedOrArchived")),
         "min_price": min(sell) if sell else None,
@@ -406,8 +421,15 @@ def enqueue(c, kind, entity_id, url, priority=5, source="sitemap", due=0.0):
                  VALUES(?,?,?,?,?,'pending',?,?)
                  ON CONFLICT(kind,entity_id) DO UPDATE SET
                    priority=MIN(priority,excluded.priority),
-                   next_run=CASE WHEN excluded.priority<priority THEN MIN(next_run,excluded.next_run) ELSE next_run END""",
+                   next_run=CASE WHEN status='loading' THEN next_run WHEN excluded.priority<priority THEN MIN(next_run,excluded.next_run) ELSE next_run END,
+                   source=CASE WHEN excluded.priority<5 THEN excluded.source ELSE source END""",
               (kind, entity_id, url, priority, due, iso(), source))
+
+
+def variant_key(p):
+    suffix = f"sku:{p['sku_id']}" if p.get("sku_id") is not None else (
+        f"group:{p['sku_group_id']}" if p.get("sku_group_id") is not None else "product")
+    return f"{p['id']}:{suffix}"
 
 
 def save_shop(c, shop: dict, observed: str):
@@ -426,18 +448,47 @@ def save_shop(c, shop: dict, observed: str):
               (shop["slug"], observed, shop["rating"], shop["reviews"], shop["orders"], shop["total_products"],
                int(statistics.median(prices)) if prices else None, len(shop["listing"])))
     update_shop_estimate(c, shop["slug"], observed)
-    for p in shop["listing"]:
+    coverage = shop.get("coverage") or {"scope": "shop", "status": "partial", "pages": 1,
+                                       "reason": "pagination_not_checked"}
+    listing = list({variant_key(p): p for p in shop["listing"]}.values())
+    c.execute("""INSERT OR REPLACE INTO pub_shop_coverage
+                 (slug,scope,status,expected,loaded,products,pages,reason,observed_at,orders_lower_bound)
+                 VALUES(?,?,?,?,?,?,?,?,?,?)""",
+              (shop["slug"], coverage["scope"], coverage["status"], shop["total_products"], len(listing),
+               len({p["id"] for p in listing}), coverage["pages"], coverage.get("reason"), observed,
+               shop.get("orders_lower_bound")))
+    if coverage["status"] == "complete":
+        c.execute("DELETE FROM pub_listing_variants WHERE shop_slug=?", (shop["slug"],))
+        c.execute("UPDATE pub_products SET status='unlisted' WHERE shop_slug=?", (shop["slug"],))
+    grouped = {}
+    for p in listing:
+        c.execute("""INSERT OR REPLACE INTO pub_listing_variants
+                     (shop_slug,variant_key,product_id,sku_id,sku_group_id,title,sell_price,full_price,rating,reviews,
+                      available,stock_type,photo,observed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                  (shop["slug"], variant_key(p), p["id"], p.get("sku_id"), p.get("sku_group_id"), p["title"],
+                   p["sell_price"], p["full_price"], p["rating"], p["reviews"], p["available"], p["stock_type"],
+                   p["photo"], observed))
+        grouped.setdefault(p["id"], []).append(p)
+    for variants in grouped.values():
+        prices = [v["sell_price"] for v in variants if v["sell_price"] is not None]
+        p = min(variants, key=lambda v: v["sell_price"] if v["sell_price"] is not None else float("inf"))
+        low, high = (min(prices), max(prices)) if prices else (None, None)
         c.execute("""INSERT INTO pub_products(id,title,shop_slug,shop_title,rating,reviews,min_price,full_price,photo,stock_type,observed_at,source,status)
                      VALUES(?,?,?,?,?,?,?,?,?,?,?,'shop_listing','ok')
                      ON CONFLICT(id) DO UPDATE SET title=COALESCE(excluded.title,title),shop_slug=excluded.shop_slug,
                        shop_title=excluded.shop_title,rating=excluded.rating,reviews=excluded.reviews,
                        min_price=excluded.min_price,full_price=excluded.full_price,photo=COALESCE(excluded.photo,photo),
-                       stock_type=excluded.stock_type,observed_at=excluded.observed_at""",
-                  (p["id"], p["title"], shop["slug"], shop["title"], p["rating"], p["reviews"], p["sell_price"],
+                       stock_type=excluded.stock_type,observed_at=excluded.observed_at,status='ok'""",
+                  (p["id"], p["title"], shop["slug"], shop["title"], p["rating"], p["reviews"], low,
                    p["full_price"], p["photo"], p["stock_type"], observed))
+        c.execute("UPDATE pub_products SET max_price=? WHERE id=?", (high, p["id"]))
         c.execute("""INSERT OR REPLACE INTO pub_product_obs(product_id,observed_at,source,sell_price,max_price,full_price,available,rating,reviews,orders_counter,skus)
-                     VALUES(?,?,'shop_listing',?,NULL,?,NULL,?,?,NULL,NULL)""",
-                  (p["id"], observed, p["sell_price"], p["full_price"], p["rating"], p["reviews"]))
+                     VALUES(?,?,'shop_listing',?,?,?,NULL,?,?,NULL,?)""",
+                  (p["id"], observed, low, high, p["full_price"], p["rating"], p["reviews"],
+                   json.dumps([{"id": v.get("sku_id"), "group_id": v.get("sku_group_id"),
+                                "sell_price": v["sell_price"], "full_price": v["full_price"],
+                                "available": None, "in_stock": v["available"], "label": None}
+                               for v in variants], ensure_ascii=False)))
 
 
 MIN_WINDOW_H = 20
@@ -486,10 +537,14 @@ def save_product(c, p: dict, observed: str):
               (p["id"], p["title"], p["shop_slug"], p["shop_title"], p["shop_id"], p["category_id"], p["category"],
                p["category_path"], p["rating"], p["reviews"], p["orders_counter"], p["available"], p["min_price"],
                p["max_price"], p["full_price"], p["photo"], observed, int(p["archived"])))
+    c.execute("UPDATE pub_products SET orders_lower_bound=? WHERE id=?", (p.get("orders_lower_bound"), p["id"]))
     c.execute("""INSERT OR REPLACE INTO pub_product_obs(product_id,observed_at,source,sell_price,max_price,full_price,available,rating,reviews,orders_counter,skus)
                  VALUES(?,?,'product_page',?,?,?,?,?,?,?,?)""",
               (p["id"], observed, p["min_price"], p["max_price"], p["full_price"], p["available"], p["rating"],
                p["reviews"], p["orders_counter"], json.dumps(p["skus"], ensure_ascii=False)))
+    c.execute("""UPDATE pub_product_obs SET orders_lower_bound=?
+                 WHERE product_id=? AND observed_at=? AND source='product_page'""",
+              (p.get("orders_lower_bound"), p["id"], observed))
     if p["shop_slug"]:
         enqueue(c, "shop", p["shop_slug"], f"{BASE}/uz/shop/{p['shop_slug']}", priority=5, source="product_page")
 
@@ -525,7 +580,60 @@ def read_sitemap(fetcher: Fetcher, url: str, kind: str) -> list[tuple[str, str, 
     return out
 
 
-def observe(fetcher: Fetcher, target) -> tuple[str, dict]:
+def collect_shop(fetcher, url, slug, html, sleep=time.sleep, interval=2.0, max_pages=20, on_progress=None):
+    """Follow public pagination; repeated or mismatched pages are never complete."""
+    shop = parse_shop(html, slug)
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    scope = f"category:{query['categoryId']}" if query.get("categoryId") else "shop"
+    seen = {variant_key(p): p for p in shop["listing"]}
+    page, pages, reason = shop, 1, None
+    expected = shop["total_products"]
+    while True:
+        if page["current_page"] not in (None, pages):
+            reason = "page_mismatch"
+            break
+        if page["total_products"] != expected:
+            reason = "catalog_changed"
+            break
+        if page["last_page"] is True:
+            if expected is None or len(seen) != expected:
+                reason = "count_mismatch"
+            break
+        if not page["listing"]:
+            reason = "empty_page"
+            break
+        if pages >= max_pages:
+            reason = "page_limit"
+            break
+        if on_progress:
+            on_progress({**shop, "listing": list(seen.values()), "coverage": {
+                "scope": scope, "status": "partial", "pages": pages, "reason": "loading"}})
+        sleep(interval)
+        status, body = fetcher.get(urlunsplit(parts._replace(query=urlencode({**query, "currentPage": pages + 1}))))
+        if status != 200:
+            reason = f"page_http_{status}"
+            break
+        try:
+            page = parse_shop(body, slug)
+        except (Gone, StateError):
+            reason = "page_unreadable"
+            break
+        pages += 1
+        if page["current_page"] not in (None, pages):
+            reason = "page_mismatch"
+            break
+        added = {variant_key(p): p for p in page["listing"] if variant_key(p) not in seen}
+        if not added:
+            reason = "repeated_page"
+            break
+        seen.update(added)
+    shop["listing"] = list(seen.values())
+    shop["coverage"] = {"scope": scope, "status": "partial" if reason else "complete", "pages": pages, "reason": reason}
+    return shop
+
+
+def observe(fetcher: Fetcher, target, sleep=time.sleep, interval=2.0, on_progress=None) -> tuple[str, dict]:
     status, html = fetcher.get(target["url"])
     if status == 404 or status == 410:
         return "gone", {}
@@ -533,7 +641,7 @@ def observe(fetcher: Fetcher, target) -> tuple[str, dict]:
         raise CollectError(f"HTTP {status}")
     try:
         if target["kind"] == "shop":
-            return "ok", parse_shop(html, target["entity_id"])
+            return "ok", collect_shop(fetcher, target["url"], target["entity_id"], html, sleep, interval, on_progress=on_progress)
         return "ok", parse_product(html, target["entity_id"])
     except Gone:
         return "gone", {}
@@ -589,7 +697,9 @@ class Collector:
 
     def _step(self, index_at: float) -> str:
         fetcher = self._fetcher()
-        if now() - index_at > INDEX_REVISIT:
+        with db() as c:
+            manual = get_flag(c, "mode") == "manual"
+        if not manual and now() - index_at > INDEX_REVISIT:
             with db() as c:
                 discover_index(fetcher, c)
             return "index"
@@ -598,7 +708,7 @@ class Collector:
             low = c.execute("""SELECT COUNT(*) FROM pub_targets WHERE kind='product' AND status='pending'""").fetchone()[0] < LOW_PRODUCT_QUEUE
             product_map = low and c.execute(
                 "SELECT url FROM pub_sitemaps WHERE kind='products' AND status='pending' ORDER BY rowid LIMIT 1").fetchone()
-        sitemap = shop_map or product_map
+        sitemap = None if manual else shop_map or product_map
         if sitemap:
             url = sitemap[0]
             kind = "shops" if shop_map else "products"
@@ -620,18 +730,40 @@ class Collector:
         self.turn += 1
         order = ("product", "shop") if self.turn % (SHOP_SHARE + 1) == 0 else ("shop", "product")
         with db() as c:
-            target = c.execute("SELECT * FROM pub_targets WHERE next_run<=? AND priority<5 ORDER BY priority,next_run LIMIT 1",
+            scope = " AND source IN ('manual','analysis','books_pilot')" if manual else ""
+            target = c.execute("SELECT * FROM pub_targets WHERE next_run<=? AND priority<5" + scope + " ORDER BY priority,next_run LIMIT 1",
                                (now(),)).fetchone()
             for kind in order:
                 if target:
                     break
-                target = c.execute("SELECT * FROM pub_targets WHERE kind=? AND next_run<=? ORDER BY next_run,priority LIMIT 1",
+                target = c.execute("SELECT * FROM pub_targets WHERE kind=? AND next_run<=?" + scope + " ORDER BY next_run,priority LIMIT 1",
                                    (kind, now())).fetchone()
         if not target:
             return "idle"
+        # Claim the target before network IO so an on-demand lookup cannot race it.
+        with db() as c:
+            claimed = c.execute("UPDATE pub_targets SET status='loading',next_run=? WHERE kind=? AND entity_id=? AND next_run<=?",
+                                (now() + 600, target["kind"], target["entity_id"], now())).rowcount
+        if not claimed:
+            return "idle"
         observed = iso()
+        with db() as c:
+            had_snapshot = c.execute("SELECT 1 FROM pub_shops WHERE slug=?", (target["entity_id"],)).fetchone()
+        def progress(page):
+            # An automatic refresh keeps its last complete snapshot on network failure.
+            if had_snapshot:
+                return
+            with db() as c:
+                save_shop(c, page, iso())
+                c.execute("UPDATE pub_targets SET next_run=? WHERE kind='shop' AND entity_id=?",
+                          (now() + 600, target["entity_id"]))
         try:
-            state, data = observe(fetcher, target)
+            state, data = observe(fetcher, target, self.sleep, self.interval, on_progress=progress)
+        except (Blocked, RateLimited, httpx.HTTPError):
+            with db() as c:
+                c.execute("UPDATE pub_targets SET status='pending',next_run=? WHERE kind=? AND entity_id=?",
+                          (now(), target["kind"], target["entity_id"]))
+            raise
         except (CollectError, StateError) as e:
             attempts = target["attempts"] + 1
             with db() as c:

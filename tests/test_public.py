@@ -69,7 +69,8 @@ def test_complexity_budget():
 # ---------------------------------------------------------------- page parsers
 def test_parse_shop_fixture():
     shop = parse_shop(SHOP, "namuna-shop")
-    assert shop["id"] == 9001 and shop["orders"] == 5400 and shop["reviews"] == 120
+    assert shop["id"] == 9001 and shop["orders"] is None and shop["reviews"] == 120
+    assert shop["orders_lower_bound"] == 5400
     assert shop["total_products"] == 4 and shop["official"] is False
     assert [c["title"] for c in shop["categories"]] == ["Sport va hordiq", "Uy-ro‘zg‘or buyumlari"]
     a, b = shop["listing"]
@@ -85,7 +86,8 @@ def test_parse_product_fixture_keeps_price_kinds_separate():
     assert p["category_path"] == "Qurilish va taʼmirlash / Suv uchun kartrijlar"
     assert p["min_price"] == 45000 and p["max_price"] == 50000 and p["full_price"] == 99000
     assert p["skus"][1]["card_price"] == 48000 and p["skus"][0]["card_price"] is None
-    assert p["available"] == 7 and p["orders_counter"] == 1000
+    assert p["available"] == 7 and p["orders_counter"] is None
+    assert p["orders_lower_bound"] == 1000
     assert "purchase_price" not in p["skus"][0]  # public purchasePrice is not a seller cost
     with pytest.raises(StateError):
         parse_product(PRODUCT.replace("namuna-mahsulot-11", "namuna-mahsulot-12"), "12")
@@ -187,7 +189,7 @@ def test_collector_discovers_dedupes_and_observes(client):
         assert c.execute("SELECT COUNT(*) FROM pub_targets WHERE kind='shop'").fetchone()[0] == 1
         assert c.execute("SELECT COUNT(*) FROM pub_targets WHERE kind='product'").fetchone()[0] == 1
         shop = dict(c.execute("SELECT * FROM pub_shops").fetchone())
-        assert shop["orders"] == 5400 and shop["status"] == "ok"
+        assert shop["orders"] is None and shop["status"] == "ok"
         prod = dict(c.execute("SELECT * FROM pub_products WHERE id='11'").fetchone())
         assert prod["source"] == "product_page" and prod["category_id"] == 16638
         assert c.execute("SELECT COUNT(*) FROM pub_products").fetchone()[0] == 2  # listing found product 12 too
@@ -206,7 +208,7 @@ def test_blocked_response_pauses_and_keeps_snapshot(client):
     assert blocked.step() == "blocked"
     with db() as c:
         assert col.get_flag(c, "enabled") == "0" and "Bloklandi" in col.get_flag(c, "paused_reason")
-        assert c.execute("SELECT orders FROM pub_shops").fetchone()[0] == 5400
+        assert c.execute("SELECT orders_lower_bound FROM pub_shop_coverage").fetchone()[0] == 5400
     assert blocked.step() == "disabled"
 
 
@@ -231,7 +233,7 @@ def test_schema_change_marks_error_without_erasing(client):
     assert run(broken, 2) == ["error", "error"]
     with db() as c:
         assert c.execute("SELECT status FROM pub_targets WHERE kind='shop'").fetchone()[0] == "error"
-        assert c.execute("SELECT orders FROM pub_shops").fetchone()[0] == 5400
+        assert c.execute("SELECT orders_lower_bound FROM pub_shop_coverage").fetchone()[0] == 5400
         assert c.execute("SELECT next_run FROM pub_targets WHERE kind='shop'").fetchone()[0] > col.now()
 
 
@@ -261,6 +263,8 @@ def test_redirects_limited_to_uzum_hosts(client):
 # ---------------------------------------------------------------- estimates and API
 def observe_shop_at(orders, ts):
     shop = parse_shop(SHOP.replace("orders:5400", f"orders:{orders}"), "namuna-shop")
+    # Synthetic exact counters exercise the estimator; live parsers never assert this precision.
+    shop["orders"] = orders
     with db() as c:
         col.save_shop(c, shop, col.iso(ts))
 

@@ -1,5 +1,5 @@
 import { DropdownMenu } from "radix-ui";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/icons";
 import type { ReactNode } from "react";
 import { Button } from "./primitives";
 export function Select({

@@ -1,8 +1,11 @@
 import json
+import time
+from datetime import datetime, timezone
+from email.utils import format_datetime
 import httpx
 import pytest
-from backend.uzum import pages,get,ImportFailure,run_sync
-from backend.db import db
+from backend.uzum import pages,get,ImportFailure,RateLimited,retry_deadline,run_sync
+from backend.db import db, init
 from backend.security import cipher
 
 def test_pagination_and_duplicate_detection(monkeypatch):
@@ -16,12 +19,104 @@ def test_retry_and_no_error_body_disclosure(monkeypatch):
     calls=[]
     def handler(req):
         calls.append(req)
-        return httpx.Response(429 if len(calls)<3 else 200,json={"ok":True},headers={"Retry-After":"0"})
+        return httpx.Response(503 if len(calls)<3 else 200,json={"ok":True},headers={"Retry-After":"0"})
     with httpx.Client(transport=httpx.MockTransport(handler)) as c:assert get(c,"/test")=={"ok":True}
     assert len(calls)==3
     with httpx.Client(transport=httpx.MockTransport(lambda r:httpx.Response(403,text="secret"))) as c:
         with pytest.raises(ImportFailure) as e:get(c,"/")
         assert "secret" not in str(e.value)
+
+@pytest.mark.parametrize("header,delay", [
+    ("7200", 7200), ("0", 1), (None, 900), ("garbage", 900),
+    ("-1", 900), ("NaN", 900), ("inf", 900), ("9" * 400, 900),
+])
+def test_retry_after_seconds_and_invalid_values(header, delay):
+    assert retry_deadline(header, now=1800000000) == 1800000000 + delay
+
+def test_retry_after_http_date():
+    now = 1800000000
+    header = format_datetime(datetime.fromtimestamp(now + 5400, timezone.utc), usegmt=True)
+    assert retry_deadline(header, now) == now + 5400
+    assert retry_deadline(header, now + 6000) == now + 6001
+
+def test_429_stops_requests_without_sleep_or_response_disclosure(monkeypatch):
+    calls = []
+    monkeypatch.setattr("backend.uzum.time.sleep", lambda _: pytest.fail("Must defer, not sleep"))
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, text="secret upstream response", headers={"Retry-After": "7200"})
+    before = time.time()
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        with pytest.raises(RateLimited) as caught:
+            get(c, "/test")
+    assert len(calls) == 1
+    assert before + 7200 <= caught.value.retry_until <= time.time() + 7200
+    assert "secret" not in str(caught.value)
+
+def test_cooldown_survives_restart_and_toggle_then_success(client, owner, monkeypatch):
+    tenant = owner["tenant_id"]
+    clock = [time.time()]
+    monkeypatch.setattr("backend.uzum.time.time", lambda: clock[0])
+    until = clock[0] + 7200
+    with db() as c:
+        c.execute("INSERT INTO connections(id,tenant_id,name,secret,last_success) VALUES(?,?,?,?,?)",
+                  ("limited", tenant, "Uzum", cipher().encrypt(b"not-real").decode(), "2026-12-01T12:00:00+05:00"))
+        c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)",
+                  (tenant, "product", "old", "shop", "2026-12-01", json.dumps({"sku": "old", "stock": 5})))
+    calls = []
+    def collect(_, report=None):
+        calls.append(1)
+        if report:
+            report("shops", force=True)
+        raise RateLimited(until)
+    monkeypatch.setattr("backend.uzum.collect", collect)
+    run_sync("limited")
+    init()  # Idempotent migration/startup must retain the deadline.
+    with db() as c:
+        row = c.execute("SELECT * FROM connections WHERE id='limited'").fetchone()
+        assert row["state"] == "waiting"
+        assert row["progress"] is None
+        assert row["retry_until"] == row["next_run"] == until
+        assert row["last_success"] == "2026-12-01T12:00:00+05:00"
+        assert c.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 1
+        assert c.execute("SELECT state FROM jobs").fetchone()[0] == "waiting"
+    response = client.post("/api/connections/limited/sync")
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "7200"
+    run_sync("limited")  # Worker guard also protects already-queued requests.
+    assert client.patch("/api/birla/catalog/connections/limited", json={"enabled": False}).status_code == 200
+    run_sync("limited")
+    assert client.patch("/api/birla/catalog/connections/limited", json={"enabled": True}).status_code == 200
+    assert client.post("/api/connections/limited/sync").status_code == 429
+    catalog = client.get("/api/birla/catalog/stores").json()["connections"][0]
+    assert catalog["state"] == "waiting" and catalog["next_sync"] == until
+    assert catalog["retry_until"] == until
+    assert "secret" not in catalog
+    assert client.get("/api/birla/overview").json()["connections"][0]["retry_until"] == until
+    assert len(calls) == 1
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 1
+    clock[0] = until + 1
+    monkeypatch.setattr("backend.uzum.collect", lambda _, report=None: ([], [], [], []))
+    assert client.post("/api/connections/limited/sync").status_code == 200
+    with db() as c:
+        row = c.execute("SELECT * FROM connections WHERE id='limited'").fetchone()
+        assert row["state"] == "ready" and row["retry_until"] == 0 and row["error"] is None
+        assert c.execute("SELECT COUNT(*) FROM jobs WHERE state='done'").fetchone()[0] == 1
+
+def test_existing_429_error_becomes_waiting_without_losing_deadline(client, owner):
+    until = time.time() + 3600
+    with db() as c:
+        c.execute("INSERT INTO connections(id,tenant_id,name,secret,state,error,next_run) VALUES(?,?,?,?,?,?,?)",
+                  ("old-429", owner["tenant_id"], "Uzum", "encrypted", "error",
+                   "Uzum HTTP 429. Keyinroq qayta uriniladi.", until))
+    init()
+    init()
+    with db() as c:
+        row = c.execute("SELECT state,error,retry_until,next_run FROM connections WHERE id='old-429'").fetchone()
+        assert row["state"] == "waiting"
+        assert row["retry_until"] == row["next_run"] == until
+        assert "Uzum" in row["error"] and "HTTP 429" not in row["error"]
 
 def test_failed_import_preserves_data(client,owner,monkeypatch):
     t=owner["tenant_id"]

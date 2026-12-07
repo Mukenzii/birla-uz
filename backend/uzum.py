@@ -1,5 +1,6 @@
 import json, time, uuid, sqlite3
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from collections import defaultdict
 import httpx
 from .db import db
@@ -9,10 +10,46 @@ from .analytics import stamp, today, TZ
 BASE="https://api-seller.uzum.uz/api/seller-openapi"
 class ImportFailure(Exception):pass
 
+RATE_LIMIT_MESSAGE = "Uzum временно ограничил частоту запросов. Синхронизация повторится автоматически после паузы."
+DEFAULT_RATE_LIMIT_DELAY = 15 * 60
+
+class RateLimited(ImportFailure):
+    def __init__(self, retry_until):
+        super().__init__(RATE_LIMIT_MESSAGE)
+        self.retry_until = retry_until
+
+def retry_deadline(value, now=None):
+    """Honor Retry-After (seconds or HTTP date), without a short-delay cap."""
+    now = time.time() if now is None else now
+    if value:
+        value = value.strip()
+        if value.isascii() and value.isdigit():
+            try:
+                seconds = int(value)
+                deadline = now + seconds
+                # Keep the deadline representable as a date in the UI/database.
+                if deadline <= 253402300799:
+                    return max(now + 1, deadline)
+            except (ValueError, OverflowError):
+                pass
+        else:
+            try:
+                date = parsedate_to_datetime(value)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=timezone.utc)
+                return max(now + 1, date.timestamp())
+            except (ValueError, TypeError, OverflowError):
+                pass
+    return now + DEFAULT_RATE_LIMIT_DELAY
+
 def get(client,path,params=None):
     for attempt in range(4):
         r=client.get(BASE+path,params=params)
-        if r.status_code in (429,500,502,503,504):
+        if r.status_code == 429:
+            # Return control to the scheduler instead of occupying the worker or
+            # sending another request before Uzum's cooldown has ended.
+            raise RateLimited(retry_deadline(r.headers.get("Retry-After")))
+        if r.status_code in (500,502,503,504):
             if attempt==3:raise ImportFailure(f"Uzum HTTP {r.status_code}. Keyinroq qayta uriniladi.")
             try:delay=min(30,max(1,float(r.headers.get("Retry-After",2**attempt))))
             except ValueError:delay=2**attempt
@@ -120,11 +157,13 @@ def collect(secret,report=None):
 def run_sync(connection_id):
     jid=str(uuid.uuid4())
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
         conn=c.execute("SELECT * FROM connections WHERE id=?",(connection_id,)).fetchone()
         if not conn:return
+        if conn["state"] in ("running", "disabled") or conn["retry_until"] > time.time():return
         try:c.execute("INSERT INTO jobs VALUES(?,?,?,'running',?,NULL,NULL)",(jid,conn["tenant_id"],connection_id,stamp()))
         except sqlite3.IntegrityError:return
-        c.execute("UPDATE connections SET state='running',next_run=? WHERE id=?",(time.time()+7200,connection_id))
+        c.execute("UPDATE connections SET state='running',error=NULL,progress=NULL,next_run=? WHERE id=?",(time.time()+7200,connection_id))
     tenant=conn["tenant_id"]
     try:
         report=Progress(connection_id)
@@ -145,8 +184,13 @@ def run_sync(connection_id):
                 for row in items:
                     rid=row.get("id",row.get("sku"))
                     c.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?)",(tenant,kind,rid,row["store_id"],row.get("day",today().isoformat()),json.dumps(row)))
-            c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL,progress=NULL WHERE id=?",(stamp(),connection_id))
+            c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL,progress=NULL,retry_until=0 WHERE id=?",(stamp(),connection_id))
             c.execute("UPDATE jobs SET state='done',finished_at=?,message=? WHERE id=?",(stamp(),f"{len(products)} SKU · {len(orders)} buyurtma satri · 90 kun",jid))
+    except RateLimited as e:
+        with db() as c:
+            c.execute("UPDATE connections SET state='waiting',error=?,progress=NULL,retry_until=?,next_run=? WHERE id=?",
+                      (str(e),e.retry_until,e.retry_until,connection_id))
+            c.execute("UPDATE jobs SET state='waiting',finished_at=?,message=? WHERE id=?",(stamp(),str(e),jid))
     except Exception as e:
         message=str(e) if isinstance(e,ImportFailure) else "Import bajarilmadi. Oldingi ma’lumot saqlandi."
         with db() as c:

@@ -1,8 +1,4 @@
 /* Birla · Товары */
-.prd-page {
-  display: grid;
-  gap: var(--space-20);
-}
 .prd-page > .page-heading {
   display: grid;
   gap: var(--space-16);
@@ -21,15 +17,10 @@
 }
 .prd-search {
   flex: 1 1 260px;
-  min-width: 220px;
+  min-width: 0;
 }
 .prd-export {
   margin-left: auto;
-}
-.prd-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-16);
 }
 .prd-table {
   display: grid;
@@ -261,15 +252,11 @@
 }
 
 @media (max-width: 1100px) {
-  .prd-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .prd-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
-  .prd-metrics,
   .prd-drawer-top {
     grid-template-columns: 1fr;
   }

@@ -1,8 +1,8 @@
 """HTTP routes for Birla competitor analysis (shared public Uzum data)."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import competitors
+from . import competitors, shop_lookup
 from .analytics import stamp, today
 from .db import db
 from .security import current, permit
@@ -13,6 +13,7 @@ DAILY_ANALYSES = 50
 
 class Analyze(BaseModel):
     shop: str = Field(min_length=1, max_length=500)
+    refresh: bool = False
 
 
 class Own(BaseModel):
@@ -35,24 +36,18 @@ def search(q: str = "", u=Depends(current)):
 
 
 @router.post("/analyze")
-def analyze(a: Analyze, u=Depends(current)):
-    """Queue the seller's public pages (and, once known, its top competitors' best products)."""
+def analyze(a: Analyze, background: BackgroundTasks, u=Depends(current)):
+    """Return cached or first-page data now; continue pagination after the response."""
     permit(u)
-    if not competitors.normalize_shop(a.shop):
-        raise HTTPException(422, "Укажите магазин Uzum: ссылку uzum.uz/uz/shop/... или его адрес.")
+    shop_lookup.input_shop(a.shop)
     with db() as c:
         used = c.execute("SELECT COUNT(*) FROM audit WHERE tenant_id=? AND action='birla.analyze' AND at>=?",
                          (u["tenant_id"], today().isoformat())).fetchone()[0]
         if used >= DAILY_ANALYSES:
             raise HTTPException(429, "Лимит анализов на сегодня исчерпан.")
-        queued = competitors.enrich(c, a.shop)
         c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",
                   (u["tenant_id"], u["email"], "birla.analyze", stamp()))
-    result = competitors.analyze(a.shop, u["tenant_id"])
-    if result["status"] == "ok":
-        with db() as c:
-            queued += competitors.enrich_competitors(c, [x["slug"] for x in result["competitors"][:10]])
-    return {"queued": queued, "status": result["status"]}
+    return shop_lookup.lookup(a.shop, u["tenant_id"], background, refresh=a.refresh)
 
 
 @router.post("/own")

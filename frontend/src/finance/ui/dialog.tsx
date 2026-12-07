@@ -1,6 +1,6 @@
 import { Button, Heading } from "./primitives";
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { X } from "@/icons";
 export function Modal({
   open,
   onClose,

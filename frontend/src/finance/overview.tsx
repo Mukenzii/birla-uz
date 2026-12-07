@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowRight, ChartNoAxesCombined, KeyRound, Package, ShoppingBag, Swords, Wallet } from "lucide-react";
+import { ArrowRight, ChartNoAxesCombined, KeyRound, Package, ShoppingBag, Swords, Wallet } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
@@ -154,7 +154,7 @@ export default function OverviewPage() {
 
   if (live && !session.hasData)
     return (
-      <div className="ov-page">
+      <div className="ui-page ov-page">
         <Card as="section" className="page-heading">
           <div className="heading-row">
             <div>
@@ -178,7 +178,7 @@ export default function OverviewPage() {
     );
 
   return (
-    <div className="ov-page">
+    <div className="ui-page ov-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
@@ -192,7 +192,7 @@ export default function OverviewPage() {
         </div>
       </Card>
 
-      <section className="ov-metrics" aria-label="Ключевые показатели">
+      <section className="ui-metric-grid ov-metrics" aria-label="Ключевые показатели">
         <MetricCard name="Выручка" value={compact(d.t.revenue)} unit="сум" note="Выкупленные товары" change={delta(d.t.revenue, d.p.revenue)} />
         <MetricCard name="Заказы" value={money(d.t.orders)} note={`В пути: ${money(d.t.transit)} шт.`} change={delta(d.t.orders, d.p.orders)} />
         <MetricCard name="Продано" value={money(d.t.units)} unit="шт." note={`Возвраты: ${money(d.t.returned)} шт.`} change={delta(d.t.units, d.p.units)} />
@@ -208,7 +208,7 @@ export default function OverviewPage() {
         />
       </section>
 
-      <div className="ov-grid">
+      <div className="ui-card-grid ov-grid">
         <Card as="section" className="ov-card ov-trend">
           <div className="ov-card-head">
             <Heading level={2}>Выручка и заказы</Heading>
@@ -268,7 +268,7 @@ export default function OverviewPage() {
         </Card>
       </div>
 
-      <div className="ov-grid">
+      <div className="ui-card-grid ov-grid">
         <Card as="section" className="ov-card">
           <div className="ov-card-head">
             <Heading level={2}>Топ товаров</Heading>
@@ -408,7 +408,7 @@ function PublicOverview({ d, competitor }: { d: PublicStore; competitor?: ReactN
 
   return (
     <>
-      <section className="ov-metrics" aria-label="Магазин на Uzum">
+      <section className="ui-metric-grid ov-metrics" aria-label="Магазин на Uzum">
         <MetricCard name="Выручка в месяц" value={r.monthly_revenue == null ? "—" : compact(r.monthly_revenue)} unit={r.monthly_revenue == null ? "" : "сум"} note={basisNote(r.basis)} />
         <MetricCard name="Заказов в месяц" value={r.monthly_orders == null ? "—" : money(Math.round(r.monthly_orders))} note={basisNote(r.basis)} />
         <MetricCard name="Заказов всего" value={d.shop.orders == null ? "—" : money(d.shop.orders)} note="Счётчик Uzum" />
@@ -419,7 +419,7 @@ function PublicOverview({ d, competitor }: { d: PublicStore; competitor?: ReactN
         <MetricCard name="Средняя скидка" value={percent(Math.round(t.avg_discount * 1000) / 10)} note={`Со скидкой: ${percent(Math.round(t.discount_share * 1000) / 10)}`} />
       </section>
 
-      <div className="ov-grid">
+      <div className="ui-card-grid ov-grid">
         <Card as="section" className="ov-card ov-trend">
           <div className="ov-card-head">
             <Heading level={2}>{history.length >= 2 ? "Заказы магазина" : "Выручка по товарам · оценка"}</Heading>
@@ -502,7 +502,7 @@ function PublicOverview({ d, competitor }: { d: PublicStore; competitor?: ReactN
         </Card>
       </div>
 
-      <div className={competitor ? "ov-grid" : undefined}>
+      <div className={competitor ? "ui-card-grid ov-grid" : "ui-page"}>
         <Card as="section" className="ov-card">
           <div className="ov-card-head">
             <Heading level={2}>Топ товаров · оценка</Heading>

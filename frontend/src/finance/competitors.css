@@ -21,7 +21,7 @@
   transform: translateY(-50%);
   width: var(--icon-md);
   height: var(--icon-md);
-  color: var(--color-placeholder);
+  color: var(--color-icon-secondary);
   pointer-events: none;
 }
 .cmp-search-field .ui-input {
@@ -81,7 +81,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-16);
-  margin-bottom: var(--space-20);
+  margin-bottom: var(--space-24);
 }
 .cmp-link {
   display: inline-flex;
@@ -117,6 +117,7 @@
 }
 .cmp-sim-row b {
   text-align: right;
+  font-weight: var(--weight-medium);
   font-variant-numeric: var(--number-width-table);
 }
 .cmp-sim-bar {
@@ -214,6 +215,8 @@
 }
 .cmp-legend {
   list-style: none;
+  margin: var(--space-12) 0 0;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8) var(--space-16);
@@ -259,3 +262,17 @@
     flex-direction: column;
   }
 }
+.cmp-collection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.cmp-collection p { margin: 0; }
+.cmp-collection .cmp-card-head { margin-bottom: 0; }
+.cmp-collection .table-wrap { width: 100%; overflow-x: auto; }
+.cmp-collection .cmp-table td:first-child { min-width: 220px; max-width: 420px; white-space: normal; }
+.cmp-collection .cmp-link { white-space: normal; }
+.cmp-choice { justify-content: flex-start; height: auto; white-space: normal; text-align: left; }
+.cmp-choice span { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.cmp-choice small { color: var(--color-muted); overflow-wrap: anywhere; }

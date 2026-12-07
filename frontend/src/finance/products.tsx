@@ -21,7 +21,7 @@ import {
   Pencil,
   Search,
   Store,
-} from "lucide-react";
+} from "@/icons";
 import { api } from "./api";
 import { DataStatus, useSession } from "./session";
 import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
@@ -180,7 +180,7 @@ export default function ProductsPage() {
   const [tab, setTab] = useState<"own" | "public" | null>(null);
   const view = hasOwn ? (tab ?? "own") : "public";
   return (
-    <div className="prd-page">
+    <div className="ui-page prd-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <Heading level={1}>Товары</Heading>
@@ -355,7 +355,7 @@ function OwnProducts() {
   return (
     <>
       {head}
-      <section className="prd-metrics" aria-label="Итоги по товарам">
+      <section className="ui-metric-grid prd-metrics" aria-label="Итоги по товарам">
         <MetricCard name="Товаров" value={num(filtered.length)} note={`из ${num(rows.length)}`} />
         <MetricCard name="Выручка за 30 дней" value={compact(totals.revenue30)} unit="сум" note={`${num(totals.sold30)} шт. продано`} />
         <MetricCard name="Выкуп за 90 дней" value={pct(totals.buyout)} note="Продано / завершённые" />
@@ -388,7 +388,7 @@ function OwnProducts() {
               {visible.map((r) => (
                 <tr key={r.sku}>
                   <td className="product-cell">
-                    <Button className="prd-title" variant="ghost" onClick={() => setOpen(r)}>
+                    <Button className="prd-title" variant="text" onClick={() => setOpen(r)}>
                       <strong>{r.title}</strong>
                     </Button>
                     <small>
@@ -461,7 +461,7 @@ function CostCell({ row, onSave }: { row: ProductRow; onSave: (sku: string, cost
   const [error, setError] = useState(false);
   if (!edit)
     return (
-      <Button className="prd-cost" variant="ghost" aria-label={`Себестоимость: ${row.title}`} onClick={() => setEdit(true)}>
+      <Button className="prd-cost" variant="text" aria-label={`Себестоимость: ${row.title}`} onClick={() => setEdit(true)}>
         {row.cost == null ? <span className="muted-cell">Указать</span> : num(row.cost)}
         <Pencil />
       </Button>
@@ -779,7 +779,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
           Сменить магазин
         </Button>
       </Card>
-      <section className="prd-metrics" aria-label="Итоги витрины">
+      <section className="ui-metric-grid prd-metrics" aria-label="Итоги витрины">
         <MetricCard
           name="Товаров изучено"
           value={num(t.products_observed)}
@@ -864,7 +864,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
                   <td className="product-cell prd-photo-cell">
                     {r.photo ? <img src={r.photo} alt="" loading="lazy" className="prd-photo" /> : <span className="prd-photo" />}
                     <span>
-                      <Button className="prd-title" variant="ghost" onClick={() => setOpen(r)}>
+                      <Button className="prd-title" variant="text" onClick={() => setOpen(r)}>
                         <strong>{r.title}</strong>
                       </Button>
                       <small>

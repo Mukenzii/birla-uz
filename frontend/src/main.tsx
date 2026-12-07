@@ -42,7 +42,7 @@ import {
   Star,
   Activity,
   TrendingUp,
-} from "lucide-react";
+} from "@/icons";
 import { Button } from "@/components/ui/button";
 import {
   Card,

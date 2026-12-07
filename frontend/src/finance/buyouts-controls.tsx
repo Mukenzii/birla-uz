@@ -1,7 +1,7 @@
 import { Button, Input } from "./ui/primitives";
 import { useState } from "react";
 import { DropdownMenu } from "radix-ui";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "@/icons";
 import { Modal } from "./parts";
 import { VARIANTS, effectiveCost, type Costs } from "./buyouts-data";
 

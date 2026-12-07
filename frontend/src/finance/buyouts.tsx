@@ -12,7 +12,7 @@ import {
   Info,
   SlidersHorizontal,
   RotateCcw,
-} from "lucide-react";
+} from "@/icons";
 import { StoreSelect, DatePicker } from "./controls";
 import { DataStatus } from "./session";
 import { api } from "./api";

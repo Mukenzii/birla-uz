@@ -1,4 +1,4 @@
-import csv, io, json, os, re, secrets, sqlite3, threading, time, uuid
+import csv, io, json, math, os, re, secrets, sqlite3, threading, time, uuid
 from datetime import date
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -147,7 +147,7 @@ class Connection(BaseModel):
     api_key:str=Field(min_length=16,max_length=4096)
 @app.get("/api/connections")
 def connections(u=Depends(current)):
-    with db() as c:return [dict(r)|{"progress":json.loads(r["progress"]) if r["progress"] else None} for r in c.execute("SELECT id,name,state,last_success,error,next_run,progress FROM connections WHERE tenant_id=?",(u["tenant_id"],))]
+    with db() as c:return [dict(r)|{"progress":json.loads(r["progress"]) if r["progress"] else None} for r in c.execute("SELECT id,name,state,last_success,error,next_run,progress,retry_until FROM connections WHERE tenant_id=?",(u["tenant_id"],))]
 @app.post("/api/connections")
 def connect(a:Connection,bg:BackgroundTasks,u=Depends(current)):
     permit(u,("owner",));cid=uid()
@@ -160,10 +160,14 @@ def connect(a:Connection,bg:BackgroundTasks,u=Depends(current)):
 def sync(cid:str,bg:BackgroundTasks,u=Depends(current)):
     permit(u)
     with db() as c:
-        r=c.execute("SELECT state FROM connections WHERE id=? AND tenant_id=?",(cid,u["tenant_id"])).fetchone()
+        r=c.execute("SELECT state,retry_until FROM connections WHERE id=? AND tenant_id=?",(cid,u["tenant_id"])).fetchone()
         if not r:raise HTTPException(404,"Ulanish topilmadi.")
         if r["state"]=="running":raise HTTPException(409,"Import davom etmoqda.")
         if r["state"]=="disabled":raise HTTPException(409,"Ulanish o'chirilgan.")
+        remaining = math.ceil(r["retry_until"] - time.time())
+        if remaining > 0:
+            raise HTTPException(429, "Uzum ограничил частоту запросов. Дождитесь автоматической повторной попытки.",
+                                headers={"Retry-After": str(remaining)})
         log(c,u,"uzum.sync.requested")
     bg.add_task(run_sync,cid);return {"ok":True}
 @app.get("/api/jobs")

@@ -11,7 +11,9 @@ Open `#/ui-kit` (or `finance.html#/ui-kit` in the full frontend). The live catal
 - `primitives.tsx`: Button, Input, Field, Card, Heading, Text, NumberValue, Badge and ChartTooltip.
 - `select.tsx`, `segments.tsx`, `controls.tsx`, `dialog.tsx`: shared custom selection, calendar, checkbox, segmented controls/tabs and modal.
 - `metric-card.tsx`: equal-zone KPI card used by all six Buyouts metrics.
+- `src/icons/index.ts`: shared Jiggicons vocabulary for every app page and control. Source components are in `src/components/jiggicons`; use the `@/icons` imports. All icons default to Filled (`solid`) through `src/icons/filled.ts`, inherit their existing size/color, and keep sound off. The UI Kit includes the complete used set. Add licensed icons with `npx jiggicons add <id> --format react --dir src/components/jiggicons --variants outline,solid`. Keep the licence key in the CLI configuration, never in source or browser environment variables.
 - `components.css`: component variants and contracts. `style.css` retains shared legacy class styling plus Finance layout, and `buyouts.css` retains Buyouts layout; both consume tokens. Compatibility aliases (`--brand`, `--text`, etc.) resolve to semantic tokens, never separate values.
+- `layout.css`: shared page stacks and card/metric grids, based on Buyouts. Use `ui-page` for vertical sections, `ui-card-grid` for columns and `ui-metric-grid` for KPI cards. Their 12px gap owns the space between cards; do not add card margins or a top margin to a standalone toolbar card. Card padding belongs to the shared Card styles, including responsive and compact modes.
 
 ## Rules
 
@@ -23,6 +25,7 @@ Open `#/ui-kit` (or `finance.html#/ui-kit` in the full frontend). The live catal
 6. Main spacing uses 4px increments; half steps are available for compact controls. Card padding is normally 24px, reducing to 16px where necessary. Layout geometry (chart bounds, table minimum widths, breakpoints and data-driven percentages) is not a spacing token and may remain local.
 7. KPI comparison text has a dedicated row; descriptions wrap without shifting neighbouring comparison values. The expense legend remains compact text, and chart details use the shared tooltip rather than a permanent extra panel.
 8. Dropdown/calendar navigation supports the keyboard; dialogs close on Escape and return focus. Reduced-motion preferences are respected.
+9. Chart axis labels and legends use the 12px caption style. Use the `text` button variant for neutral clickable content (product names, table sorting, FAQ), and `ghost` for blue action links.
 
 ## Extending
 

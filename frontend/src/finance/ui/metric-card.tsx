@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp } from "@/icons";
 import { Card, Heading, NumberValue } from "./primitives";
 export function MetricCard({
   name,

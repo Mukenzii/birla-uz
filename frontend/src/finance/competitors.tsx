@@ -16,7 +16,7 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { ExternalLink, RefreshCw, Search, Store } from "lucide-react";
+import { ExternalLink, RefreshCw, Search, Store } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading, Input } from "./ui/primitives";
 import "./competitors.css";
@@ -63,6 +63,8 @@ type Point = { observed_at: string; orders: number | null; reviews: number | nul
 type Tip = { code: string; impact: number; competitor: string; [k: string]: unknown };
 type Analysis = {
   status: "ok";
+  collection: Collection;
+  variants: Variant[];
   seller: ShopRow & { top_products: Product[]; history: Point[] };
   main: (ShopRow & { top_products: Product[]; history: Point[]; similarity: Similarity }) | null;
   competitors: (ShopRow & { similarity: Similarity; threat: number })[];
@@ -72,14 +74,25 @@ type Analysis = {
   coverage: { shops_observed: number; shops_known: number; candidates: number };
   generated_at: string;
 };
-type Pending = { status: "pending" | "unknown" | "gone" | "error"; slug: string };
+type Collection = {
+  state: "unknown" | "disabled" | "waiting" | "error" | "gone" | "queued" | "scheduled" | "loading";
+  retry_at: string | null;
+  next_run: string | null;
+  snapshot: { scope: string; status: "complete" | "partial"; expected: number | null; loaded: number; products: number;
+    pages: number; reason: string | null; observed_at: string; orders_lower_bound: number | null } | null;
+};
+type Variant = { variant_key: string; product_id: string; sku_id: number | null; sku_group_id: number | null;
+  title: string | null; sell_price: number | null; full_price: number | null; rating: number | null;
+  reviews: number | null; available: boolean | number | null; stock_type: string | null };
+type Pending = { status: "pending" | "unknown" | "gone" | "error"; slug: string; collection: Collection };
 type Suggestion = { slug: string; title: string | null; orders: number | null; observed: boolean };
+type Choice = { status: "choose"; query: string; choices: Suggestion[] };
 
 const STORAGE = "birla.competitors.shop";
 const headers = { "x-falaq-request": "1", "content-type": "application/json" };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, { credentials: "include", ...init, headers });
+  const r = await fetch(path, { credentials: "include", signal: AbortSignal.timeout(45000), ...init, headers });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(body.detail || "Ошибка запроса"), { status: r.status });
   return body as T;
@@ -187,34 +200,42 @@ export default function CompetitorsPage() {
   const [shop, setShop] = useState(() => localStorage.getItem(STORAGE) || "");
   const [query, setQuery] = useState(shop);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [choices, setChoices] = useState<Suggestion[]>([]);
   const [data, setData] = useState<Analysis | Pending | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  const requestId = useRef(0);
 
   const load = useCallback(async (slug: string) => {
     if (!slug) return;
-    setLoading(true);
-    setError("");
+    const id = requestId.current;
     try {
-      setData(await call<Analysis | Pending>(`/api/birla/competitors?shop=${encodeURIComponent(slug)}`));
+      const result = await call<Analysis | Pending>(`/api/birla/competitors?shop=${encodeURIComponent(slug)}`);
+      if (id === requestId.current) setData(result);
     } catch (e) {
       const err = e as Error & { status?: number };
-      setError(err.status === 401 ? "Войдите в аккаунт" : err.message);
-    } finally {
-      setLoading(false);
+      if (id === requestId.current) setError(err.status === 401 ? "Войдите в аккаунт" : err.message);
     }
   }, []);
 
-  async function analyze(value: string) {
+  async function analyze(value: string, refresh = false) {
     const slug = value.trim();
     if (!slug) return;
     setSuggestions([]);
+    setChoices([]);
+    const id = ++requestId.current;
+    window.clearInterval(timer.current);
+    if (!refresh) setData(null);
     setLoading(true);
     setError("");
     try {
-      await call("/api/birla/competitors/analyze", { method: "POST", body: JSON.stringify({ shop: slug }) });
-      const r = await call<Analysis | Pending>(`/api/birla/competitors?shop=${encodeURIComponent(slug)}`);
+      const r = await call<Analysis | Pending | Choice>("/api/birla/competitors/analyze", { method: "POST", body: JSON.stringify({ shop: slug, refresh }) });
+      if (id !== requestId.current) return;
+      if (r.status === "choose") {
+        setChoices(r.choices);
+        return;
+      }
       const resolved = "seller" in r ? r.seller.slug : r.slug;
       localStorage.setItem(STORAGE, resolved);
       setShop(resolved);
@@ -222,9 +243,11 @@ export default function CompetitorsPage() {
       setData(r);
     } catch (e) {
       const err = e as Error & { status?: number };
-      setError(err.status === 401 ? "Войдите в аккаунт" : err.message);
+      if (id === requestId.current) setError(err.name === "TimeoutError" || err.name === "AbortError"
+        ? "Загрузка заняла слишком много времени. Попробуйте ещё раз — повторный запрос проверит уже полученные данные."
+        : err.status === 401 ? "Войдите в аккаунт" : err.message);
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }
 
@@ -249,21 +272,23 @@ export default function CompetitorsPage() {
   // While the store page is queued, refresh until the collector has observed it.
   useEffect(() => {
     window.clearInterval(timer.current);
-    if (data && data.status === "pending") timer.current = window.setInterval(() => load(shop), 8000);
+    if (!loading && data && ["queued", "waiting", "loading"].includes(data.collection.state)) timer.current = window.setInterval(() => load(shop), 2500);
     return () => window.clearInterval(timer.current);
-  }, [data, shop, load]);
+  }, [data, shop, load, loading]);
 
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2 || q === shop) return setSuggestions([]);
+    let cancelled = false;
     const id = window.setTimeout(async () => {
       try {
-        setSuggestions((await call<{ rows: Suggestion[] }>(`/api/birla/competitors/search?q=${encodeURIComponent(q)}`)).rows);
+        const result = await call<{ rows: Suggestion[] }>(`/api/birla/competitors/search?q=${encodeURIComponent(q)}`);
+        if (!cancelled) setSuggestions(result.rows);
       } catch {
         setSuggestions([]);
       }
     }, 250);
-    return () => window.clearTimeout(id);
+    return () => { cancelled = true; window.clearTimeout(id); };
   }, [query, shop]);
 
   const ok = data && data.status === "ok" ? (data as Analysis) : null;
@@ -277,9 +302,11 @@ export default function CompetitorsPage() {
             <p>Uzum · публичные данные магазинов</p>
           </div>
           <div className="cmp-inline">
-            <Badge tone="success">Живые данные</Badge>
+            <Badge tone={ok?.collection.snapshot?.status === "complete" ? "success" : "warning"}>
+              {ok?.collection.snapshot?.status === "complete" ? "Витрина загружена" : "Публичная витрина"}
+            </Badge>
             {ok && (
-              <Button className="outline" onClick={() => analyze(shop)} loading={loading}>
+              <Button className="outline" onClick={() => analyze(shop, true)} loading={loading}>
                 <RefreshCw />
                 Обновить
               </Button>
@@ -297,9 +324,9 @@ export default function CompetitorsPage() {
             <Search aria-hidden="true" />
             <Input
               aria-label="Ваш магазин на Uzum"
-              placeholder="Ваш магазин: ссылка uzum.uz/uz/shop/… или название"
+              placeholder="Название магазина или ссылка uzum.uz/uz/shop/…"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => { setQuery(e.target.value); setChoices([]); }}
             />
             {suggestions.length > 0 && (
               <div className="cmp-suggest" role="listbox">
@@ -307,7 +334,7 @@ export default function CompetitorsPage() {
                   <Button key={s.slug} variant="ghost" role="option" onClick={() => analyze(s.slug)}>
                     <Store />
                     <span>{s.title ?? s.slug}</span>
-                    <small>{s.observed ? `${num(s.orders)} заказов` : "ещё не изучен"}</small>
+                    <small>{s.observed ? "Есть сохранённые данные" : "Загрузить с Uzum"}</small>
                   </Button>
                 ))}
               </div>
@@ -320,18 +347,84 @@ export default function CompetitorsPage() {
         {error && <p className="cmp-error">{error}</p>}
       </Card>
 
-      {!data && !error && <Card className="cmp-empty">Укажите свой магазин на Uzum</Card>}
-      {data && data.status !== "ok" && (
-        <Card className="cmp-empty">
-          <Badge tone="warning">
-            {data.status === "pending" ? "Магазин в очереди на изучение" : data.status === "gone" ? "Магазин не найден на Uzum" : "Магазин ещё не изучен — нажмите «Анализировать»"}
-          </Badge>
-          <span>{data.slug}</span>
-        </Card>
-      )}
-      {ok && <Report a={ok} marking={marking} onMark={markOwn} />}
+      {loading && <Card className="cmp-collection" role="status"><Heading level={2}>Загружаем магазин с Uzum</Heading><p className="cmp-muted">Ищем витрину и получаем первые товары. Полный ассортимент загрузится следом.</p></Card>}
+      {choices.length > 0 && <Card className="cmp-collection">
+        <Heading level={2}>Выберите магазин</Heading><p className="cmp-muted">Подходящие магазины на Uzum. Проверьте название и адрес.</p>
+        {choices.map(s => <Button key={s.slug} variant="ghost" className="cmp-choice" onClick={() => analyze(shopUrl(s.slug))}>
+          <Store /><span><strong>{s.title ?? s.slug}</strong><small>uzum.uz/uz/shop/{s.slug}</small></span>
+        </Button>)}
+      </Card>}
+      {!data && !error && !loading && !choices.length && <Card className="cmp-empty">Введите название или ссылку на любой магазин Uzum</Card>}
+      {data && <CollectionStatus collection={data.collection} />}
+      {ok && (ok.collection.snapshot ? <PublicReport a={ok} onSelect={analyze} /> : <Report a={ok} marking={marking} onMark={markOwn} />)}
     </div>
   );
+}
+
+const collectionLabels: Record<Collection["state"], string> = {
+  unknown: "Магазин ещё не изучен — нажмите «Анализировать»",
+  disabled: "Сбор данных приостановлен. Новые запросы пока не обрабатываются.",
+  waiting: "Uzum временно ограничил запросы. Загрузка продолжится после паузы.",
+  error: "Не удалось обновить витрину. Предыдущие данные сохранены; повтор запланирован.",
+  gone: "Магазин не найден на Uzum.",
+  queued: "Запрос в очереди на загрузку. Результат появится автоматически.",
+  scheduled: "Снимок сохранён. Следующее обновление запланировано.",
+  loading: "Загрузка идёт сейчас. Первые товары уже доступны; остальные страницы добавляются автоматически.",
+};
+const dateTime = (v: string) => new Date(v).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
+function CollectionStatus({ collection: c }: { collection: Collection }) {
+  const s = c.snapshot;
+  return <Card as="section" className="cmp-collection" aria-live="polite">
+    <div className="cmp-card-head">
+      <Heading level={2}>Загрузка витрины</Heading>
+      {s && <Badge tone={s.status === "complete" ? "success" : "warning"}>{s.status === "complete" ? "Полная" : "Частичная"}</Badge>}
+    </div>
+    {s && <p>{num(s.loaded)} из {num(s.expected)} позиций · {num(s.products)} карточек · {num(s.pages)} стр.
+      {s.scope.startsWith("category:") ? " · выбранная категория" : " · весь магазин"}</p>}
+    {s?.status === "partial" && c.state !== "loading" && <p className="cmp-muted">Витрина загружена не полностью. Доступные товары сохранены; нажмите «Обновить», чтобы повторить загрузку.</p>}
+    <p className="cmp-muted">{c.state === "loading" && !s ? "Получаем первую страницу с Uzum. Запрос уже выполняется." : collectionLabels[c.state]}</p>
+    <p className="cmp-muted">{s && `Снимок: ${dateTime(s.observed_at)}. `}
+      {c.state === "loading" ? "" : c.retry_at ? `Повтор после ${dateTime(c.retry_at)}.` : c.next_run ? `Следующая попытка: ${dateTime(c.next_run)}.` : ""}</p>
+  </Card>;
+}
+
+function PublicReport({ a, onSelect }: { a: Analysis; onSelect: (slug: string) => void }) {
+  const s = a.collection.snapshot!;
+  const prices = a.variants.map(v => v.sell_price).filter((v): v is number => v !== null);
+  return <>
+    <section className="cmp-metrics" aria-label="Показатели публичной витрины">
+      <MetricCard name="Карточки товаров" value={num(s.products)} note={a.seller.title} />
+      <MetricCard name="Варианты в витрине" value={num(s.loaded)} note="SKU и группы вариантов сохранены отдельно" />
+      <MetricCard name="Цены в выборке" value={prices.length ? `${compact(Math.min(...prices))} – ${compact(Math.max(...prices))}` : "—"} unit="сум" note="Публичная цена без оплаты картой" />
+      <MetricCard name="Рейтинг магазина" value={a.seller.rating?.toString() ?? "—"} note={`${num(a.seller.reviews)} отзывов`} />
+    </section>
+    <Card as="section" className="cmp-collection">
+      <Heading level={2}>Магазины для сравнения</Heading>
+      <p className="cmp-muted">Сходство ассортимента — предварительный подбор. Одинаковые названия ещё не подтверждают совпадение издания.</p>
+      <div className="table-wrap"><table className="cmp-table">
+        <thead><tr><th>Магазин</th><th>Карточек собрано</th><th>Рейтинг</th><th>Отзывы</th><th /></tr></thead>
+        <tbody>{[{ ...a.seller }, ...a.competitors].map(shop => <tr key={shop.slug}>
+          <td><a className="cmp-link" href={shopUrl(shop.slug)} target="_blank" rel="noreferrer">{shop.title} <ExternalLink /></a></td>
+          <td>{num(shop.listed)}</td><td>{shop.rating ?? "—"}</td><td>{num(shop.reviews)}</td>
+          <td>{shop.slug !== a.seller.slug && <Button variant="ghost" onClick={() => onSelect(shop.slug)}>Открыть</Button>}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </Card>
+    <Card as="section" className="cmp-collection">
+      <div className="cmp-card-head"><Heading level={2}>Товары и варианты</Heading><Badge>{num(s.loaded)} позиций</Badge></div>
+      <p className="cmp-muted">Одна карточка может содержать несколько SKU с разными ценами. Заказы вида «1000+» — нижняя граница; точные продажи и выручку по ней не рассчитываем.</p>
+      <div className="table-wrap"><table className="cmp-table">
+        <thead><tr><th>Товар</th><th>SKU / группа</th><th>Цена, сум</th><th>Рейтинг</th><th>Отзывы</th><th>Доступность</th></tr></thead>
+        <tbody>{a.variants.map(v => <tr key={v.variant_key}>
+          <td><a className="cmp-link" href={`${productUrl(v.product_id)}${v.sku_id == null ? "" : `?skuId=${v.sku_id}`}`} target="_blank" rel="noreferrer">{v.title ?? v.product_id} <ExternalLink /></a></td>
+          <td>{v.sku_id ?? (v.sku_group_id == null ? "Не указан" : `Группа ${v.sku_group_id}`)}</td>
+          <td>{num(v.sell_price)}</td><td>{v.rating ?? "—"}</td><td>{num(v.reviews)}</td>
+          <td>{v.available == null ? "Неизвестно" : v.available ? "В наличии" : "Недоступен"}{v.stock_type ? ` · ${v.stock_type}` : ""}</td>
+        </tr>)}</tbody>
+      </table></div>
+      {s.loaded > a.variants.length && <p className="cmp-muted">Показаны первые {num(a.variants.length)} из {num(s.loaded)} сохранённых позиций.</p>}
+    </Card>
+  </>;
 }
 
 function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: (slug: string, mine: boolean) => void }) {

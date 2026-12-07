@@ -43,7 +43,7 @@
   transform: translateY(-50%);
   width: var(--icon-sm);
   height: var(--icon-sm);
-  color: var(--color-placeholder);
+  color: var(--color-icon-secondary);
   pointer-events: none;
 }
 .team-search .ui-input {

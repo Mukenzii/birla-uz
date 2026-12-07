@@ -1,6 +1,6 @@
 // Public Uzum data for the seller's own store (no API key). Shared by every page.
 import { useCallback, useEffect, useState } from "react";
-import { Search, Store } from "lucide-react";
+import { Search, Store } from "@/icons";
 import { Badge, Button, Input } from "./ui/primitives";
 import "./public-store.css";
 

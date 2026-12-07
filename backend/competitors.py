@@ -134,7 +134,7 @@ def load_profiles(c, slugs: list[str]) -> dict[str, dict]:
                           "products": [], "tokens": Counter()}
     for p in c.execute(
             f"""SELECT id,title,shop_slug,category_id,category,rating,reviews,orders_counter,min_price,full_price,
-                       photo,stock_type,source FROM pub_products
+                       photo,stock_type,source,orders_lower_bound FROM pub_products
                 WHERE status='ok' AND shop_slug IN ({marks})""", slugs):
         prof = out.get(p["shop_slug"])
         if not prof:
@@ -281,7 +281,7 @@ def shop_row(p: dict) -> dict:
 def top_products(p: dict, limit=5) -> list[dict]:
     ranked = sorted(p["products"], key=lambda x: ((x["orders_counter"] or 0), (x["reviews"] or 0)), reverse=True)
     return [{k: x[k] for k in ("id", "title", "min_price", "full_price", "rating", "reviews", "orders_counter",
-                               "category", "photo")} for x in ranked[:limit]]
+                               "category", "photo", "orders_lower_bound")} for x in ranked[:limit]]
 
 
 def history(c, slugs: list[str]) -> dict:
@@ -374,17 +374,47 @@ def winning_products(seller: dict, main: dict, limit=5) -> list[dict]:
 
 
 # ------------------------------------------------------------------ entry points
+def collection_status(c, slug):
+    target = c.execute("SELECT status,last_error,next_run,last_success FROM pub_targets WHERE kind='shop' AND entity_id=?", (slug,)).fetchone()
+    snapshot = c.execute("SELECT * FROM pub_shop_coverage WHERE slug=?", (slug,)).fetchone()
+    enabled = collector.get_flag(c, "enabled", "0") == "1"
+    hold = float(collector.get_flag(c, "hold_until", "0") or 0)
+    state = "unknown"
+    if target and target["status"] == "loading" and target["next_run"] > time.time():
+        state = "loading"
+    elif not enabled:
+        state = "disabled"
+    elif hold > time.time():
+        state = "waiting"
+    elif target:
+        state = "error" if target["status"] == "error" else "gone" if target["status"] == "gone" else (
+            "queued" if target["next_run"] <= time.time() else "scheduled")
+    return {"state": state, "retry_at": collector.iso(hold) if hold > time.time() else None,
+            "next_run": collector.iso(target["next_run"]) if target and target["next_run"] > time.time() else None,
+            "snapshot": dict(snapshot) if snapshot else None}
+
+
+def listing_variants(c, slug, snapshot):
+    if not snapshot:
+        return []
+    return [dict(r) for r in c.execute("""SELECT variant_key,product_id,sku_id,sku_group_id,title,sell_price,
+                    full_price,rating,reviews,available,stock_type FROM pub_listing_variants
+                    WHERE shop_slug=? AND observed_at=? ORDER BY title,product_id,sku_id LIMIT 100""",
+                    (slug, snapshot["observed_at"]))]
+
+
 def analyze(shop: str, tenant: str | None = None) -> dict:
     slug = normalize_shop(shop)
     if not slug:
         return {"status": "invalid"}
     with db() as c:
+        collection = collection_status(c, slug)
         seller = load_profiles(c, [slug]).get(slug)
         if not seller:
             target = c.execute("SELECT status,last_error FROM pub_targets WHERE kind='shop' AND entity_id=?",
                                (slug,)).fetchone()
-            return {"status": "pending" if target and target["status"] in ("pending", "ok") else
-                    (target["status"] if target else "unknown"), "slug": slug}
+            return {"status": "pending" if target and target["status"] in ("pending", "ok", "loading") else
+                    (target["status"] if target else "unknown"), "slug": slug, "collection": collection}
         slugs = candidate_slugs(c, seller)
         overrides = own_overrides(c, tenant, slug)
         slugs = list(dict.fromkeys([*slugs, *overrides]))
@@ -423,9 +453,12 @@ def analyze(shop: str, tenant: str | None = None) -> dict:
             "shops_known": c.execute("SELECT COUNT(*) FROM pub_targets WHERE kind='shop'").fetchone()[0],
             "candidates": len(slugs),
         }
+        variants = listing_variants(c, slug, collection["snapshot"])
     group_rev = (seller["revenue"]["monthly_revenue"] or 0) + sum(p["revenue"]["monthly_revenue"] or 0 for p in top)
     return {
         "status": "ok",
+        "collection": collection,
+        "variants": variants,
         "seller": shop_row(seller) | {"top_products": top_products(seller), "history": hist.get(slug, []),
                                       "sections": list(seller["sections"].values()),
                                       "leaf_categories": len(seller["leaves"])},

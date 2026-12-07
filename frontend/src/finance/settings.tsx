@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck } from "@/icons";
 import { Badge, Button, Card, Field, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
@@ -91,7 +91,7 @@ export default function SettingsPage() {
   }, [demo]);
 
   return (
-    <div className="acct-page">
+    <div className="ui-page acct-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>

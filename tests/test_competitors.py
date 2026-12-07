@@ -81,7 +81,7 @@ def test_unknown_and_invalid_shop(client):
     assert K.analyze("nosuchshop")["status"] == "unknown"
 
 
-def test_routes_auth_queue_and_limits(client):
+def test_routes_auth_and_immediate_cached_result(client):
     from conftest import register
     assert client.get("/api/birla/competitors", params={"shop": "mybooks"}).status_code == 401
     register(client, "seller@example.test")
@@ -96,14 +96,12 @@ def test_routes_auth_queue_and_limits(client):
     assert client.get("/api/birla/competitors", params={"shop": "bad shop!"}).status_code == 422
     assert client.get("/api/birla/competitors/search", params={"q": "book"}).json()["rows"][0]["slug"] == "bigbooks"
     q = client.post("/api/birla/competitors/analyze", json={"shop": "mybooks"})
-    assert q.status_code == 200 and q.json()["queued"] >= 7
-    with db() as c:
-        seller = c.execute("SELECT priority FROM pub_targets WHERE kind='shop' AND entity_id='mybooks'").fetchone()
-        products = c.execute("SELECT COUNT(*) FROM pub_targets WHERE kind='product' AND source='analysis'").fetchone()[0]
-    assert seller["priority"] == 1 and products >= 6
+    assert q.status_code == 200 and q.json()["status"] == "ok"
+    assert q.json()["seller"]["slug"] == "mybooks"
+    assert q.json()["seller"]["top_products"]
     with db() as c:
         niche = dict(c.execute("SELECT entity_id,priority FROM pub_targets WHERE entity_id IN ('kitobxona','shoesland')"))
-    assert niche == {"kitobxona": 3, "shoesland": 5}  # same-niche unvisited shop jumps the queue
+    assert niche == {"kitobxona": 5, "shoesland": 5}  # Lookup does not expand to unrelated queued work.
     assert client.post("/api/birla/competitors/analyze", json={"shop": "javascript:alert(1)"}).status_code == 422
 
 

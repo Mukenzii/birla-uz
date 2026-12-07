@@ -12,7 +12,7 @@ import {
   ArrowDownLeft,
   Check,
   SearchX,
-} from "lucide-react";
+} from "@/icons";
 import {
   TODAY,
   SOURCES,

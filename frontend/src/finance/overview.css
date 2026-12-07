@@ -1,34 +1,23 @@
 /* Обзор page. Tokens only (see ui/tokens.css). */
-.ov-page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-24);
-}
 .ov-inline {
   display: flex;
   align-items: center;
   gap: var(--space-12);
   flex-wrap: wrap;
 }
-.ov-metrics {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: var(--space-16);
-}
 .ov-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: var(--space-24);
 }
 .ov-card {
-  padding: var(--space-24);
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
+  gap: var(--space-24);
 }
 .ov-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
@@ -91,6 +80,11 @@
   justify-content: space-between;
   gap: var(--space-12);
   font-size: var(--text-label);
+}
+.ov-top-row b,
+.ov-comp-name strong,
+.ov-shortcut b {
+  font-weight: var(--weight-medium);
 }
 .ov-top-row span {
   overflow: hidden;
@@ -165,7 +159,7 @@
 .ov-comp dd {
   margin: var(--space-4) 0 0;
   font-size: var(--text-number-sm);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .ov-tip {
   display: flex;
@@ -178,8 +172,8 @@
 /* shortcuts */
 .ov-shortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--space-12);
 }
 .ov-shortcut.ui-button {
   justify-content: flex-start;

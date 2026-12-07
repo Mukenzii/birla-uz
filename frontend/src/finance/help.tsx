@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight, Search } from "@/icons";
 import { Badge, Button, Card, Heading, Input } from "./ui/primitives";
 import { ROUTES, goTo, type Page } from "./routes";
 import { useSession } from "./session";
@@ -142,7 +142,7 @@ export default function HelpPage() {
   const groups = [...new Set(found.map((f) => f.group))];
 
   return (
-    <div className="help-page">
+    <div className="ui-page help-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
@@ -181,7 +181,7 @@ export default function HelpPage() {
                   return (
                     <li key={f.i} className={expanded ? "open" : ""}>
                       <Button
-                        variant="ghost"
+                        variant="text"
                         className="help-question"
                         aria-expanded={expanded}
                         aria-controls={`faq-${f.i}`}
@@ -208,7 +208,7 @@ export default function HelpPage() {
         ))}
       </Card>
 
-      <div className="help-grid">
+      <div className="ui-card-grid help-grid">
         <Card as="section" className="help-section">
           <div className="help-head">
             <Heading level={2}>Быстрый переход</Heading>

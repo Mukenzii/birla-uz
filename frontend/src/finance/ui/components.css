@@ -28,6 +28,13 @@ button.ui-button[data-variant="ghost"] {
 button.ui-button[data-variant="ghost"]:hover {
   background: var(--color-brand-soft);
 }
+button.ui-button[data-variant="text"] {
+  background: transparent;
+  color: inherit;
+}
+button.ui-button[data-variant="text"]:hover {
+  background: var(--color-surface-hover);
+}
 button.ui-button[data-variant="danger"] {
   background: var(--color-danger-soft);
   color: var(--color-danger);

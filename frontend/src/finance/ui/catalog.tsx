@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Check, Download, Plus } from "lucide-react";
+import { Check, Download, Plus } from "@/icons";
+import * as Icons from "@/icons";
 import {
   Button,
   Card,
@@ -80,6 +81,7 @@ export default function UICatalog() {
           ["type", "Типографика"],
           ["spacing", "Отступы"],
           ["controls", "Компоненты"],
+          ["icons", "Иконки"],
           ["metrics", "Показатели"],
         ].map(([id, name]) => (
           <Button
@@ -219,6 +221,7 @@ export default function UICatalog() {
             Скачать
           </Button>
           <Button variant="ghost">Подробнее</Button>
+          <Button variant="text">Название товара</Button>
           <Button variant="danger">Удалить</Button>
           <Button variant="primary" disabled>
             Недоступно
@@ -314,6 +317,15 @@ export default function UICatalog() {
             <b>Себестоимость</b>
             <strong>3 601 495 сум</strong>
           </ChartTooltip>
+        </div>
+      </Card>
+      <Card as="section" id="kit-icons">
+        <Heading>Иконотека · Jiggicons</Heading>
+        <Text tone="muted">Единый стиль Filled. Все иконки ниже используются в интерфейсе Birla.</Text>
+        <div className="ui-kit-icon-grid">
+          {Object.entries(Icons).filter(([name]) => !["CheckIcon", "ChevronDownIcon", "XIcon"].includes(name)).map(([name, Icon]) => (
+            <div className="ui-kit-icon" key={name}><Icon size={24} /><Text size="caption">{name}</Text></div>
+          ))}
         </div>
       </Card>
       <section id="kit-metrics">

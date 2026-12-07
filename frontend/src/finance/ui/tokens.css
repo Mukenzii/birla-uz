@@ -13,6 +13,10 @@
   --color-ink: #292936;
   --color-muted: #656977;
   --color-subtle: #777b88;
+  --color-nav-text: #656977;
+  --color-icon-secondary: #9ba3ad;
+  --color-nav-icon: var(--color-icon-secondary);
+  --color-nav-active: #4e5361;
   --color-placeholder: #9296a2;
   --color-border: #e6e8ef;
   --color-border-strong: #c3c7d1;
@@ -107,6 +111,7 @@
   --opacity-disabled: 0.38;
   --layout-sidebar: 240px;
   --layout-sidebar-compact: 216px;
+  --layout-sidebar-rail: 76px;
   --layer-popup: 100;
   --layer-dialog: 200;
   --number-width-display: proportional-nums;

@@ -1,4 +1,4 @@
-import os, sqlite3
+import os, sqlite3, time
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -61,6 +61,13 @@ CREATE TABLE IF NOT EXISTS pub_products(id TEXT PRIMARY KEY,title TEXT,shop_slug
   max_price INTEGER,full_price INTEGER,photo TEXT,stock_type TEXT,observed_at TEXT,source TEXT,status TEXT,archived INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS pub_products_shop ON pub_products(shop_slug);
 CREATE INDEX IF NOT EXISTS pub_products_category ON pub_products(category_id);
+CREATE TABLE IF NOT EXISTS pub_shop_coverage(slug TEXT PRIMARY KEY,scope TEXT NOT NULL,status TEXT NOT NULL,
+  expected INTEGER,loaded INTEGER NOT NULL,products INTEGER NOT NULL,pages INTEGER NOT NULL,reason TEXT,
+  observed_at TEXT NOT NULL,orders_lower_bound INTEGER);
+CREATE TABLE IF NOT EXISTS pub_listing_variants(shop_slug TEXT NOT NULL,variant_key TEXT NOT NULL,product_id TEXT NOT NULL,
+  sku_id INTEGER,sku_group_id INTEGER,title TEXT,sell_price INTEGER,full_price INTEGER,rating REAL,reviews INTEGER,
+  available INTEGER,stock_type TEXT,photo TEXT,observed_at TEXT NOT NULL,PRIMARY KEY(shop_slug,variant_key));
+CREATE INDEX IF NOT EXISTS pub_listing_product ON pub_listing_variants(product_id);
 CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at TEXT NOT NULL,source TEXT NOT NULL,sell_price INTEGER,
   max_price INTEGER,full_price INTEGER,available INTEGER,rating REAL,reviews INTEGER,orders_counter INTEGER,skus TEXT,
   PRIMARY KEY(product_id,observed_at,source));
@@ -73,4 +80,18 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
                   "WHERE state='running'")
         c.execute("UPDATE connections SET state=CASE WHEN last_success IS NULL THEN 'pending' ELSE 'ready' END,"
                   "progress=NULL,next_run=0 WHERE state='running'")
+        for table in ("pub_products", "pub_product_obs"):
+            fields = {row[1] for row in c.execute(f"PRAGMA table_info({table})")}
+            if "orders_lower_bound" not in fields:
+                c.execute(f"ALTER TABLE {table} ADD COLUMN orders_lower_bound INTEGER")
+                # Historical public counters have no evidence of exact precision.
+                c.execute(f"UPDATE {table} SET orders_lower_bound=orders_counter,orders_counter=NULL")
+        # Existing installations keep their data; the cooldown also survives
+        # restarts and disabling/re-enabling a connection.
+        columns = {row[1] for row in c.execute("PRAGMA table_info(connections)")}
+        if "retry_until" not in columns:
+            c.execute("ALTER TABLE connections ADD COLUMN retry_until REAL NOT NULL DEFAULT 0")
+        c.execute("""UPDATE connections SET state='waiting',retry_until=MAX(COALESCE(next_run,0),?),
+                     error='Uzum временно ограничил частоту запросов. Синхронизация повторится автоматически после паузы.'
+                     WHERE state='error' AND error LIKE 'Uzum HTTP 429.%'""", (time.time(),))
     os.chmod(DB, 0o600)
