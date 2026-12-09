@@ -12,7 +12,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowRight, ChartNoAxesCombined, KeyRound, Package, ShoppingBag, Swords, Wallet } from "@/icons";
+import {
+  ArrowRight,
+  PackageCheck,
+  Calculator,
+  ChartNoAxesCombined,
+  KeyRound,
+  Layers,
+  Package,
+  ShoppingBag,
+  Swords,
+  Truck,
+  Undo2,
+  Wallet,
+} from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
@@ -68,7 +81,14 @@ const PERIODS = [
   ["90", "90 дней"],
 ] as const;
 
-type Attention = { tone: "danger" | "warning" | "neutral"; title: string; value: string; page: Page };
+type Attention = { tone: "danger" | "warning" | "neutral"; title: string; value: string; page: Page; deadline?: string | null };
+type ServerAction = Attention & { code: string; items?: string[] };
+const deadlineText = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : `до ${d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
+};
 
 export default function OverviewPage() {
   const session = useSession();
@@ -127,6 +147,23 @@ export default function OverviewPage() {
     return { range, t, p, s, sp, trend, top, attention, pay7: sum(7), pay14: sum(14), estimate14: forecast.slice(0, 14).reduce((a, r) => a + r.estimated, 0) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [days, costs, session.generatedAt]);
+
+  const [actions, setActions] = useState<ServerAction[]>([]);
+  useEffect(() => {
+    if (!live || !session.hasData) return;
+    let cancelled = false;
+    api<{ actions: ServerAction[] }>("/api/birla/ops/actions")
+      .then((r) => !cancelled && setActions(r.actions))
+      .catch(() => !cancelled && setActions([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [live, session.hasData, session.generatedAt]);
+  const todo = useMemo(() => {
+    const local = d.attention.filter((a) => !(a.title === "Нет себестоимости" && actions.some((x) => x.code === "no_cost")));
+    const rank = { danger: 0, warning: 1, neutral: 2 } as const;
+    return [...actions, ...local].sort((a, b) => rank[a.tone] - rank[b.tone]);
+  }, [actions, d.attention]);
 
   const store = usePublicStore();
   const savedShop = store.slug || null;
@@ -249,16 +286,22 @@ export default function OverviewPage() {
         </Card>
 
         <Card as="section" className="ov-card">
-          <Heading level={2}>Требует внимания</Heading>
-          {d.attention.length === 0 ? (
+          <div className="ov-card-head">
+            <Heading level={2}>Что сделать сегодня</Heading>
+            {todo.length > 0 && <Badge tone={todo[0].tone}>{todo.length}</Badge>}
+          </div>
+          {todo.length === 0 ? (
             <p className="ov-muted">Всё в порядке</p>
           ) : (
             <ul className="ov-attention">
-              {d.attention.map((a) => (
+              {todo.map((a) => (
                 <li key={a.title}>
                   <Button variant="ghost" onClick={() => goTo(a.page)}>
                     <Badge tone={a.tone}>{a.title}</Badge>
-                    <span>{a.value}</span>
+                    <span>
+                      {a.value}
+                      {a.deadline ? ` · ${deadlineText(a.deadline)}` : ""}
+                    </span>
                     <ArrowRight />
                   </Button>
                 </li>
@@ -308,6 +351,11 @@ export default function OverviewPage() {
             ["products", "Товары", Package, `${money(d.top.length ? VARIANTS.length : 0)} SKU`],
             ["analytics", "Аналитика", ChartNoAxesCombined, `${money(d.t.orders)} заказов`],
             ["competitors", "Конкуренты", Swords, comp?.main?.title || "Анализ рынка"],
+            ["fbs", "FBS/DBS заказы", Truck, "Сборка и отгрузка"],
+            ["returns", "Возвраты", Undo2, `${money(d.t.returned)} шт. за период`],
+            ["warehouse", "ВГХ и хранение", PackageCheck, "Габариты и платное хранение"],
+            ["calculator", "Калькулятор", Calculator, "Юнит-экономика"],
+            ["market", "Рынок Uzum", Layers, "Категории и магазины"],
           ] as const
         ).map(([page, title, Icon, note]) => (
           <Button key={page} variant="ghost" className="ov-shortcut" onClick={() => goTo(page)}>

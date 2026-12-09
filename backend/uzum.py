@@ -1,4 +1,4 @@
-import json, time, uuid, sqlite3, logging
+import json, os, time, uuid, sqlite3, logging
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from collections import defaultdict
@@ -6,6 +6,7 @@ import httpx
 from .db import db
 from .security import cipher
 from .analytics import stamp, today, TZ
+from . import telegram_bot
 
 BASE="https://api-seller.uzum.uz/api/seller-openapi"
 class ImportFailure(Exception):pass
@@ -25,6 +26,9 @@ RECENT_DAYS = 14
 # it is read in date windows small enough to stay under that.
 EXPENSE_WINDOW_DAYS = 10
 FULL_EVERY = 24 * 3600
+# Between syncs. A recent-days sync is ~40 requests, so this stays far under the
+# daily budget while keeping Telegram order alerts close to real time.
+SYNC_EVERY = int(os.getenv("BIRLA_SYNC_MINUTES", "30")) * 60
 log = logging.getLogger("uvicorn.error")
 LAST_LIMITS = {}
 
@@ -102,7 +106,18 @@ def get(client,path,params=None):
         except ValueError:raise ImportFailure("Uzum javobi JSON emas.")
     raise ImportFailure("Uzum javobi olinmadi.")
 
-def pages(client,path,params,key,total_key=None,on_page=None):
+class PageShift(ImportFailure):pass
+
+def pages(client,path,params,key,total_key=None,on_page=None,restarts=2):
+    """All pages of a list. If the list shifts while it is read (new orders push rows to the next page,
+    so an id repeats), read it again from the first page, up to `restarts` times."""
+    for attempt in range(restarts+1):
+        try:return _pages(client,path,params,key,total_key,on_page)
+        except PageShift:
+            if attempt==restarts:raise
+            log.warning("Uzum list shifted on %s · reading again from page 0 (%s/%s)",path,attempt+1,restarts)
+
+def _pages(client,path,params,key,total_key=None,on_page=None):
     rows=[];seen=set()
     for page in range(1000):
         body=get(client,path,{**params,"page":page,"size":100})
@@ -116,6 +131,7 @@ def pages(client,path,params,key,total_key=None,on_page=None):
             if not ident or ident in seen:
                 log.warning("Uzum page check failed on %s page %s · %s id=%s · rows so far %s · total %s",
                             path,page,"repeated" if ident else "missing",ident or "-",len(rows),body.get(total_key) if total_key else "-")
+                if ident:raise PageShift("Takror yoki ID’siz sahifa: import to‘xtatildi.")
                 raise ImportFailure("Takror yoki ID’siz sahifa: import to‘xtatildi.")
             seen.add(ident)
         rows.extend(items)
@@ -129,12 +145,66 @@ def pages(client,path,params,key,total_key=None,on_page=None):
         if not total_key and len(items)<100:return rows
     raise ImportFailure("Sahifalar limiti oshdi.")
 
+def split_cancel(status,issued,qty,cancelled,returns):
+    """(cancelled, returned) units. Uzum also fills amountReturns on CANCELED lines that never reached the buyer:
+    those are cancellations. Only units the buyer received (dateIssued set) count as returns."""
+    if status=="CANCELED":
+        units=max(qty,returns,cancelled)
+        return (0,units) if issued else (units,0)
+    return cancelled,(returns if issued else 0)
+
 def day(v):
     if isinstance(v,(int,float)):return datetime.fromtimestamp(v/1000,TZ).date().isoformat()
     return datetime.fromisoformat(str(v).replace("Z","+00:00")).astimezone(TZ).date().isoformat()
 
 # Share of one shop's import taken by each step (orders are by far the most pages).
-STAGES={"products":(0.0,0.15),"orders":(0.15,0.85),"expenses":(0.85,1.0)}
+STAGES={"products":(0.0,0.15),"orders":(0.15,0.85),"expenses":(0.85,0.95),"fbs":(0.95,1.0)}
+FBS_PAGE=50
+
+def when(v):
+    """Uzum dates arrive as ISO strings, seconds or milliseconds: local ISO time, or None."""
+    if v in (None,""):return None
+    try:
+        if isinstance(v,str) and v.strip().lstrip("-").isdigit():v=int(v)
+        if isinstance(v,(int,float)):return datetime.fromtimestamp(v/1000 if v>1e11 else v,TZ).isoformat(timespec="minutes")
+        return datetime.fromisoformat(str(v).replace("Z","+00:00")).astimezone(TZ).isoformat(timespec="minutes")
+    except (ValueError,OverflowError,OSError):return None
+
+def hour(v):
+    t=when(v)
+    return int(t[11:13]) if t else None
+
+def group(v):
+    """Dimensional group: a plain string or {group,title}."""
+    if isinstance(v,dict):return v.get("group") or v.get("title")
+    return v or None
+
+def fbs_orders(client,sid,start,end,report=None,shop=0):
+    """FBS/DBS orders created in the window. Customer name, phone and address are never kept."""
+    out=[];seen=set()
+    for page in range(400):
+        body=get(client,"/v2/fbs/orders",{"shopIds":sid,"dateFrom":int(start.timestamp()),"dateTo":int(end.timestamp())-1,"page":page,"size":FBS_PAGE})
+        payload=body.get("payload") if isinstance(body,dict) else None
+        items=payload.get("orders") if isinstance(payload,dict) else None
+        total=payload.get("totalAmount") if isinstance(payload,dict) else None
+        if not isinstance(items,list):raise ImportFailure("FBS javobi noto‘g‘ri.")
+        for o in items:
+            oid=str(o["id"]) if o.get("id") is not None else ""
+            if not oid or oid in seen:continue
+            seen.add(oid)
+            created=when(o.get("dateCreated"))
+            out.append({"id":"fbs:"+sid+":"+oid,"order_id":oid,"store_id":sid,"day":(created or today().isoformat())[:10],
+              "created":created,"status":o.get("status") or "UNKNOWN","scheme":o.get("scheme") or "FBS","price":o.get("price") or 0,
+              "accept_until":when(o.get("acceptUntil")),"deliver_until":when(o.get("deliverUntil")),
+              "delivered":when(o.get("deliveryDate") or o.get("deliveredToDeliveryPointDate")),"completed":when(o.get("completedDate")),
+              "cancelled":when(o.get("dateCancelled")),"returned":when(o.get("returnDate")),"cancel_reason":o.get("cancelReason"),
+              "invoice":o.get("invoiceNumber"),
+              "items":[{"title":i.get("productTitle") or i.get("title") or i.get("skuTitle") or "—","sku":i.get("skuTitle") or i.get("sellerSkuCode"),
+                        "amount":i.get("amount") or 1,"price":i.get("sellerPrice") or i.get("price")} for i in (o.get("orderItems") or []) if isinstance(i,dict)],
+              "source":"uzum"})
+        if report:report("fbs",shop,len(out),total if type(total)==int else None)
+        if not items or (type(total)==int and len(out)>=total) or len(items)<FBS_PAGE:return out
+    return out
 
 class Progress:
     """Writes the running import's stage and percent to connections.progress, at most once a second."""
@@ -159,33 +229,48 @@ def collect(secret,report=None,days=FULL_DAYS):
         if not isinstance(shops,list):raise ImportFailure("Do‘konlar javobi noto‘g‘ri.")
         if hasattr(report,"shops"):report.shops=max(1,len(shops))
         report("shops",force=True)
-        products=[];orders=[];expenses=[]
+        products=[];orders=[];expenses=[];fbs={"rows":[],"shops":[]}
         for i,shop in enumerate(shops):
-            sid=str(shop["id"]);aliases=defaultdict(set)
+            sid=str(shop["id"]);aliases=defaultdict(set);by_product=defaultdict(set)
             for p in pages(client,f"/v1/product/shop/{sid}",{"filter":"ALL","sortBy":"ID","order":"ASC"},"productList","totalProductsAmount",
                      on_page=lambda d,t:report("products",i,d,t)):
                 for s in p.get("skuList",[]):
                     sku=sid+":"+str(s["skuId"])
                     for alias in [s.get("skuTitle"),s.get("article"),s.get("sellerItemCode")]:
                         if alias:aliases[str(alias)].add(sku)
+                    if p.get("productId") is not None:by_product[str(p["productId"])].add(sku)
+                    block=s.get("skuBlockReason") or {}
                     products.append({"sku":sku,"store_id":sid,"title":p.get("title") or s.get("productTitle") or sku,
                       "category":p.get("category") or "Boshqa","price":s.get("price"),"stock":s.get("quantityFbs"),
-                      "fbo":s.get("quantityActive"),"barcode":str(s.get("barcode","")),"source":"uzum","observed_at":stamp()})
+                      "fbo":s.get("quantityActive"),"barcode":str(s.get("barcode","")),"source":"uzum","observed_at":stamp(),
+                      "product_id":p.get("productId"),"variant":s.get("skuTitle") or s.get("characteristics"),"article":s.get("article"),
+                      "image":s.get("previewImage") or p.get("previewImg") or p.get("image"),
+                      "status":(p.get("status") or {}).get("value") if isinstance(p.get("status"),dict) else p.get("status"),
+                      "blocked":bool(s.get("blocked")),"block_reason":s.get("blockingReason") or block.get("title") or block.get("message"),
+                      "rank":(s.get("rankInfo") or {}).get("rank"),"sold_total":s.get("quantitySold"),"returned_total":s.get("quantityReturned"),
+                      "returned_pct":s.get("returnedPercentage"),"missing":s.get("quantityMissing"),"defected":s.get("quantityDefected"),
+                      "pending":s.get("quantityPending"),"dim_group":group(s.get("dimensionalGroup")),"dim_actual":group(s.get("actualDimensionalGroup")),
+                      "dim_paid":group(s.get("paidStorageDimensionalGroup")),"paid_storage":bool(s.get("pstorage")),
+                      "paid_price":s.get("paidStoragePriceItem"),"paid_amount":s.get("paidStorageAmount"),
+                      "purchase_price":s.get("purchasePrice"),"commission":s.get("commission") if s.get("commission") is not None else p.get("commission"),
+                      "avg_sales":s.get("avgdsales")})
             start=datetime.combine(today()-timedelta(days=days-1),datetime.min.time(),TZ)
             end=datetime.combine(today()+timedelta(days=1),datetime.min.time(),TZ)
             params={"shopIds":sid,"dateFrom":int(start.timestamp()*1000),"dateTo":int(end.timestamp()*1000)-1}
             for r in pages(client,"/v1/finance/orders",{**params,"group":"false"},"orderItems","totalElements",
                      on_page=lambda d,t:report("orders",i,d,t)):
                 if str(r.get("shopId"))!=sid:raise ImportFailure("Javobdagi do‘kon ID mos emas.")
-                qty=int(r["amount"]);cancel=qty if r.get("status")=="CANCELED" else int(r.get("cancelled") or 0)
-                returned=int(r.get("amountReturns") or 0)
+                qty=int(r["amount"]);cancel,returned=split_cancel(r.get("status"),bool(r.get("dateIssued")),qty,
+                    int(r.get("cancelled") or 0),int(r.get("amountReturns") or 0))
+                qty=max(qty,cancel+returned)  # CANCELED lines arrive with amount 0: the order still happened
                 sold=max(0,qty-cancel-returned) if r.get("dateIssued") else 0
                 candidates=aliases.get(str(r.get("sellerSkuCode") or r.get("skuTitle","")),set())
+                if len(candidates)!=1:candidates=by_product.get(str(r.get("productId")),set())  # one-SKU product: safe match
                 sku=next(iter(candidates)) if len(candidates)==1 else sid+":unmapped:"+str(r.get("productId"))+":"+str(r.get("skuTitle",""))
                 price=r.get("sellPrice",r.get("sellerPrice"))
                 if sold and price is None:raise ImportFailure("Sotilgan mahsulot narxi yo‘q.")
                 orders.append({"id":sid+":"+str(r["id"]),"order_id":str(r["orderId"]),"sku":sku,"title":r.get("productTitle") or r.get("skuTitle") or sku,
-                 "store_id":sid,"day":day(r["date"]),"issued":day(r["dateIssued"]) if r.get("dateIssued") else None,"ordered":qty,"sold":sold,"cancelled":cancel,"returned":returned,
+                 "store_id":sid,"day":day(r["date"]),"hour":hour(r["date"]),"return_cause":r.get("returnCause") or None,"issued":day(r["dateIssued"]) if r.get("dateIssued") else None,"ordered":qty,"sold":sold,"cancelled":cancel,"returned":returned,
                  "price":price or 0,"revenue":sold*(price or 0),"commission":r.get("commission") or 0,
                  "logistics":r.get("logisticDeliveryFee") or 0,"status":r.get("status","UNKNOWN"),
                  "financial_complete":r.get("commission") is not None and r.get("logisticDeliveryFee") is not None,
@@ -204,8 +289,26 @@ def collect(secret,report=None,days=FULL_DAYS):
                 if r.get("type")=="INCOME" or r["status"]=="REFUNDED":amount=-amount
                 expenses.append({"id":"uzum:"+sid+":"+str(r["id"]),"store_id":sid,"day":day(r.get("dateService") or r["dateCreated"]),
                  "amount":amount,"category":r.get("source") or "Uzum","note":r.get("name",""),"source":"uzum"})
+            try:fbs["rows"].extend(fbs_orders(client,sid,start,end,report,i));fbs["shops"].append(sid)
+            except RateLimited:raise
+            except ImportFailure as e:log.warning("Uzum FBS orders skipped for shop %s: %s",sid,e)
         if LAST_LIMITS:log.info("Uzum sync finished · %s days · limits=%s",days,dict(LAST_LIMITS))
-        return shops,products,orders,expenses
+        return shops,products,orders,expenses,fbs
+
+def dim_changes(c,tenant,store_ids,products):
+    """Record dimensional-group changes against the previous sync (first sight is not a change)."""
+    if not store_ids:return
+    marks=",".join("?"*len(store_ids))
+    old={}
+    for (payload,) in c.execute(f"SELECT payload FROM records WHERE tenant_id=? AND kind='product' AND store_id IN ({marks})",(tenant,*store_ids)):
+        p=json.loads(payload);old[p.get("sku")]=p
+    for p in products:
+        before=old.get(p["sku"])
+        if not before:continue
+        for field in ("dim_group","dim_actual","dim_paid"):
+            if field in before and before.get(field) and p.get(field) and before.get(field)!=p.get(field):
+                c.execute("INSERT INTO birla_dim_history(tenant_id,sku,title,field,before,after,at) VALUES(?,?,?,?,?,?,?)",
+                          (tenant,p["sku"],p.get("title"),field,before.get(field),p.get(field),stamp()))
 
 def run_sync(connection_id):
     jid=str(uuid.uuid4())
@@ -216,32 +319,39 @@ def run_sync(connection_id):
         if conn["state"] in ("running", "disabled") or conn["retry_until"] > time.time():return
         try:c.execute("INSERT INTO jobs VALUES(?,?,?,'running',?,NULL,NULL)",(jid,conn["tenant_id"],connection_id,stamp()))
         except sqlite3.IntegrityError:return
-        c.execute("UPDATE connections SET state='running',error=NULL,progress=NULL,next_run=? WHERE id=?",(time.time()+7200,connection_id))
-    tenant=conn["tenant_id"]
+        c.execute("UPDATE connections SET state='running',error=NULL,progress=NULL,next_run=? WHERE id=?",(time.time()+SYNC_EVERY,connection_id))
+    tenant=conn["tenant_id"];was_failing=conn["state"]=="error"
     try:
         report=Progress(connection_id)
         full=not conn["last_success"] or time.time()-(conn["last_full"] or 0)>=FULL_EVERY
         days=FULL_DAYS if full else RECENT_DAYS
-        shops,products,orders,expenses=collect(cipher().decrypt(conn["secret"].encode()).decode(),report,days)
+        result=collect(cipher().decrypt(conn["secret"].encode()).decode(),report,days)
+        shops,products,orders,expenses=result[:4]
+        fbs=result[4] if len(result)>4 else {"rows":[],"shops":[]}
         report("saving",len(shops)-1,len(orders),len(orders),force=True)
         with db() as c:
+            before=telegram_bot.order_snapshot(c,tenant)
             for shop in shops:
                 sid=str(shop["id"])
                 existing=c.execute("SELECT connection_id FROM stores WHERE tenant_id=? AND id=?",(tenant,sid)).fetchone()
                 if existing and existing[0] is not None and existing[0]!=connection_id:raise ImportFailure("Bu do‘kon boshqa ulanishda mavjud.")
                 c.execute("INSERT OR REPLACE INTO stores VALUES(?,?,?,?)",(sid,tenant,connection_id,shop["name"]))
             oldids=[r[0] for r in c.execute("SELECT id FROM stores WHERE tenant_id=? AND connection_id=?",(tenant,connection_id))]
+            dim_changes(c,tenant,oldids,products)
             for sid in oldids:
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='product' AND store_id=?",(tenant,sid))
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='order' AND store_id=? AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='expense' AND store_id=? AND id LIKE 'uzum:%' AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
-            for kind,items in [("product",products),("order",orders),("expense",expenses)]:
+                if sid in fbs["shops"]:c.execute("DELETE FROM records WHERE tenant_id=? AND kind='fbs' AND store_id=? AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
+            for kind,items in [("product",products),("order",orders),("expense",expenses),("fbs",fbs["rows"])]:
                 for row in items:
                     rid=row.get("id",row.get("sku"))
                     c.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?)",(tenant,kind,rid,row["store_id"],row.get("day",today().isoformat()),json.dumps(row)))
             c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL,progress=NULL,retry_until=0 WHERE id=?",(stamp(),connection_id))
             if full:c.execute("UPDATE connections SET last_full=? WHERE id=?",(time.time(),connection_id))
             c.execute("UPDATE jobs SET state='done',finished_at=?,message=? WHERE id=?",(stamp(),f"{len(products)} SKU · {len(orders)} buyurtma satri · {days} kun",jid))
+        telegram_bot.run_safely(telegram_bot.sync_alerts,tenant,before,orders)
+        telegram_bot.run_safely(telegram_bot.sync_state,tenant,False,was_failing=was_failing)
     except RateLimited as e:
         with db() as c:
             c.execute("UPDATE connections SET state='waiting',error=?,progress=NULL,retry_until=?,next_run=? WHERE id=?",
@@ -249,6 +359,8 @@ def run_sync(connection_id):
             c.execute("UPDATE jobs SET state='waiting',finished_at=?,message=? WHERE id=?",(stamp(),str(e),jid))
     except Exception as e:
         message=str(e) if isinstance(e,ImportFailure) else "Import bajarilmadi. Oldingi ma’lumot saqlandi."
+        log.exception("Uzum sync failed · %s",type(e).__name__)
         with db() as c:
             c.execute("UPDATE connections SET state='error',error=?,progress=NULL WHERE id=?",(message,connection_id))
             c.execute("UPDATE jobs SET state='error',finished_at=?,message=? WHERE id=?",(stamp(),message,jid))
+        telegram_bot.run_safely(telegram_bot.sync_state,tenant,True,message,was_failing)

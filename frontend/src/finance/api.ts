@@ -58,7 +58,7 @@ export type Connection = {
   progress?: SyncProgress | null;
 };
 export type SyncProgress = {
-  stage: "shops" | "products" | "orders" | "expenses" | "saving";
+  stage: "shops" | "products" | "orders" | "expenses" | "fbs" | "saving";
   shop: number;
   shops: number;
   done: number;

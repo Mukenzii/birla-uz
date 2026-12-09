@@ -1,11 +1,18 @@
 import os
 os.environ["FALAQ_SCHEDULER"]="0"
 os.environ["FALAQ_COLLECTOR"]="0"
+os.environ["BIRLA_TELEGRAM"]="0"
 import pytest
 from fastapi.testclient import TestClient
 from cryptography.fernet import Fernet
 from backend import db as database
 from backend.main import app
+
+@pytest.fixture(autouse=True)
+def no_real_telegram(monkeypatch):
+    """Tests share the real data folder: never read the real bot token or reach Telegram."""
+    monkeypatch.setattr("backend.telegram_bot.token", lambda: "")
+    monkeypatch.setattr("backend.telegram_bot.run_safely", lambda fn, *a, **k: fn(*a, **k))
 
 @pytest.fixture
 def client(tmp_path,monkeypatch):

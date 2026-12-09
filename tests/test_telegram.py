@@ -1,0 +1,169 @@
+import json, logging, time
+import httpx, pytest
+from backend import telegram_bot as tg
+from backend.db import db
+from backend.analytics import today
+from backend.security import cipher
+
+
+@pytest.fixture
+def bot(monkeypatch):
+    """A configured bot whose Telegram calls are recorded instead of sent."""
+    sent = []
+    monkeypatch.setattr(tg, "token", lambda: "123:fake")
+    monkeypatch.setitem(tg._bot, "username", "birla_test_bot")
+    def call(method, wait=15, **params):
+        sent.append((method, params))
+        return True, {"message_id": 1}
+    monkeypatch.setattr(tg, "call", call)
+    return sent
+
+
+def texts(sent, chat=None):
+    return [p["text"] for m, p in sent if m == "sendMessage" and (chat is None or p["chat_id"] == chat)]
+
+
+def start(code, chat=555, username="seller"):
+    tg.handle({"update_id": 1, "message": {"chat": {"id": chat, "type": "private"}, "text": f"/start {code}",
+                                           "from": {"first_name": "Ali", "username": username}}})
+
+
+def test_link_flow_from_settings_to_chat(client, owner, bot):
+    r = client.post("/api/birla/telegram/link")
+    assert r.status_code == 200
+    url = r.json()["url"]
+    assert url.startswith("https://t.me/birla_test_bot?start=")
+    start(url.split("start=")[1])
+    s = client.get("/api/birla/telegram").json()
+    assert s["linked"] and s["chat"] == "Ali (@seller)" and all(s["prefs"].values())
+    assert "подключён" in texts(bot, 555)[-1]
+    # A code works once.
+    start(url.split("start=")[1], chat=777)
+    assert "устарела" in texts(bot, 777)[-1]
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM telegram_links").fetchone()[0] == 1
+
+
+def test_expired_code_does_not_link(client, owner, bot):
+    code = client.post("/api/birla/telegram/link").json()["url"].split("start=")[1]
+    with db() as c:c.execute("UPDATE telegram_codes SET expires=?", (time.time() - 1,))
+    start(code)
+    assert not client.get("/api/birla/telegram").json()["linked"]
+    assert "устарела" in texts(bot)[-1]
+
+
+def test_link_needs_a_token(client, owner):
+    assert client.post("/api/birla/telegram/link").status_code == 503
+    assert client.get("/api/birla/telegram").json()["configured"] is False
+
+
+def link(client, bot):
+    start(client.post("/api/birla/telegram/link").json()["url"].split("start=")[1])
+    bot.clear()
+
+
+def test_prefs_test_message_and_unlink(client, owner, bot):
+    assert client.post("/api/birla/telegram/test").status_code == 409
+    link(client, bot)
+    r = client.patch("/api/birla/telegram/prefs", json={"stock": False})
+    assert r.json()["prefs"] == {"orders": True, "statuses": True, "stock": False, "sync": True}
+    assert client.post("/api/birla/telegram/test").status_code == 200
+    assert "Тестовое" in texts(bot)[-1]
+    assert client.delete("/api/birla/telegram").json()["linked"] is False
+    assert "отключены" in texts(bot)[-1]
+
+
+def order(i, status="PROCESSING", returned=0, price=50000, day=None, sku="1:1", qty=1):
+    return {"id": f"1:{i}", "order_id": str(i), "sku": sku, "title": f"Kitob {i}", "store_id": "1",
+            "day": day or today().isoformat(), "ordered": qty, "cancelled": qty if status == "CANCELED" else 0,
+            "returned": returned, "price": price, "status": status}
+
+
+def test_changes_detects_new_orders_statuses_and_returns():
+    assert tg.changes({}, [order(1)]) == ([], [])  # first import: nothing is "new"
+    before = {"1:1": ("PROCESSING", 0), "1:2": ("PROCESSING", 0), "1:3": ("TO_WITHDRAW", 0), "1:4": ("PROCESSING", 0)}
+    new, moved = tg.changes(before, [order(1, "TO_WITHDRAW"), order(2, "CANCELED"), order(3, "TO_WITHDRAW", returned=1),
+                                     order(4), order(5)])
+    assert [o["id"] for o in new] == ["1:5"]
+    assert [(label, o["id"]) for label, o in moved] == [("✅ Выкуплен", "1:1"), ("❌ Отменён", "1:2"), ("↩️ Возврат", "1:3")]
+
+
+def test_sync_alerts_follow_prefs_and_stock_alert_once_a_day(client, owner, bot):
+    t = owner["tenant_id"]
+    link(client, bot)
+    with db() as c:
+        c.execute("INSERT INTO stores VALUES('1',?,NULL,'Falaq_Nashr')", (t,))
+        c.execute("INSERT INTO records VALUES(?,'product','1:1','1',?,?)",
+                  (t, today().isoformat(), json.dumps({"sku": "1:1", "title": "Kitob", "store_id": "1", "stock": 0, "fbo": 2})))
+        for i in range(1, 4):
+            c.execute("INSERT INTO records VALUES(?,'order',?,'1',?,?)", (t, f"1:{i}", today().isoformat(), json.dumps(order(i, qty=10))))
+    before = {"1:1": ("PROCESSING", 0)}
+    tg.sync_alerts(t, before, [order(1, "TO_WITHDRAW"), order(2)])
+    out = texts(bot)
+    assert any("Новые заказы: 1" in x and "Falaq_Nashr" in x for x in out)
+    assert any("Выкуплен" in x for x in out)
+    assert any("Заканчиваются" in x and "2 шт." in x for x in out)
+    bot.clear()
+    tg.sync_alerts(t, before, [order(1)])
+    assert not any("Заканчиваются" in x for x in texts(bot))  # once per product per day
+    client.patch("/api/birla/telegram/prefs", json={"orders": False})
+    bot.clear()
+    tg.sync_alerts(t, before, [order(1), order(9)])
+    assert not any("Новые заказы" in x for x in texts(bot))
+
+
+def test_sync_state_alerts_only_on_change(client, owner, bot):
+    t = owner["tenant_id"]
+    link(client, bot)
+    tg.sync_state(t, True, "Uzum HTTP 401", was_failing=False)
+    tg.sync_state(t, True, "Uzum HTTP 401", was_failing=True)
+    tg.sync_state(t, False, was_failing=True)
+    tg.sync_state(t, False, was_failing=False)
+    out = texts(bot)
+    assert len(out) == 2 and "не удалась" in out[0] and "снова работает" in out[1]
+
+
+def test_run_sync_sends_new_orders_after_saving(client, owner, bot, monkeypatch):
+    from backend.uzum import run_sync
+    t = owner["tenant_id"]
+    link(client, bot)
+    with db() as c:
+        c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES('c',?,'T',?)", (t, cipher().encrypt(b"x").decode()))
+    shop = [{"id": "1", "name": "Falaq_Nashr"}]
+    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90: (shop, [], [order(1)], []))
+    run_sync("c")
+    assert not texts(bot)  # first import
+    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90: (shop, [], [order(1), order(2)], []))
+    run_sync("c")
+    assert any("Новые заказы: 1" in x and "Kitob 2" in x for x in texts(bot))
+
+
+def test_today_and_stock_commands(client, owner, bot):
+    t = owner["tenant_id"]
+    link(client, bot)
+    with db() as c:
+        c.execute("INSERT INTO records VALUES(?,'order','1:1','1',?,?)", (t, today().isoformat(), json.dumps(order(1, qty=2))))
+    tg.handle({"update_id": 2, "message": {"chat": {"id": 555, "type": "private"}, "text": tg.BUTTON_TODAY}})
+    assert "2 шт." in texts(bot)[-1] and "100 000 сум" in texts(bot)[-1]
+    tg.handle({"update_id": 3, "message": {"chat": {"id": 555, "type": "private"}, "text": "/stock"}})
+    assert "Запасов хватает" in texts(bot)[-1]
+    tg.handle({"update_id": 4, "message": {"chat": {"id": 999, "type": "private"}, "text": "/today"}})
+    assert "Настройки" in texts(bot, 999)[-1]  # unknown chat gets how-to-connect help
+    tg.handle({"update_id": 5, "message": {"chat": {"id": 555, "type": "private"}, "text": "/stop"}})
+    assert not client.get("/api/birla/telegram").json()["linked"]
+
+
+def test_blocked_bot_unlinks_chat(client, owner, bot, monkeypatch):
+    link(client, bot)
+    monkeypatch.setattr(tg, "call", lambda method, wait=15, **p: (False, "Forbidden: bot was blocked by the user"))
+    assert tg.send(555, "hi") is False
+    assert not client.get("/api/birla/telegram").json()["linked"]
+
+
+def test_token_never_logged(monkeypatch, caplog):
+    monkeypatch.setattr(tg, "token", lambda: "999:SECRET-TOKEN")
+    def boom(url, **kw):raise httpx.ConnectError(f"cannot reach {url}")
+    monkeypatch.setattr(tg.httpx, "post", boom)
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        assert tg.call("getMe") == (False, "ConnectError")
+    assert "SECRET-TOKEN" not in caplog.text

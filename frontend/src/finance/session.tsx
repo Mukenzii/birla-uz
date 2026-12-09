@@ -260,6 +260,7 @@ const STAGE_LABEL: Record<SyncProgress["stage"], string> = {
   products: "Товары",
   orders: "Заказы",
   expenses: "Расходы",
+  fbs: "FBS-заказы",
   saving: "Сохранение",
 };
 const count = (n: number) => new Intl.NumberFormat("ru-RU").format(n);

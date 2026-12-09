@@ -1,4 +1,4 @@
-import os, sqlite3, time
+import json, os, sqlite3, time
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -40,7 +40,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_job ON jobs(connection_id) WHERE state='ru
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,actor TEXT NOT NULL,action TEXT NOT NULL,at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,email TEXT NOT NULL,role TEXT NOT NULL,expires REAL NOT NULL,used INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS reviews(id TEXT,tenant_id TEXT,rating INTEGER,product TEXT,text TEXT,draft TEXT DEFAULT '',state TEXT DEFAULT 'new',PRIMARY KEY(tenant_id,id));
+CREATE TABLE IF NOT EXISTS telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,chat_name TEXT,linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,stock INTEGER NOT NULL DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(tenant_id,user_id));
+CREATE TABLE IF NOT EXISTS telegram_codes(code TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,expires REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_sent(tenant_id TEXT NOT NULL,key TEXT NOT NULL,at REAL NOT NULL,PRIMARY KEY(tenant_id,key));
 CREATE TABLE IF NOT EXISTS birla_own_shops(tenant_id TEXT NOT NULL,seller_slug TEXT NOT NULL,slug TEXT NOT NULL,mine INTEGER NOT NULL,PRIMARY KEY(tenant_id,seller_slug,slug));
+CREATE TABLE IF NOT EXISTS birla_dim_history(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,sku TEXT NOT NULL,title TEXT,field TEXT NOT NULL,before TEXT,after TEXT,at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS birla_dim_history_tenant ON birla_dim_history(tenant_id,at);
 CREATE TABLE IF NOT EXISTS watches(tenant_id TEXT,product_id TEXT,PRIMARY KEY(tenant_id,product_id));
 -- Shared public-market dataset: observations of public Uzum pages only. Never tenant data.
 CREATE TABLE IF NOT EXISTS pub_state(key TEXT PRIMARY KEY,value TEXT);
@@ -96,4 +101,16 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
         c.execute("""UPDATE connections SET state='waiting',retry_until=MAX(COALESCE(next_run,0),?),
                      error='Uzum временно ограничил частоту запросов. Синхронизация повторится автоматически после паузы.'
                      WHERE state='error' AND error LIKE 'Uzum HTTP 429.%'""", (time.time(),))
+        # Orders saved before the cancel/return split: Uzum puts a cancelled line's units in amountReturns with
+        # amount 0, so it was stored as a return. Not issued = cancelled, issued = returned. Idempotent.
+        for rid, tenant, payload in c.execute(
+                "SELECT id,tenant_id,payload FROM records WHERE kind='order' AND json_extract(payload,'$.status')='CANCELED' AND ("
+                "(json_extract(payload,'$.issued') IS NULL AND json_extract(payload,'$.returned')>0) OR "
+                "(json_extract(payload,'$.issued') IS NOT NULL AND json_extract(payload,'$.cancelled')>0) OR "
+                "json_extract(payload,'$.ordered')<json_extract(payload,'$.cancelled')+json_extract(payload,'$.returned'))").fetchall():
+            o = json.loads(payload)
+            units = max(o.get("ordered") or 0, o.get("returned") or 0, o.get("cancelled") or 0)
+            o["ordered"] = units
+            o["cancelled"], o["returned"] = (0, units) if o.get("issued") else (units, 0)
+            c.execute("UPDATE records SET payload=? WHERE tenant_id=? AND kind='order' AND id=?", (json.dumps(o), tenant, rid))
     os.chmod(DB, 0o600)

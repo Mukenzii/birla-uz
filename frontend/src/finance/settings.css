@@ -129,3 +129,8 @@
     align-items: flex-start;
   }
 }
+.acct-link {
+  font-size: var(--text-label);
+  color: var(--color-brand);
+  text-decoration: underline;
+}

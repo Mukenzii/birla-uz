@@ -36,6 +36,7 @@ async def lifespan(app):
     stop=threading.Event()
     if os.getenv("FALAQ_SCHEDULER","1")=="1":threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
     if os.getenv("FALAQ_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
     yield
     stop.set()
 app=FastAPI(title="Falaq Analytics",lifespan=lifespan)
@@ -48,6 +49,11 @@ app.include_router(birla_catalog.router)
 app.include_router(birla_account.router)
 from . import birla_store
 app.include_router(birla_store.router)
+from . import telegram_bot
+app.include_router(telegram_bot.router)
+from . import birla_ops, birla_market
+app.include_router(birla_ops.router)
+app.include_router(birla_market.router)
 
 @app.middleware("http")
 async def guards(request,call_next):

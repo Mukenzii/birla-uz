@@ -120,6 +120,11 @@ button.outline:hover {
   .finance-app[data-menu="compact"] .sidebar .nav-label {
     display: none;
   }
+  .finance-app[data-menu="compact"] .sidebar .nav-section {
+    visibility: hidden;
+    height: var(--space-12);
+    padding: 0;
+  }
   .finance-app[data-menu="compact"] .sidebar .nav-foot {
     visibility: hidden;
   }
@@ -281,6 +286,18 @@ input::placeholder {
   margin: var(--space-12) var(--space-56);
   max-width: 80px;
   width: 80px;
+}
+.nav-section {
+  padding: var(--space-16) var(--space-16) var(--space-4);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  white-space: nowrap;
+}
+.nav-section:first-child {
+  padding-top: 0;
 }
 .nav-foot {
   margin-top: auto;

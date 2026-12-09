@@ -42,6 +42,7 @@ import {
   type Order,
   type Variant,
 } from "./buyouts-data";
+import HoursCard from "./hours-card";
 import "./analytics.css";
 
 /* ------------------------------------------------------------------ shared helpers (also used by Обзор) */
@@ -558,6 +559,8 @@ export default function AnalyticsPage() {
           </div>
         </div>
       </Card>
+
+      {session.mode === "live" && <HoursCard />}
 
       <Card as="section" className="an-card">
         <div className="an-card-head">

@@ -30,6 +30,13 @@ import {
   ArrowDownLeft,
   Swords,
   LogOut,
+  Calculator,
+  Truck,
+  Undo2,
+  PackageCheck,
+  Layers,
+  Globe,
+  ArrowUpDown,
 } from "@/icons";
 import {
   BarChart,
@@ -81,6 +88,13 @@ import StoresPage from "./stores";
 import TeamPage from "./team";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
+import CalculatorPage from "./calculator";
+import ReturnsPage from "./returns";
+import WarehousePage from "./warehouse";
+import FbsPage from "./fbs";
+import MarketPage from "./market";
+import MarketShopsPage from "./market-shops";
+import ComparePage from "./compare";
 const pageTitles: Record<Page, string> = Object.fromEntries(
   ROUTES.map((r) => [r.page, r.title]),
 ) as Record<Page, string>;
@@ -91,6 +105,13 @@ const NAV_ICONS: Record<Page, typeof Wallet> = {
   buyouts: ShoppingBag,
   competitors: Swords,
   products: Package,
+  calculator: Calculator,
+  fbs: Truck,
+  returns: Undo2,
+  warehouse: PackageCheck,
+  market: Layers,
+  "market-shops": Globe,
+  compare: ArrowUpDown,
   stores: Store,
   team: Users,
   settings: Settings,
@@ -303,6 +324,7 @@ function App() {
           return (
             <React.Fragment key={r.page}>
               {r.dividerBefore && <div className="nav-divider" />}
+              {r.section && <div className="nav-section">{r.section}</div>}
               <Button
                 className={page === r.page ? "selected" : ""}
                 aria-current={page === r.page ? "page" : undefined}
@@ -391,6 +413,20 @@ function App() {
           <OverviewPage />
         ) : page === "analytics" ? (
           <AnalyticsPage />
+        ) : page === "calculator" ? (
+          <CalculatorPage />
+        ) : page === "returns" ? (
+          <ReturnsPage />
+        ) : page === "warehouse" ? (
+          <WarehousePage />
+        ) : page === "fbs" ? (
+          <FbsPage />
+        ) : page === "market" ? (
+          <MarketPage />
+        ) : page === "market-shops" ? (
+          <MarketShopsPage />
+        ) : page === "compare" ? (
+          <ComparePage />
         ) : page === "products" ? (
           <ProductsPage />
         ) : page === "stores" ? (

@@ -6,24 +6,38 @@ export type Page =
   | "buyouts"
   | "competitors"
   | "products"
+  | "returns"
+  | "warehouse"
+  | "fbs"
+  | "calculator"
+  | "market"
+  | "market-shops"
+  | "compare"
   | "stores"
   | "team"
   | "settings"
   | "help"
   | "ui-kit";
 
-export type Route = { page: Page; path: string; title: string; nav: boolean; dividerBefore?: boolean };
+export type Route = { page: Page; path: string; title: string; nav: boolean; dividerBefore?: boolean; section?: string };
 
 export const ROUTES: Route[] = [
-  { page: "overview", path: "/overview", title: "Обзор", nav: true },
+  { page: "overview", path: "/overview", title: "Обзор", nav: true, section: "Мой магазин" },
   { page: "analytics", path: "/analytics", title: "Аналитика", nav: true },
   { page: "finance", path: "/finance", title: "Финансы", nav: true },
   { page: "buyouts", path: "/buyouts", title: "Выкупы и прибыль", nav: true },
-  { page: "competitors", path: "/competitors", title: "Конкуренты", nav: true },
   { page: "products", path: "/products", title: "Товары", nav: true },
-  { page: "stores", path: "/stores", title: "Магазины", nav: true, dividerBefore: true },
+  { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true },
+  { page: "fbs", path: "/fbs", title: "FBS/DBS заказы", nav: true, section: "Склад и логистика" },
+  { page: "returns", path: "/returns", title: "Возвраты", nav: true },
+  { page: "warehouse", path: "/warehouse", title: "ВГХ и хранение", nav: true },
+  { page: "market", path: "/market", title: "Категории", nav: true, section: "Рынок Uzum" },
+  { page: "market-shops", path: "/market/shops", title: "Магазины рынка", nav: true },
+  { page: "competitors", path: "/competitors", title: "Конкуренты", nav: true },
+  { page: "compare", path: "/compare", title: "Сравнение товаров", nav: true },
+  { page: "stores", path: "/stores", title: "Магазины", nav: true, section: "Аккаунт" },
   { page: "team", path: "/team", title: "Команда", nav: true },
-  { page: "settings", path: "/settings", title: "Настройки", nav: true, dividerBefore: true },
+  { page: "settings", path: "/settings", title: "Настройки", nav: true },
   { page: "help", path: "/help", title: "Помощь", nav: true },
   { page: "ui-kit", path: "/ui-kit", title: "UI-кит", nav: true },
 ];

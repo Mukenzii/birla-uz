@@ -121,6 +121,7 @@ export default function SettingsPage() {
           <ProfileForm account={account} onSaved={load} />
           <WorkspaceForm account={account} onSaved={load} />
           <SecurityForm account={account} onSaved={load} onLogout={() => session.logout()} />
+          <TelegramSection />
         </>
       )}
       <CompetitorDefault />
@@ -352,6 +353,144 @@ function CompetitorDefault() {
           <Status value={status} />
         </div>
       </form>
+    </Section>
+  );
+}
+
+type TelegramState = {
+  configured: boolean;
+  bot: string | null;
+  linked: boolean;
+  chat: string | null;
+  prefs: Record<TelegramPref, boolean>;
+};
+type TelegramPref = "orders" | "statuses" | "stock" | "sync";
+const TELEGRAM_PREFS: [TelegramPref, string][] = [
+  ["orders", "Новые заказы"],
+  ["statuses", "Выкупы, отмены и возвраты"],
+  ["stock", "Заканчивающиеся товары"],
+  ["sync", "Сбои синхронизации"],
+];
+
+function TelegramSection() {
+  const [state, setState] = useState<TelegramState | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [busy, setBusy] = useState("");
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function load() {
+    try {
+      const next = await api<TelegramState>("/api/birla/telegram");
+      setState(next);
+      if (next.linked) setLink(null);
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  // While a link is open, wait for the /start in Telegram (the code lives 10 minutes).
+  useEffect(() => {
+    if (!link) return;
+    const timer = setInterval(load, 3000);
+    const stop = setTimeout(() => setLink(null), 600_000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [link]);
+
+  async function run(name: string, action: () => Promise<void>) {
+    setBusy(name);
+    setStatus(null);
+    try {
+      await action();
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
+    } finally {
+      setBusy("");
+    }
+  }
+  const connect = () =>
+    run("link", async () => {
+      const r = await api<{ url: string }>("/api/birla/telegram/link", { method: "POST", body: {} });
+      setLink(r.url);
+      window.open(r.url, "_blank", "noopener");
+    });
+  const test = () =>
+    run("test", async () => {
+      await api("/api/birla/telegram/test", { method: "POST", body: {} });
+      setStatus({ ok: true, text: "Отправлено" });
+    });
+  const disconnect = () =>
+    run("unlink", async () => {
+      setState(await api<TelegramState>("/api/birla/telegram", { method: "DELETE" }));
+    });
+  const toggle = (key: TelegramPref, on: boolean) =>
+    run(key, async () => {
+      setState(await api<TelegramState>("/api/birla/telegram/prefs", { method: "PATCH", body: { [key]: on } }));
+    });
+
+  const badge = !state ? null : !state.configured ? (
+    <Badge tone="warning">Бот не настроен</Badge>
+  ) : state.linked ? (
+    <Badge tone="success">Подключён</Badge>
+  ) : (
+    <Badge>Не подключён</Badge>
+  );
+  return (
+    <Section title="Telegram" badge={badge}>
+      {state?.linked ? (
+        <>
+          <p className="acct-muted">
+            {state.chat}
+            {state.bot ? ` · @${state.bot}` : ""}
+          </p>
+          <div className="acct-prefs">
+            {TELEGRAM_PREFS.map(([key, label]) => (
+              <div className="acct-pref" key={key}>
+                <span>{label}</span>
+                <Segments
+                  label={label}
+                  value={state.prefs[key] ? "on" : "off"}
+                  items={[
+                    ["on", "Вкл"],
+                    ["off", "Выкл"],
+                  ]}
+                  onChange={(v) => toggle(key, v === "on")}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="acct-actions">
+            <Button variant="outline" onClick={test} loading={busy === "test"}>
+              Тестовое сообщение
+            </Button>
+            <Button variant="danger" onClick={disconnect} loading={busy === "unlink"}>
+              Отключить
+            </Button>
+            <Status value={status} />
+          </div>
+        </>
+      ) : state?.configured ? (
+        <div className="acct-actions">
+          <Button variant="primary" onClick={connect} loading={busy === "link"}>
+            Подключить Telegram
+          </Button>
+          {link && (
+            <>
+              <span className="acct-status">Ожидаем подтверждение в Telegram…</span>
+              <a className="acct-link" href={link} target="_blank" rel="noopener noreferrer">
+                Открыть @{state.bot}
+              </a>
+            </>
+          )}
+          <Status value={status} />
+        </div>
+      ) : (
+        <Status value={status} />
+      )}
     </Section>
   );
 }

@@ -248,7 +248,7 @@ def test_expenses_are_read_in_windows_under_uzum_page_cap(monkeypatch):
         return {"payload": {"payments": [{"id": 7, "shopId": 1, "status": "CONFIRMED", "paymentPrice": 500,
                                            "dateCreated": 1796700000000, "source": "Логистика"}]}}
     monkeypatch.setattr("backend.uzum.get", fake_get)
-    shops, products, orders, expenses = collect("x", days=90)
+    shops, products, orders, expenses = collect("x", days=90)[:4]
     assert len(windows) == 9 and all(b - a < 10 * 86400000 + 3600000 for a, b in windows)
     assert all(windows[k][1] + 1 == windows[k + 1][0] for k in range(8))
     assert len(expenses) == 1 and expenses[0]["amount"] == 500
