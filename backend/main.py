@@ -54,6 +54,8 @@ app.include_router(telegram_bot.router)
 from . import birla_ops, birla_market
 app.include_router(birla_ops.router)
 app.include_router(birla_market.router)
+from . import telegram_auth
+app.include_router(telegram_auth.router)
 
 @app.middleware("http")
 async def guards(request,call_next):
@@ -72,44 +74,10 @@ async def guards(request,call_next):
     if request.url.path.startswith("/api"):response.headers["Cache-Control"]="no-store"
     return response
 
-class Auth(BaseModel):
-    email:str=Field(min_length=5,max_length=254)
-    password:str=Field(min_length=12,max_length=128)
-    name:str=Field(default="Admin",min_length=1,max_length=100)
-    company:str=Field(default="Mening biznesim",min_length=1,max_length=100)
-
 def email_valid(email):
     email=email.strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):raise HTTPException(422,"Email noto‘g‘ri.")
     return email
-
-def session(response,user,tenant):
-    token=secrets.token_urlsafe(32)
-    with db() as c:c.execute("INSERT INTO sessions VALUES(?,?,?,?)",(digest(token),user,tenant,time.time()+86400*7))
-    response.set_cookie("falaq_session",token,httponly=True,secure=os.getenv("FALAQ_ENV")=="production",samesite="lax",max_age=86400*7,path="/")
-
-@app.post("/api/auth/register")
-def register(a:Auth,request:Request,response:Response):
-    rate_limit(request.client.host);email=email_valid(a.email);user=uid();tenant=uid()
-    try:
-        with db() as c:
-            c.execute("INSERT INTO users VALUES(?,?,?,?)",(user,email,password_hash(a.password),a.name.strip()))
-            c.execute("INSERT INTO tenants VALUES(?,?,?)",(tenant,a.company.strip(),stamp()))
-            c.execute("INSERT INTO members VALUES(?,?,'owner')",(tenant,user))
-    except sqlite3.IntegrityError:raise HTTPException(409,"Bu email bilan hisob mavjud.")
-    session(response,user,tenant);return {"ok":True}
-
-@app.post("/api/auth/login")
-def login(a:Auth,request:Request,response:Response):
-    rate_limit(request.client.host)
-    with db() as c:
-        user=c.execute("SELECT * FROM users WHERE email=?",(email_valid(a.email),)).fetchone()
-        # Always perform password work to reduce account enumeration timing.
-        stored=user["password"] if user else password_hash("unknown-account-password")
-        valid=verify(a.password,stored)
-        if not user or not valid:raise HTTPException(401,"Email yoki parol noto‘g‘ri.")
-        tenant=c.execute("SELECT tenant_id FROM members WHERE user_id=? ORDER BY rowid LIMIT 1",(user["id"],)).fetchone()[0]
-    session(response,user["id"],tenant);return {"ok":True}
 
 @app.post("/api/auth/logout")
 def logout(request:Request,response:Response):

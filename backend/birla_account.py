@@ -1,4 +1,4 @@
-"""Birla account routes: profile, workspace, password, sessions, team and activity log.
+"""Birla account routes: profile, workspace, sessions, team and activity log.
 
 Every query is scoped to the signed-in user's current workspace (tenant). Owner-only actions never
 leave a workspace without an owner.
@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .analytics import stamp
 from .db import db
-from .security import current, digest, password_hash, permit, verify
+from .security import current, digest, permit
 
 router = APIRouter(prefix="/api/birla/account")
 Role = Literal["owner", "editor", "analyst"]
@@ -41,7 +41,8 @@ def account(request: Request, u=Depends(current)):
         sessions = c.execute("SELECT COUNT(*) FROM sessions WHERE user_id=? AND expires>?",
                              (u["user_id"], time.time())).fetchone()[0]
         members = c.execute("SELECT COUNT(*) FROM members WHERE tenant_id=?", (u["tenant_id"],)).fetchone()[0]
-    return {"user": {"id": u["user_id"], "email": u["email"], "name": u["name"]},
+        phone = c.execute("SELECT phone FROM users WHERE id=?", (u["user_id"],)).fetchone()[0]
+    return {"user": {"id": u["user_id"], "email": u["email"], "name": u["name"], "phone": phone},
             "workspace": {**dict(ws), "role": u["role"], "members": members},
             "workspaces": spaces, "sessions": sessions}
 
@@ -71,23 +72,27 @@ def rename_workspace(a: WorkspaceName, u=Depends(current)):
     return {"ok": True}
 
 
-class Password(BaseModel):
-    current: str = Field(min_length=1, max_length=128)
-    new: str = Field(min_length=12, max_length=128)
-
-
-@router.post("/password")
-def change_password(a: Password, request: Request, u=Depends(current)):
+@router.get("/sessions")
+def sessions(request: Request, u=Depends(current)):
+    mine = token_of(request)
     with db() as c:
-        stored = c.execute("SELECT password FROM users WHERE id=?", (u["user_id"],)).fetchone()[0]
-        if not verify(a.current, stored):
-            raise HTTPException(403, "Текущий пароль неверный.")
-        if a.current == a.new:
-            raise HTTPException(422, "Новый пароль совпадает с текущим.")
-        c.execute("UPDATE users SET password=? WHERE id=?", (password_hash(a.new), u["user_id"]))
-        ended = c.execute("DELETE FROM sessions WHERE user_id=? AND token!=?", (u["user_id"], token_of(request))).rowcount
-        log(c, u, "account.password")
-    return {"ok": True, "ended_sessions": ended}
+        rows = c.execute("SELECT token,sid,created,agent,expires FROM sessions WHERE user_id=? AND expires>? ORDER BY created DESC",
+                         (u["user_id"], time.time())).fetchall()
+    return {"sessions": [{"id": r["sid"], "created": r["created"], "agent": r["agent"] or "Браузер",
+                          "expires": r["expires"], "current": r["token"] == mine} for r in rows]}
+
+
+@router.delete("/sessions/{sid}")
+def end_session(sid: str, request: Request, u=Depends(current)):
+    with db() as c:
+        row = c.execute("SELECT token FROM sessions WHERE sid=? AND user_id=?", (sid, u["user_id"])).fetchone()
+        if not row:
+            raise HTTPException(404, "Сеанс не найден.")
+        if row["token"] == token_of(request):
+            raise HTTPException(422, "Текущий сеанс завершается кнопкой «Выйти».")
+        c.execute("DELETE FROM sessions WHERE sid=?", (sid,))
+        log(c, u, "account.session.ended")
+    return {"ok": True}
 
 
 @router.post("/sessions/revoke-others")

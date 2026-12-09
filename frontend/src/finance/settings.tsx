@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LogOut, ShieldCheck } from "@/icons";
+import { LogOut } from "@/icons";
 import { Badge, Button, Card, Field, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
@@ -45,7 +45,7 @@ const COMPETITOR_KEY = "birla.competitors.shop";
 const ROLE_LABEL: Record<string, string> = { owner: "Владелец", editor: "Редактор", analyst: "Аналитик" };
 
 type Account = {
-  user: { id: string; email: string; name: string };
+  user: { id: string; email: string; name: string; phone: string | null };
   workspace: { id: string; name: string; created_at: string; role: string; members: number };
   workspaces: { id: string; name: string; role: string }[];
   sessions: number;
@@ -96,7 +96,7 @@ export default function SettingsPage() {
         <div className="heading-row">
           <div>
             <Heading level={1}>Настройки</Heading>
-            <p>{demo ? "Демо-режим" : account ? `${account.user.email} · ${account.workspace.name}` : "Аккаунт"}</p>
+            <p>{demo ? "Демо-режим" : account ? `${account.user.phone ?? account.user.email} · ${account.workspace.name}` : "Аккаунт"}</p>
           </div>
           {demo ? (
             <Badge tone="warning">Только просмотр</Badge>
@@ -120,8 +120,7 @@ export default function SettingsPage() {
         <>
           <ProfileForm account={account} onSaved={load} />
           <WorkspaceForm account={account} onSaved={load} />
-          <SecurityForm account={account} onSaved={load} onLogout={() => session.logout()} />
-          <TelegramSection />
+          <TelegramSection onLogout={() => session.logout()} />
         </>
       )}
       <CompetitorDefault />
@@ -151,7 +150,7 @@ function ProfileForm({ account, onSaved }: { account: Account; onSaved: () => vo
     <Section title="Профиль">
       <form className="acct-form" onSubmit={submit}>
         <Field label="Имя" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
-        <Field label="Email" value={account.user.email} disabled readOnly />
+        <Field label="Телефон" value={account.user.phone ?? "—"} disabled readOnly />
         <div className="acct-actions">
           <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.user.name}>
             Сохранить
@@ -234,92 +233,78 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
   );
 }
 
-function SecurityForm({ account, onSaved, onLogout }: { account: Account; onSaved: () => void; onLogout: () => void }) {
-  const [form, setForm] = useState({ current: "", next: "", repeat: "" });
+type SessionRow = { id: string; created: number | null; agent: string; current: boolean };
+const sessionTime = (t: number | null) =>
+  t ? new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+
+function SessionsList({ onLogout }: { onLogout: () => void }) {
+  const [rows, setRows] = useState<SessionRow[] | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const mismatch = form.repeat.length > 0 && form.next !== form.repeat;
-  const short = form.next.length > 0 && form.next.length < 12;
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+  const [busy, setBusy] = useState("");
+  const load = () =>
+    api<{ sessions: SessionRow[] }>("/api/birla/account/sessions")
+      .then((r) => setRows(r.sessions))
+      .catch((e) => setStatus({ ok: false, text: message(e) }));
+  useEffect(() => {
+    load();
+  }, []);
+  async function end(id: string) {
+    setBusy(id);
     try {
-      const r = await api<{ ended_sessions: number }>("/api/birla/account/password", {
-        method: "POST",
-        body: { current: form.current, new: form.next },
-      });
-      setForm({ current: "", next: "", repeat: "" });
-      setStatus({ ok: true, text: `Пароль изменён · завершено сеансов: ${r.ended_sessions}` });
-      onSaved();
-    } catch (err) {
-      setStatus({ ok: false, text: message(err) });
+      await api(`/api/birla/account/sessions/${id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
-  async function revoke() {
+  async function endOthers() {
+    setBusy("others");
     try {
       const r = await api<{ ended_sessions: number }>("/api/birla/account/sessions/revoke-others", { method: "POST", body: {} });
-      setStatus({ ok: true, text: `Завершено сеансов: ${r.ended_sessions}` });
-      onSaved();
-    } catch (err) {
-      setStatus({ ok: false, text: message(err) });
+      setStatus({ ok: true, text: `Завершено: ${r.ended_sessions}` });
+      await load();
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
+    } finally {
+      setBusy("");
     }
   }
+  const others = rows?.filter((r) => !r.current).length ?? 0;
   return (
-    <Section title="Безопасность" badge={<Badge>{`Активных сеансов: ${account.sessions}`}</Badge>}>
-      <form className="acct-form" onSubmit={submit}>
-        <Field
-          label="Текущий пароль"
-          type="password"
-          autoComplete="current-password"
-          value={form.current}
-          required
-          onChange={(e) => setForm({ ...form, current: e.target.value })}
-        />
-        <Field
-          label="Новый пароль"
-          type="password"
-          autoComplete="new-password"
-          value={form.next}
-          minLength={12}
-          required
-          hint="Минимум 12 символов"
-          error={short ? "Минимум 12 символов" : undefined}
-          onChange={(e) => setForm({ ...form, next: e.target.value })}
-        />
-        <Field
-          label="Повторите пароль"
-          type="password"
-          autoComplete="new-password"
-          value={form.repeat}
-          required
-          error={mismatch ? "Пароли не совпадают" : undefined}
-          onChange={(e) => setForm({ ...form, repeat: e.target.value })}
-        />
-        <div className="acct-actions">
-          <Button
-            variant="primary"
-            type="submit"
-            loading={busy}
-            disabled={!form.current || form.next.length < 12 || form.next !== form.repeat}
-          >
-            <ShieldCheck />
-            Сменить пароль
-          </Button>
-          <Status value={status} />
-        </div>
-      </form>
-      <div className="acct-actions acct-divided">
-        <Button variant="outline" onClick={revoke} disabled={account.sessions < 2}>
-          Выйти на других устройствах
+    <div className="acct-sessions acct-divided">
+      <Heading level={3}>Сеансы</Heading>
+      {rows && (
+        <ul className="acct-session-list">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <span>
+                <b>{r.agent}</b>
+                <small>{sessionTime(r.created)}</small>
+              </span>
+              {r.current ? (
+                <Badge tone="success">Этот сеанс</Badge>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => end(r.id)} loading={busy === r.id}>
+                  Завершить
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="acct-actions">
+        <Button variant="outline" onClick={endOthers} disabled={!others} loading={busy === "others"}>
+          Завершить другие
         </Button>
         <Button variant="danger" onClick={onLogout}>
           <LogOut />
           Выйти
         </Button>
+        <Status value={status} />
       </div>
-    </Section>
+    </div>
   );
 }
 
@@ -372,7 +357,7 @@ const TELEGRAM_PREFS: [TelegramPref, string][] = [
   ["sync", "Сбои синхронизации"],
 ];
 
-function TelegramSection() {
+function TelegramSection({ onLogout }: { onLogout: () => void }) {
   const [state, setState] = useState<TelegramState | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
@@ -491,6 +476,7 @@ function TelegramSection() {
       ) : (
         <Status value={status} />
       )}
+      <SessionsList onLogout={onLogout} />
     </Section>
   );
 }

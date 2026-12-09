@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -155,90 +156,90 @@ function AuthScreen({
   onDone: () => void;
   onDemo: () => void;
 }) {
-  const [tab, setTab] = useState<"login" | "register">("login");
-  const [form, setForm] = useState({ email: "", password: "", name: "", company: "" });
+  const [login, setLogin] = useState<{ nonce: string; bot_url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm({ ...form, [k]: e.target.value });
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  async function start() {
     setBusy(true);
     setError("");
+    // Opened before the request so the popup is not blocked; pointed at the bot once the link is ready.
+    const tab = window.open("about:blank", "_blank");
     try {
-      await api(tab === "login" ? "/api/auth/login" : "/api/auth/register", {
-        method: "POST",
-        body:
-          tab === "login"
-            ? { email: form.email, password: form.password }
-            : {
-                email: form.email,
-                password: form.password,
-                name: form.name || "Владелец",
-                company: form.company || "Мой бизнес",
-              },
-      });
-      onDone();
+      const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: {} });
+      setLogin(r);
+      if (tab) tab.location.href = r.bot_url;
     } catch (err) {
+      tab?.close();
       setError(err instanceof Error ? err.message : "Ошибка");
     } finally {
       setBusy(false);
     }
   }
+
+  // Wait for the confirmation in Telegram.
+  useEffect(() => {
+    if (!login) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const r = await api<{ status: "waiting" | "ok" | "expired" | "cancelled" }>("/api/auth/telegram/poll", {
+          method: "POST",
+          body: { nonce: login.nonce },
+        });
+        if (stopped) return;
+        if (r.status === "ok") return done.current();
+        if (r.status === "waiting") return void setTimeout(tick, 2000);
+        setLogin(null);
+        setError(r.status === "expired" ? "Время вышло" : "Вход отменён");
+      } catch (err) {
+        if (stopped) return;
+        setLogin(null);
+        setError(err instanceof Error ? err.message : "Ошибка");
+      }
+    };
+    const first = setTimeout(tick, 2000);
+    return () => {
+      stopped = true;
+      clearTimeout(first);
+    };
+  }, [login]);
+
   return (
     <div className="auth-shell">
       <Card className="auth-card">
-        <img
-          className="auth-logo"
-          src="/brand/birla-black.svg"
-          alt="Birla"
-          width="365"
-          height="144"
-        />
-        <Heading level={1}>{tab === "login" ? "Вход" : "Регистрация"}</Heading>
-        <Segments<"login" | "register">
-          label="Вход или регистрация"
-          value={tab}
-          items={[
-            ["login", "Вход"],
-            ["register", "Регистрация"],
-          ]}
-          onChange={(v) => {
-            setTab(v);
-            setError("");
-          }}
-        />
-        <form className="auth-form" onSubmit={submit}>
-          {tab === "register" && (
-            <>
-              <Field label="Имя" value={form.name} onChange={set("name")} autoComplete="name" maxLength={100} />
-              <Field label="Компания" value={form.company} onChange={set("company")} autoComplete="organization" maxLength={100} />
-            </>
-          )}
-          <Field label="Email" type="email" required value={form.email} onChange={set("email")} autoComplete="email" />
-          <Field
-            label="Пароль"
-            type="password"
-            required
-            minLength={12}
-            maxLength={128}
-            value={form.password}
-            onChange={set("password")}
-            autoComplete={tab === "login" ? "current-password" : "new-password"}
-            hint="Минимум 12 символов"
-          />
-          {(error || serverError) && (
-            <p className="form-error" role="alert">
-              {error || serverError}
+        <img className="auth-logo" src="/brand/birla-black.svg" alt="Birla" width="365" height="144" />
+        <Heading level={1}>Вход</Heading>
+        {login ? (
+          <>
+            <p className="auth-wait" role="status">
+              <RefreshCw />
+              Ожидаем подтверждение в Telegram
             </p>
-          )}
-          <Button type="submit" variant="primary" className="primary" loading={busy}>
-            {tab === "login" ? "Войти" : "Создать аккаунт"}
-          </Button>
-        </form>
-        <Button variant="ghost" className="outline" onClick={onDemo}>
-          Демо-режим
-        </Button>
+            <Button variant="primary" className="primary" onClick={() => window.open(login.bot_url, "_blank", "noopener")}>
+              Открыть Telegram
+            </Button>
+            <Button variant="ghost" onClick={() => setLogin(null)}>
+              Отмена
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="primary" className="primary" onClick={start} loading={busy}>
+              Войти через Telegram
+            </Button>
+            <Button variant="ghost" className="outline" onClick={onDemo}>
+              Демо-режим
+            </Button>
+          </>
+        )}
+        {(error || serverError) && (
+          <p className="form-error" role="alert">
+            {error || serverError}
+          </p>
+        )}
       </Card>
     </div>
   );

@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,tenant_id TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS reviews(id TEXT,tenant_id TEXT,rating INTEGER,product TEXT,text TEXT,draft TEXT DEFAULT '',state TEXT DEFAULT 'new',PRIMARY KEY(tenant_id,id));
 CREATE TABLE IF NOT EXISTS telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,chat_name TEXT,linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,stock INTEGER NOT NULL DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(tenant_id,user_id));
 CREATE TABLE IF NOT EXISTS telegram_codes(code TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,expires REAL NOT NULL);
+-- Phone numbers confirmed by sharing the Telegram contact (contact.user_id == sender id).
+CREATE TABLE IF NOT EXISTS telegram_accounts(phone TEXT PRIMARY KEY,tg_user_id INTEGER UNIQUE NOT NULL,chat_id INTEGER NOT NULL,name TEXT,verified_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS telegram_sent(tenant_id TEXT NOT NULL,key TEXT NOT NULL,at REAL NOT NULL,PRIMARY KEY(tenant_id,key));
 CREATE TABLE IF NOT EXISTS birla_own_shops(tenant_id TEXT NOT NULL,seller_slug TEXT NOT NULL,slug TEXT NOT NULL,mine INTEGER NOT NULL,PRIMARY KEY(tenant_id,seller_slug,slug));
 CREATE TABLE IF NOT EXISTS birla_dim_history(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,sku TEXT NOT NULL,title TEXT,field TEXT NOT NULL,before TEXT,after TEXT,at TEXT NOT NULL);
@@ -77,6 +79,21 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
   max_price INTEGER,full_price INTEGER,available INTEGER,rating REAL,reviews INTEGER,orders_counter INTEGER,skus TEXT,
   PRIMARY KEY(product_id,observed_at,source));
 """)
+        # One sign-in attempt, confirmed inside the Telegram bot. `browser` is the hash of a cookie only the browser
+        # that started it holds, so the t.me link alone cannot claim the session. Short-lived: recreated if its shape changed.
+        if "browser" not in {r[1] for r in c.execute("PRAGMA table_info(login_requests)")}:
+            c.execute("DROP TABLE IF EXISTS login_requests")
+        c.execute("""CREATE TABLE IF NOT EXISTS login_requests(nonce TEXT PRIMARY KEY,browser TEXT NOT NULL,agent TEXT,chat_id INTEGER,
+                     tg_user_id INTEGER,user_id TEXT,state TEXT NOT NULL DEFAULT 'new',expires REAL NOT NULL,ip TEXT)""")
+        # Telegram sign-in: users are found by phone; sessions get an id, time and device for the session list.
+        if "phone" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+            c.execute("ALTER TABLE users ADD COLUMN phone TEXT")
+        c.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_phone ON users(phone) WHERE phone IS NOT NULL")
+        scols = {r[1] for r in c.execute("PRAGMA table_info(sessions)")}
+        for col in ("sid TEXT", "created REAL", "agent TEXT"):
+            if col.split()[0] not in scols:
+                c.execute(f"ALTER TABLE sessions ADD COLUMN {col}")
+        c.execute("UPDATE sessions SET sid=lower(hex(randomblob(8))) WHERE sid IS NULL")
         cols = {r[1] for r in c.execute("PRAGMA table_info(connections)")}
         if "progress" not in cols:
             c.execute("ALTER TABLE connections ADD COLUMN progress TEXT")

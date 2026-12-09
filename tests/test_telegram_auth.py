@@ -1,0 +1,170 @@
+"""«Войти через Telegram»: one button on the site, every step in the bot. Telegram is never reached."""
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import telegram_auth as auth
+from backend import telegram_bot as bot
+from backend.db import db
+from backend.main import app
+from conftest import register
+
+ME = {"id": 501, "first_name": "Nodira"}
+CHAT = {"id": 9001, "type": "private"}
+
+
+@pytest.fixture
+def tg(monkeypatch):
+    sent = []
+
+    def call(method, wait=15, **params):
+        sent.append((method, params))
+        return True, {}
+    monkeypatch.setattr(bot, "call", call)
+    monkeypatch.setattr(bot, "token", lambda: "test")
+    monkeypatch.setattr(bot, "bot_username", lambda: "birla_test_bot")
+    return sent
+
+
+def press_button(client):
+    r = client.post("/api/auth/telegram/start", json={})
+    assert r.status_code == 200
+    nonce = r.json()["nonce"]
+    assert r.json()["bot_url"] == f"https://t.me/birla_test_bot?start=login_{nonce}"
+    return nonce
+
+
+def poll(client, nonce):
+    return client.post("/api/auth/telegram/poll", json={"nonce": nonce}).json()["status"]
+
+
+def msg(chat=CHAT, sender=ME, **kw):
+    bot.handle({"message": {"chat": chat, "from": sender, **kw}})
+
+
+def share(phone, sender=ME, chat=CHAT, owner=None):
+    msg(chat, sender, contact={"phone_number": phone, "user_id": owner or sender["id"]})
+
+
+def tap(data, chat=CHAT, qid="q"):
+    bot.handle({"callback_query": {"id": qid, "data": data, "message": {"message_id": 7, "chat": chat}}})
+
+
+def buttons(sent):
+    for method, params in reversed(sent):
+        rows = (params.get("reply_markup") or {}).get("inline_keyboard")
+        if method == "sendMessage" and rows:
+            return [b["callback_data"] for b in rows[0]]
+    return []
+
+
+def test_phone_numbers():
+    assert auth.phone_of("+998 90 123-45-67") == auth.phone_of("901234567") == "+998901234567"
+    assert auth.phone_of("12345") is None and auth.phone_of("") is None
+
+
+def test_new_user_does_everything_in_the_bot(client, tg):
+    nonce = press_button(client)
+    assert poll(client, nonce) == "waiting"
+    msg(text=f"/start login_{nonce}")
+    assert tg[-1][1]["reply_markup"]["keyboard"][0][0]["request_contact"] is True      # 1. share phone
+    share("998901234567", owner=777)
+    assert "чужой" in tg[-1][1]["text"]                                                  # someone else's contact
+    share("+998 90 123 45 67")
+    assert "название" in tg[-1][1]["text"]                                               # 2. business name
+    assert poll(client, nonce) == "waiting"
+    msg(text="Falaq   Nashr")
+    assert "создан" in tg[-1][1]["text"]
+    assert poll(client, nonce) == "ok"                                                   # 3. browser is in
+    me = client.get("/api/me").json()
+    assert me["name"] == "Nodira" and me["tenant_name"] == "Falaq Nashr"
+    assert client.get("/api/birla/account").json()["user"]["phone"] == "+998901234567"
+    with db() as c:
+        assert c.execute("SELECT chat_id FROM telegram_links WHERE user_id=?", (me["user_id"],)).fetchone()[0] == CHAT["id"]
+        assert c.execute("SELECT COUNT(*) FROM login_requests").fetchone()[0] == 0
+    assert buttons(tg)[0].startswith("end:")                                              # «Это не я» alert
+
+
+def test_known_user_just_taps_войти(client, tg):
+    share("+998901112233")
+    first = press_button(client)
+    msg(text=f"/start login_{first}")
+    msg(text="Shop")
+    assert poll(client, first) == "ok"
+
+    browser = TestClient(app, headers={"X-Falaq-Request": "1"})
+    nonce = press_button(browser)
+    msg(text=f"/start login_{nonce}")
+    assert buttons(tg) == [f"ok:{nonce}", f"no:{nonce}"]                                  # no phone, no name again
+    assert poll(browser, nonce) == "waiting"
+    tap(f"ok:{nonce}", chat={"id": 1234})                                                 # another chat cannot approve
+    assert poll(browser, nonce) == "waiting"
+    tap(f"ok:{nonce}")
+    assert poll(browser, nonce) == "ok"
+    assert browser.get("/api/me").json()["user_id"] == client.get("/api/me").json()["user_id"]
+
+
+def test_link_alone_cannot_take_the_session(client, tg):
+    share("+998905556677")
+    nonce = press_button(client)
+    msg(text=f"/start login_{nonce}")
+    msg(text="Shop")
+    thief = TestClient(app, headers={"X-Falaq-Request": "1"})                              # has the t.me link, not the cookie
+    assert thief.post("/api/auth/telegram/poll", json={"nonce": nonce}).status_code == 404
+    assert poll(client, nonce) == "ok"
+    assert client.post("/api/auth/telegram/poll", json={"nonce": nonce}).status_code == 404  # used once
+
+
+def test_cancel_and_expired(client, tg, monkeypatch):
+    share("+998903334400")
+    nonce = press_button(client)
+    msg(text=f"/start login_{nonce}")
+    msg(text="Shop")
+    poll(client, nonce)
+    nonce = press_button(client)
+    msg(text=f"/start login_{nonce}")
+    tap(f"no:{nonce}")
+    assert poll(client, nonce) == "cancelled"
+    assert tg[-2][0] == "editMessageText" and tg[-2][1]["text"] == "Вход отменён."
+
+    nonce = press_button(client)
+    with db() as c:
+        c.execute("UPDATE login_requests SET expires=0 WHERE nonce=?", (nonce,))
+    msg(text=f"/start login_{nonce}")
+    assert "устарела" in tg[-1][1]["text"]
+    assert poll(client, nonce) == "expired"
+
+
+def test_existing_account_takes_the_phone(client, tg):
+    me = register(client, "old@example.test")
+    with db() as c:
+        c.execute("INSERT INTO telegram_links(tenant_id,user_id,chat_id,linked_at) VALUES(?,?,?,?)",
+                  (me["tenant_id"], me["user_id"], CHAT["id"], "2026-01-01"))
+    fresh = TestClient(app, headers={"X-Falaq-Request": "1"})
+    nonce = press_button(fresh)
+    msg(text=f"/start login_{nonce}")
+    share("+998903334455")
+    assert buttons(tg) == [f"ok:{nonce}", f"no:{nonce}"]                                  # straight to confirm
+    tap(f"ok:{nonce}")
+    assert poll(fresh, nonce) == "ok"
+    assert fresh.get("/api/me").json()["user_id"] == me["user_id"]
+
+
+def test_not_me_button_ends_only_own_sessions(client, tg):
+    share("+998904445566")
+    nonce = press_button(client)
+    msg(text=f"/start login_{nonce}")
+    msg(text="Shop")
+    poll(client, nonce)
+    end = buttons(tg)[0]
+    tap(end, chat={"id": 1234}, qid="q1")
+    assert client.get("/api/me").status_code == 200
+    tap(end, qid="q2")
+    assert client.get("/api/me").status_code == 401
+    assert tg[-1] == ("answerCallbackQuery", {"callback_query_id": "q2", "text": "Сеанс завершён."})
+
+
+def test_plain_text_without_a_login_is_help(client, tg):
+    msg(text="salom")
+    assert "Birla" in tg[-1][1]["text"]
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0

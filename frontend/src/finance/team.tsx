@@ -26,6 +26,7 @@ const ACTION_LABEL: Record<string, string> = {
   "team.role.analyst": "Роль: аналитик",
   "account.profile": "Профиль изменён",
   "account.password": "Пароль изменён",
+  "account.session.ended": "Сеанс завершён",
   "account.sessions.revoked": "Сеансы завершены",
   "workspace.renamed": "Пространство переименовано",
   "public.track": "Добавлено в отслеживание",

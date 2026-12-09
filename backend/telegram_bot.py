@@ -302,13 +302,24 @@ def link_chat(chat, sender, code):
 
 
 def handle(update):
+    from . import telegram_auth
+    if update.get("callback_query"):
+        return telegram_auth.bot_callback(update["callback_query"])
     message = update.get("message") or {}
     chat = message.get("chat") or {}
     text = (message.get("text") or "").strip()
-    if not chat.get("id") or not text or chat.get("type") not in (None, "private"):
+    if not chat.get("id") or chat.get("type") not in (None, "private"):
+        return
+    if message.get("contact"):
+        return telegram_auth.bot_contact(chat, message.get("from") or {}, message["contact"])
+    if not text:
+        return
+    if telegram_auth.bot_text(chat, message.get("from") or {}, text):
         return
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
+    if command == "/start" and arg.strip().startswith(telegram_auth.LOGIN_PREFIX):
+        return telegram_auth.bot_start(chat, message.get("from") or {}, arg.strip()[len(telegram_auth.LOGIN_PREFIX):][:64])
     if command == "/start" and arg.strip():
         return link_chat(chat, message.get("from") or {}, arg.strip()[:64])
     links = chat_links(chat["id"])
@@ -342,7 +353,7 @@ def poller(stop):
                 {"command": "stop", "description": "Отключить уведомления"},
                 {"command": "help", "description": "Помощь"}])
             announced = True
-        params = {"timeout": 25, "allowed_updates": ["message"]}
+        params = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
         if offset is not None:
             params["offset"] = offset
         ok, updates = call("getUpdates", wait=35, **params)

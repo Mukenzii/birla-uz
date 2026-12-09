@@ -1,12 +1,9 @@
-"""Birla account routes: profile, workspace, password, sessions, team roles, activity log."""
+"""Birla account routes: profile, workspace, sessions, team roles, activity log."""
 from fastapi.testclient import TestClient
 
 from backend.db import db
 from backend.main import app
 from conftest import register
-
-PW = "test-password-123"
-
 
 def second_client():
     return TestClient(app, headers={"X-Falaq-Request": "1"})
@@ -33,23 +30,24 @@ def test_account_profile_and_workspace(client):
     assert client.patch("/api/birla/account/profile", json={"name": ""}).status_code == 422
 
 
-def test_password_change_ends_other_sessions(client):
+def test_sessions_list_end_one_and_others(client):
     register(client, "owner@example.test")
-    other = second_client()
-    assert other.post("/api/auth/login", json={"email": "owner@example.test", "password": PW}).status_code == 200
-    bad = client.post("/api/birla/account/password", json={"current": "wrong-password-1", "new": "new-password-456"})
-    assert bad.status_code == 403
-    assert client.post("/api/birla/account/password", json={"current": PW, "new": "short"}).status_code == 422
-    assert client.post("/api/birla/account/password", json={"current": PW, "new": PW}).status_code == 422
-    ok = client.post("/api/birla/account/password", json={"current": PW, "new": "new-password-456"})
-    assert ok.status_code == 200 and ok.json()["ended_sessions"] == 1
-    assert other.get("/api/me").status_code == 401  # other device signed out
-    assert client.get("/api/me").status_code == 200  # this device stays
-    fresh = second_client()
-    assert fresh.post("/api/auth/login", json={"email": "owner@example.test", "password": PW}).status_code == 401
-    assert fresh.post("/api/auth/login", json={"email": "owner@example.test", "password": "new-password-456"}).status_code == 200
+    other, third = second_client(), second_client()
+    register(other, "owner@example.test")
+    register(third, "owner@example.test")
+    rows = client.get("/api/birla/account/sessions").json()["sessions"]
+    assert len(rows) == 3 and sum(r["current"] for r in rows) == 1
+    mine = next(r for r in rows if r["current"])
+    assert client.delete(f"/api/birla/account/sessions/{mine['id']}").status_code == 422  # use «Выйти»
+    victim = next(r for r in rows if not r["current"])
+    assert client.delete(f"/api/birla/account/sessions/{victim['id']}").status_code == 200
+    assert client.delete(f"/api/birla/account/sessions/{victim['id']}").status_code == 404
+    assert [other.get("/api/me").status_code, third.get("/api/me").status_code].count(401) == 1
     assert client.post("/api/birla/account/sessions/revoke-others").json()["ended_sessions"] == 1
-    assert fresh.get("/api/me").status_code == 401
+    assert other.get("/api/me").status_code == 401 and third.get("/api/me").status_code == 401
+    assert client.get("/api/me").status_code == 200
+    assert client.post("/api/birla/account/password", json={"current": "x" * 12, "new": "y" * 12}).status_code in (404, 405)
+    assert client.post("/api/auth/login", json={"email": "owner@example.test", "password": "x" * 12}).status_code in (404, 405)
 
 
 def test_team_roles_last_owner_and_permissions(client):

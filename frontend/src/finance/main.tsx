@@ -311,12 +311,19 @@ function App() {
         >
           <Menu />
         </Button>
-        <img
-          src="/brand/birla-black.svg"
-          alt="Birla"
-          width="365"
-          height="144"
-        />
+        <a
+          className="brand-home"
+          href="/overview"
+          aria-label="Birla — на главную"
+          title="На главную"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate("overview");
+          }}
+        >
+          <img src="/brand/birla-black.svg" alt="" width="365" height="144" />
+        </a>
       </div>
       <nav aria-label="Основная навигация">
         {ROUTES.filter((r) => r.nav).map((r) => {

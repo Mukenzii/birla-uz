@@ -111,7 +111,15 @@ button.outline:hover {
   .finance-app[data-menu="compact"] > main {
     margin-left: var(--layout-sidebar-rail);
   }
-  .finance-app[data-menu="compact"] .sidebar .brand img {
+  .finance-app[data-menu="compact"] .sidebar .brand-home {
+  display: block;
+  border-radius: var(--radius-8);
+}
+.brand-home:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: var(--space-4);
+}
+.brand img {
     display: none;
   }
   .finance-app[data-menu="compact"] .sidebar nav button {

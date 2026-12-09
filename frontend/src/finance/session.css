@@ -115,3 +115,21 @@
   color: var(--color-muted);
   font-size: var(--text-label);
 }
+.auth-wait {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+.auth-wait svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  animation: ui-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-wait svg {
+    animation: none;
+  }
+}
