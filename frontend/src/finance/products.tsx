@@ -861,19 +861,21 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
             <tbody>
               {visible.map((r) => (
                 <tr key={r.id}>
-                  <td className="product-cell prd-photo-cell">
-                    {r.photo ? <img src={r.photo} alt="" loading="lazy" className="prd-photo" /> : <span className="prd-photo" />}
-                    <span>
-                      <Button className="prd-title" variant="text" onClick={() => setOpen(r)}>
-                        <strong>{r.title}</strong>
-                      </Button>
-                      <small>
-                        {r.category ?? "—"} ·{" "}
-                        <a className="prd-link" href={pubUrl(r.id)} target="_blank" rel="noreferrer">
-                          uzum.uz <ExternalLink />
-                        </a>
-                      </small>
-                    </span>
+                  <td className="product-cell prd-product">
+                    <div className="prd-photo-cell">
+                      {r.photo ? <img src={r.photo} alt="" loading="lazy" className="prd-photo" /> : <span className="prd-photo" />}
+                      <span>
+                        <Button className="prd-title" variant="text" title={r.title} onClick={() => setOpen(r)}>
+                          <strong>{r.title}</strong>
+                        </Button>
+                        <small>
+                          <span className="prd-category">{r.category ?? "—"}</span>
+                          <a className="prd-link" href={pubUrl(r.id)} target="_blank" rel="noreferrer">
+                            uzum.uz <ExternalLink />
+                          </a>
+                        </small>
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <span className="prd-price">

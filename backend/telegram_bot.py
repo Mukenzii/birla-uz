@@ -3,8 +3,10 @@
 The token comes from BIRLA_TELEGRAM_TOKEN or data/telegram.token. It is never logged
 and never sent to the browser. Updates arrive by long polling, so no public URL is needed.
 A user links a chat with a one-time code from Settings (t.me/<bot>?start=<code>).
-Alerts are computed after each Uzum sync: new orders, status changes, stock running
-out and sync failures. They never break a sync.
+Event alerts are computed after each Uzum sync (orders, statuses, stock, paid storage,
+dimensions, logistics, FBS) and never break a sync. Scheduled reports and market alerts
+live in telegram_reports. Every kind in KINDS can be switched off per user, in Settings
+or with /settings in the bot; "quiet" makes night messages silent and drops night hourly reports.
 """
 import html
 import json
@@ -14,13 +16,12 @@ import secrets
 import threading
 import time
 from collections import defaultdict
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 
-from .analytics import stamp, today
+from .analytics import TZ, stamp, today
 from .db import DATA, db
 from .security import current
 
@@ -31,13 +32,44 @@ API = "https://api.telegram.org"
 CODE_TTL = 600            # a link code is valid for 10 minutes
 STOCK_DAYS = 7            # warn when stock covers this many days of sales or fewer
 LIST_LIMIT = 10           # rows per alert message
-PREFS = ("orders", "statuses", "stock", "sync")
+# Every message kind the bot sends: (key, group, label). Each one can be switched off per user.
+KINDS = (
+    ("hourly", "reports", "Почасовой отчёт"),
+    ("morning", "reports", "Утренний отчёт · 08:00"),
+    ("daily", "reports", "Итоги вчерашнего дня · 08:05"),
+    ("plan", "reports", "План на день · 09:00"),
+    ("evening", "reports", "Итоги дня · 21:00"),
+    ("weekly", "reports", "Итоги недели · вс 19:00"),
+    ("orders", "orders", "Новые заказы"),
+    ("statuses", "orders", "Выкупы, отмены и возвраты"),
+    ("fbs", "orders", "FBS/DBS-заказы к приёмке"),
+    ("logistics", "orders", "Логистика дороже, чем при заказе"),
+    ("stock", "warehouse", "Заканчивающиеся товары"),
+    ("out_of_stock", "warehouse", "Товар закончился"),
+    ("back_in_stock", "warehouse", "Товар снова в продаже"),
+    ("paid_storage", "warehouse", "Платное хранение"),
+    ("dims", "warehouse", "Изменились ВГХ"),
+    ("blocked", "warehouse", "Блокировка товара"),
+    ("lost", "warehouse", "Потерянные и бракованные"),
+    ("hits", "market", "Хиты в ваших категориях"),
+    ("rivals", "market", "У конкурентов заканчивается товар"),
+    ("sync", "system", "Сбои синхронизации"),
+)
+GROUPS = (("reports", "Отчёты"), ("orders", "Заказы"), ("warehouse", "Склад"), ("market", "Рынок"), ("system", "Система"))
+PREFS = tuple(k for k, _, _ in KINDS)
+LEGACY = ("orders", "statuses", "stock", "sync")  # these four also keep their own columns
+QUIET_LABEL = "Ночью без звука · 23:00–08:00"
 STATUS = {"PROCESSING": "В обработке", "TO_WITHDRAW": "Выкуплен", "CANCELED": "Отменён"}
+DIM_FIELDS = {"dim_group": "Заявленная группа", "dim_actual": "Фактическая группа", "dim_paid": "Группа для тарифа"}
 BUTTON_TODAY = "📊 Сегодня"
 BUTTON_STOCK = "📦 Остатки"
-KEYBOARD = {"keyboard": [[{"text": BUTTON_TODAY}, {"text": BUTTON_STOCK}]], "resize_keyboard": True}
+BUTTON_PLAN = "🗒 План"
+BUTTON_SETTINGS = "⚙️ Уведомления"
+KEYBOARD = {"keyboard": [[{"text": BUTTON_TODAY}, {"text": BUTTON_STOCK}], [{"text": BUTTON_PLAN}, {"text": BUTTON_SETTINGS}]],
+            "resize_keyboard": True}
 HELP = ("<b>Birla</b> — уведомления о ваших магазинах на Uzum.\n\n"
-        "/today — заказы за сегодня\n/stock — заканчивающиеся товары\n/stop — отключить уведомления\n\n"
+        "/today — заказы за сегодня\n/stock — заканчивающиеся товары\n/plan — план на день\n/week — итоги недели\n"
+        "/settings — какие уведомления присылать\n/stop — отключить уведомления\n\n"
         "Чтобы подключить бота, откройте Birla → Настройки → Telegram и нажмите «Подключить Telegram».")
 _bot = {"username": None}
 
@@ -78,10 +110,14 @@ def bot_username():
     return _bot["username"]
 
 
-def send(chat_id, text, keyboard=False):
+def send(chat_id, text, keyboard=False, silent=False, markup=None):
     params = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
     if keyboard:
         params["reply_markup"] = KEYBOARD
+    if markup:
+        params["reply_markup"] = markup
+    if silent:
+        params["disable_notification"] = True
     ok, result = call("sendMessage", **params)
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):
         with db() as c:  # the user left the bot: stop sending there
@@ -107,15 +143,58 @@ def store_names(c, tenant):
     return {r[0]: r[1] for r in c.execute("SELECT id,name FROM stores WHERE tenant_id=?", (tenant,))}
 
 
-def recipients(tenant, pref):
-    assert pref in PREFS
+# ------------------------------------------------------------------ notification switches
+def prefs_of(link):
+    """All switches of one link: defaults on, the four legacy columns, then the JSON settings."""
+    out = {k: True for k in PREFS}
+    out["quiet"] = True
+    keys = link.keys()
+    for k in LEGACY:
+        if k in keys:
+            out[k] = bool(link[k])
+    try:
+        extra = json.loads(link["settings"] or "{}") if "settings" in keys else {}
+    except ValueError:
+        extra = {}
+    for k, v in extra.items():
+        if k in out and k not in LEGACY:
+            out[k] = bool(v)
+    return out
+
+
+def save_prefs(c, tenant, user, values):
+    link = c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=?", (tenant, user)).fetchone()
+    prefs = {**prefs_of(link), **{k: bool(v) for k, v in values.items() if k in PREFS or k == "quiet"}}
+    extra = {k: v for k, v in prefs.items() if k not in LEGACY}
+    c.execute("UPDATE telegram_links SET orders=?,statuses=?,stock=?,sync=?,settings=? WHERE tenant_id=? AND user_id=?",
+              (*(int(prefs[k]) for k in LEGACY), json.dumps(extra), tenant, user))
+    return prefs
+
+
+def night(hour=None):
+    hour = datetime.now(TZ).hour if hour is None else hour
+    return hour >= 23 or hour < 8
+
+
+def recipients(tenant, kind):
+    """[(chat_id, quiet)] of the tenant's links that want this kind."""
+    assert kind in PREFS
     with db() as c:
-        return [r[0] for r in c.execute(f"SELECT chat_id FROM telegram_links WHERE tenant_id=? AND {pref}=1", (tenant,))]
+        links = c.execute("SELECT * FROM telegram_links WHERE tenant_id=?", (tenant,)).fetchall()
+    out = []
+    for link in links:
+        prefs = prefs_of(link)
+        if prefs[kind]:
+            out.append((link["chat_id"], prefs["quiet"]))
+    return out
 
 
-def broadcast(tenant, pref, text):
-    for chat in recipients(tenant, pref):
-        send(chat, text)
+def broadcast(tenant, kind, text, night_report=False):
+    """night_report: a report about a night hour, dropped for users with quiet nights."""
+    for chat, quiet in recipients(tenant, kind):
+        if quiet and night_report:
+            continue
+        send(chat, text, silent=quiet and night())
 
 
 # ------------------------------------------------------------------ reports
@@ -181,10 +260,33 @@ def stock_text(items, title="📦 <b>Заканчиваются товары</b>
 
 # ------------------------------------------------------------------ alerts after a sync
 def order_snapshot(c, tenant):
-    """id -> (status, returned) of the tenant's stored orders, taken before a sync overwrites them."""
-    return {r[0]: (r[1], r[2] or 0) for r in c.execute(
-        "SELECT id,json_extract(payload,'$.status'),json_extract(payload,'$.returned') FROM records WHERE tenant_id=? AND kind='order'",
-        (tenant,))}
+    """id -> (status, returned, logistics, ordered) of the tenant's stored orders, taken before a sync overwrites them."""
+    return {r[0]: (r[1], r[2] or 0, r[3] or 0, r[4] or 0) for r in c.execute(
+        "SELECT id,json_extract(payload,'$.status'),json_extract(payload,'$.returned'),json_extract(payload,'$.logistics'),"
+        "json_extract(payload,'$.ordered') FROM records WHERE tenant_id=? AND kind='order'", (tenant,))}
+
+
+def num(v):
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def product_state(p):
+    return {"stock": num(p.get("stock")) + num(p.get("fbo")), "blocked": bool(p.get("blocked")),
+            "paid": bool(p.get("paid_storage")) or num(p.get("paid_amount")) > 0,
+            "lost": num(p.get("missing")) + num(p.get("defected"))}
+
+
+def snapshot(c, tenant):
+    """Everything the post-sync alerts compare against, taken before the sync overwrites the records."""
+    products = {}
+    for (payload,) in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind='product'", (tenant,)):
+        p = json.loads(payload)
+        products[p.get("sku")] = product_state(p)
+    dim = c.execute("SELECT COALESCE(MAX(id),0) FROM birla_dim_history WHERE tenant_id=?", (tenant,)).fetchone()[0]
+    return {"orders": order_snapshot(c, tenant), "products": products, "dim_id": dim}
 
 
 def changes(before, orders):
@@ -233,22 +335,133 @@ def fresh(tenant, keys):
     return out
 
 
+def listing(title, rows, line):
+    out = [title] + [line(r) for r in rows[:LIST_LIMIT]]
+    if len(rows) > LIST_LIMIT:
+        out.append(f"и ещё {len(rows) - LIST_LIMIT}")
+    return "\n".join(out)
+
+
+def logistics_rises(before, orders):
+    """Order lines whose logistics fee per unit grew since the last sync (Uzum recharges it at delivery)."""
+    out = []
+    for o in orders:
+        old = before.get(o["id"])
+        if not old or len(old) < 4 or not old[2] or not o.get("logistics"):
+            continue
+        was = old[2] / max(old[3], 1)
+        now = num(o.get("logistics")) / max(num(o.get("ordered")), 1)
+        if now > was + 0.5:
+            out.append({**o, "was": was, "now": now})
+    return out
+
+
+def logistics_text(rows, names):
+    def line(o):
+        diff = o["now"] - o["was"]
+        return (f"• {esc(short(o.get('title')))} <i>{esc(names.get(o['store_id'], ''))}</i>\n"
+                f"  Заказ {esc(o.get('order_id'))}: {money(o['was'])} → <b>{money(o['now'])} сум/шт.</b> "
+                f"(+{money(diff)}, +{diff / o['was'] * 100:.1f}%)")
+    return listing("📈 <b>Логистика дороже, чем при заказе</b>", rows, line)
+
+
+def product_alerts(tenant, old, names):
+    """Out of stock, back in stock, paid storage, blocked and lost items, against the snapshot before the sync."""
+    with db() as c:
+        products = [json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind='product'", (tenant,))]
+    day, month = today().isoformat(), today().strftime("%Y-%m")
+    found = defaultdict(list)
+    for p in products:
+        was = old.get(p.get("sku"))
+        if not was:
+            continue  # a product seen for the first time is not a change
+        now = product_state(p)
+        sku = p.get("sku")
+        if was["stock"] > 0 and now["stock"] == 0:
+            found["out_of_stock"].append((f"oos:{sku}:{day}", p, now))
+        if was["stock"] == 0 and now["stock"] > 0:
+            found["back_in_stock"].append((f"back:{sku}:{day}", p, now))
+        if not was["paid"] and now["paid"]:
+            found["paid_storage"].append((f"paid:{sku}:{month}", p, now))
+        if not was["blocked"] and now["blocked"]:
+            found["blocked"].append((f"blocked:{sku}:{day}", p, now))
+        if now["lost"] > was["lost"]:
+            found["lost"].append((f"lost:{sku}:{now['lost']}", p, {**now, "added": now["lost"] - was["lost"]}))
+    head = {
+        "out_of_stock": ("🚫 <b>Товар закончился</b>", lambda p, s: "остаток 0 шт."),
+        "back_in_stock": ("🎉 <b>Товар снова в продаже</b>", lambda p, s: f"остаток {money(s['stock'])} шт."),
+        "paid_storage": ("⚠️ <b>Товар на платном хранении</b>", lambda p, s: (
+            f"{money(p.get('paid_amount'))} сум в день · {money(p.get('paid_price'))} сум за шт. · {money(p.get('fbo'))} шт. на складе"
+            if p.get("paid_amount") else f"{money(p.get('fbo'))} шт. на складе Uzum")),
+        "blocked": ("⛔️ <b>Товар заблокирован</b>", lambda p, s: esc(p.get("block_reason") or "причина не указана")),
+        "lost": ("📦 <b>Потерянные и бракованные</b>", lambda p, s: f"+{money(s['added'])} шт., всего {money(s['lost'])} шт."),
+    }
+    for kind, rows in found.items():
+        if not recipients(tenant, kind):
+            continue
+        due = set(fresh(tenant, [k for k, _, _ in rows]))
+        rows = [(p, s) for k, p, s in rows if k in due]
+        if rows:
+            title, detail = head[kind]
+            broadcast(tenant, kind, listing(title, rows, lambda r: (
+                f"• {esc(short(r[0].get('title')))} <i>{esc(names.get(r[0].get('store_id'), ''))}</i>\n"
+                f"  SKU {esc(r[0].get('article') or r[0].get('sku'))} · {detail(*r)}")))
+
+
+def dims_alert(tenant, since_id):
+    with db() as c:
+        rows = [dict(r) for r in c.execute("SELECT id,sku,title,field,before,after FROM birla_dim_history WHERE tenant_id=? AND id>? ORDER BY id",
+                                            (tenant, since_id))]
+    if rows and recipients(tenant, "dims"):
+        broadcast(tenant, "dims", listing(
+            "📐 <b>Изменились ВГХ</b>\nОт габаритов зависят логистика и хранение.", rows,
+            lambda r: f"• {esc(short(r['title']))}\n  {DIM_FIELDS.get(r['field'], esc(r['field']))}: {esc(r['before'])} → <b>{esc(r['after'])}</b>"))
+
+
+def fbs_alert(tenant):
+    if not recipients(tenant, "fbs"):
+        return
+    from .birla_ops import fbs_data
+    new = [o for o in fbs_data(tenant)["orders"] if o["group"] == "Новые"]
+    due = set(fresh(tenant, [f"fbs:{o['id']}" for o in new]))
+    new = [o for o in new if f"fbs:{o['id']}" in due]
+    if new:
+        def line(o):
+            until = str(o.get("accept_until") or "")
+            return (f"• Заказ {esc(o.get('order_id') or o['id'])} · {esc(o.get('scheme') or 'FBS')} · {money(o['units'])} шт. · "
+                    f"{money(o.get('price'))} сум" + (f"\n  Принять до {esc(until[8:10])}.{esc(until[5:7])} {esc(until[11:16])}" if len(until) >= 16 else ""))
+        broadcast(tenant, "fbs", listing(f"🚚 <b>Новые FBS/DBS-заказы: {len(new)}</b>", new, line))
+
+
 def sync_alerts(tenant, before, orders):
-    """Called after a successful sync was saved."""
+    """Called after a successful sync was saved. `before` is snapshot() or, from older callers, order_snapshot()."""
     with db() as c:
         if not c.execute("SELECT 1 FROM telegram_links WHERE tenant_id=?", (tenant,)).fetchone():
             return
         names = store_names(c, tenant)
+    snap = before if isinstance(before, dict) and isinstance(before.get("orders"), dict) else {"orders": before}
+    before = snap["orders"]
     new, moved = changes(before, orders)
     if new:
         broadcast(tenant, "orders", new_orders_text(new, names))
     if moved:
         broadcast(tenant, "statuses", moved_text(moved, names))
+    rises = logistics_rises(before, orders)
+    if rises:
+        due = set(fresh(tenant, [f"logistics:{o['id']}:{int(o['now'])}" for o in rises]))
+        rises = [o for o in rises if f"logistics:{o['id']}:{int(o['now'])}" in due]
+        if rises:
+            broadcast(tenant, "logistics", logistics_text(rises, names))
     items = low_stock(tenant)
     due = set(fresh(tenant, [f"stock:{x['sku']}:{today().isoformat()}" for x in items]))
     items = [x for x in items if f"stock:{x['sku']}:{today().isoformat()}" in due]
     if items:
         broadcast(tenant, "stock", stock_text(items))
+    if snap.get("products"):
+        product_alerts(tenant, snap["products"], names)
+    if snap.get("dim_id") is not None:
+        dims_alert(tenant, snap["dim_id"])
+    fbs_alert(tenant)
 
 
 def sync_state(tenant, failed, message="", was_failing=False):
@@ -301,9 +514,45 @@ def link_chat(chat, sender, code):
          keyboard=True)
 
 
+def settings_markup(prefs):
+    rows = [[{"text": ("✅ " if prefs[k] else "▫️ ") + label, "callback_data": f"pref:{k}"}] for k, _, label in KINDS]
+    rows.append([{"text": ("🌙 " if prefs["quiet"] else "🔔 ") + QUIET_LABEL, "callback_data": "pref:quiet"}])
+    return {"inline_keyboard": rows}
+
+
+def chat_prefs(chat_id):
+    with db() as c:
+        link = c.execute("SELECT * FROM telegram_links WHERE chat_id=? ORDER BY linked_at LIMIT 1", (chat_id,)).fetchone()
+    return prefs_of(link) if link else None
+
+
+def show_settings(chat_id):
+    prefs = chat_prefs(chat_id)
+    if prefs is None:
+        return send(chat_id, HELP)
+    return send(chat_id, "⚙️ <b>Уведомления</b>\nНажмите, чтобы включить или выключить.", markup=settings_markup(prefs))
+
+
+def toggle_pref(query):
+    """A tap on a /settings button flips that switch for every workspace linked to this chat."""
+    key = (query.get("data") or "")[5:]
+    message = query.get("message") or {}
+    chat_id = (message.get("chat") or {}).get("id")
+    prefs = chat_prefs(chat_id) if chat_id else None
+    if prefs is None or key not in prefs:
+        return call("answerCallbackQuery", callback_query_id=query.get("id"))
+    with db() as c:
+        for link in c.execute("SELECT tenant_id,user_id FROM telegram_links WHERE chat_id=?", (chat_id,)).fetchall():
+            new = save_prefs(c, link["tenant_id"], link["user_id"], {key: not prefs[key]})
+    call("editMessageReplyMarkup", chat_id=chat_id, message_id=message.get("message_id"), reply_markup=settings_markup(new))
+    call("answerCallbackQuery", callback_query_id=query.get("id"), text="Включено" if new[key] else "Выключено")
+
+
 def handle(update):
     from . import telegram_auth
     if update.get("callback_query"):
+        if (update["callback_query"].get("data") or "").startswith("pref:"):
+            return toggle_pref(update["callback_query"])
         return telegram_auth.bot_callback(update["callback_query"])
     message = update.get("message") or {}
     chat = message.get("chat") or {}
@@ -331,6 +580,14 @@ def handle(update):
         if not links:
             return send(chat["id"], HELP)
         return send(chat["id"], "\n\n".join(stock_text(low_stock(l["tenant_id"])) for l in links))
+    if command in ("/settings",) or text == BUTTON_SETTINGS:
+        return show_settings(chat["id"])
+    if command in ("/plan", "/week") or text == BUTTON_PLAN:
+        if not links:
+            return send(chat["id"], HELP)
+        from . import telegram_reports as reports
+        build = reports.weekly_text if command == "/week" else (lambda t: reports.plan_text(t))
+        return send(chat["id"], "\n\n".join((f"<b>{esc(l['name'])}</b>\n" if len(links) > 1 else "") + build(l["tenant_id"]) for l in links))
     if command == "/stop":
         with db() as c:
             c.execute("DELETE FROM telegram_links WHERE chat_id=?", (chat["id"],))
@@ -350,6 +607,9 @@ def poller(stop):
             call("setMyCommands", commands=[
                 {"command": "today", "description": "Заказы за сегодня"},
                 {"command": "stock", "description": "Заканчивающиеся товары"},
+                {"command": "plan", "description": "План на день"},
+                {"command": "week", "description": "Итоги недели"},
+                {"command": "settings", "description": "Какие уведомления присылать"},
                 {"command": "stop", "description": "Отключить уведомления"},
                 {"command": "help", "description": "Помощь"}])
             announced = True
@@ -369,13 +629,6 @@ def poller(stop):
 
 
 # ------------------------------------------------------------------ settings API
-class Prefs(BaseModel):
-    orders: bool | None = None
-    statuses: bool | None = None
-    stock: bool | None = None
-    sync: bool | None = None
-
-
 def link_of(u):
     with db() as c:
         return c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=?", (u["tenant_id"], u["user_id"])).fetchone()
@@ -384,9 +637,12 @@ def link_of(u):
 @router.get("")
 def status(u=Depends(current)):
     link = link_of(u)
+    prefs = prefs_of(link) if link else {**{k: True for k in PREFS}, "quiet": True}
     return {"configured": bool(token()), "bot": bot_username(), "linked": bool(link),
             "chat": link["chat_name"] if link else None, "linked_at": link["linked_at"] if link else None,
-            "prefs": {k: bool(link[k]) for k in PREFS} if link else {k: True for k in PREFS}}
+            "prefs": {k: prefs[k] for k in PREFS}, "quiet": prefs["quiet"],
+            "kinds": [{"key": k, "group": g, "label": label} for k, g, label in KINDS],
+            "groups": [{"key": k, "label": label} for k, label in GROUPS], "quiet_label": QUIET_LABEL}
 
 
 @router.post("/link")
@@ -404,14 +660,15 @@ def make_link(u=Depends(current)):
 
 
 @router.patch("/prefs")
-def set_prefs(body: Prefs, u=Depends(current)):
+def set_prefs(body: dict[str, bool], u=Depends(current)):
     if not link_of(u):
         raise HTTPException(409, "Telegram не подключён.")
-    values = {k: int(v) for k, v in body.model_dump().items() if v is not None}
-    if values:
+    unknown = [k for k in body if k not in PREFS and k != "quiet"]
+    if unknown:
+        raise HTTPException(422, "Неизвестный тип уведомления.")
+    if body:
         with db() as c:
-            c.execute(f"UPDATE telegram_links SET {','.join(f'{k}=?' for k in values)} WHERE tenant_id=? AND user_id=?",
-                      (*values.values(), u["tenant_id"], u["user_id"]))
+            save_prefs(c, u["tenant_id"], u["user_id"], body)
     return status(u)
 
 

@@ -169,3 +169,46 @@
   color: var(--color-muted);
   font-size: var(--text-caption);
 }
+.acct-notify-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+.acct-notify-all {
+  display: flex;
+  gap: var(--space-4);
+}
+.acct-notify {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-16);
+}
+.acct-notify-group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.acct-notify-group legend {
+  padding: 0;
+  margin-bottom: var(--space-4);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+/* The group's grid gap owns the spacing between switches. */
+.acct-notify-group .custom-checkbox {
+  margin: 0;
+  height: auto;
+  text-align: left;
+  white-space: normal;
+}

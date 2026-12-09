@@ -140,11 +140,13 @@ function Report({ data, page }: { data: PublicStore; page: "finance" | "buyouts"
             <tbody>
               {products.map((p) => (
                 <tr key={p.id}>
-                  <td className="pubfin-product">
-                    {p.photo && <img src={p.photo} alt="" loading="lazy" />}
-                    <a className="pubfin-link" href={`https://uzum.uz/uz/product/item-${p.id}`} target="_blank" rel="noreferrer">
-                      {p.title}
-                    </a>
+                  <td className="pubfin-product-cell">
+                    <div className="pubfin-product">
+                      {p.photo && <img src={p.photo} alt="" loading="lazy" />}
+                      <a className="pubfin-link" href={`https://uzum.uz/uz/product/item-${p.id}`} target="_blank" rel="noreferrer">
+                        {p.title}
+                      </a>
+                    </div>
                   </td>
                   <td>{num(p.price)}</td>
                   <td>{num(p.full_price)}</td>

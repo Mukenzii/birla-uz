@@ -37,6 +37,9 @@ async def lifespan(app):
     if os.getenv("FALAQ_SCHEDULER","1")=="1":threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
     if os.getenv("FALAQ_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_TELEGRAM","1")!="0":
+        from . import telegram_reports
+        threading.Thread(target=telegram_reports.reporter,args=(stop,),daemon=True).start()
     yield
     stop.set()
 app=FastAPI(title="Falaq Analytics",lifespan=lifespan)

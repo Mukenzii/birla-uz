@@ -94,6 +94,9 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
             if col.split()[0] not in scols:
                 c.execute(f"ALTER TABLE sessions ADD COLUMN {col}")
         c.execute("UPDATE sessions SET sid=lower(hex(randomblob(8))) WHERE sid IS NULL")
+        # Telegram notification switches beyond the four original columns, as JSON {kind: bool, "quiet": bool}.
+        if "settings" not in {r[1] for r in c.execute("PRAGMA table_info(telegram_links)")}:
+            c.execute("ALTER TABLE telegram_links ADD COLUMN settings TEXT")
         cols = {r[1] for r in c.execute("PRAGMA table_info(connections)")}
         if "progress" not in cols:
             c.execute("ALTER TABLE connections ADD COLUMN progress TEXT")

@@ -767,11 +767,13 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
               <tbody>
                 {m.top_products.map((p) => (
                   <tr key={p.id}>
-                    <td className="cmp-product">
-                      {p.photo && <img src={p.photo} alt="" loading="lazy" />}
-                      <a className="cmp-link" href={productUrl(p.id)} target="_blank" rel="noreferrer">
-                        {p.title}
-                      </a>
+                    <td className="cmp-product-cell">
+                      <div className="cmp-product">
+                        {p.photo && <img src={p.photo} alt="" loading="lazy" />}
+                        <a className="cmp-link" href={productUrl(p.id)} target="_blank" rel="noreferrer">
+                          {p.title}
+                        </a>
+                      </div>
                     </td>
                     <td>{num(p.min_price)}</td>
                     <td>{num(p.full_price)}</td>

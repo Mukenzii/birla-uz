@@ -101,3 +101,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.pubfin-product-cell {
+  white-space: normal;
+}
+.pubfin-product .pubfin-link {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

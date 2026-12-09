@@ -66,7 +66,8 @@ def test_prefs_test_message_and_unlink(client, owner, bot):
     assert client.post("/api/birla/telegram/test").status_code == 409
     link(client, bot)
     r = client.patch("/api/birla/telegram/prefs", json={"stock": False})
-    assert r.json()["prefs"] == {"orders": True, "statuses": True, "stock": False, "sync": True}
+    prefs = r.json()["prefs"]
+    assert prefs["stock"] is False and all(v for k, v in prefs.items() if k != "stock")
     assert client.post("/api/birla/telegram/test").status_code == 200
     assert "Тестовое" in texts(bot)[-1]
     assert client.delete("/api/birla/telegram").json()["linked"] is False

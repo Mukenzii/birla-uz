@@ -3,6 +3,7 @@ import { LogOut } from "@/icons";
 import { Badge, Button, Card, Field, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
+import { CustomCheckbox } from "./ui/controls";
 import { api, ApiError } from "./api";
 import { useSession } from "./session";
 import { ROUTES, pathFor, type Page } from "./routes";
@@ -347,15 +348,12 @@ type TelegramState = {
   bot: string | null;
   linked: boolean;
   chat: string | null;
-  prefs: Record<TelegramPref, boolean>;
+  prefs: Record<string, boolean>;
+  quiet: boolean;
+  quiet_label: string;
+  kinds: { key: string; group: string; label: string }[];
+  groups: { key: string; label: string }[];
 };
-type TelegramPref = "orders" | "statuses" | "stock" | "sync";
-const TELEGRAM_PREFS: [TelegramPref, string][] = [
-  ["orders", "Новые заказы"],
-  ["statuses", "Выкупы, отмены и возвраты"],
-  ["stock", "Заканчивающиеся товары"],
-  ["sync", "Сбои синхронизации"],
-];
 
 function TelegramSection({ onLogout }: { onLogout: () => void }) {
   const [state, setState] = useState<TelegramState | null>(null);
@@ -412,10 +410,20 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
     run("unlink", async () => {
       setState(await api<TelegramState>("/api/birla/telegram", { method: "DELETE" }));
     });
-  const toggle = (key: TelegramPref, on: boolean) =>
-    run(key, async () => {
-      setState(await api<TelegramState>("/api/birla/telegram/prefs", { method: "PATCH", body: { [key]: on } }));
-    });
+  async function save(body: Record<string, boolean>) {
+    if (!state) return;
+    const before = state;
+    const { quiet, ...prefs } = body;
+    setState({ ...state, prefs: { ...state.prefs, ...prefs }, quiet: quiet ?? state.quiet });
+    setStatus(null);
+    try {
+      setState(await api<TelegramState>("/api/birla/telegram/prefs", { method: "PATCH", body }));
+    } catch (e) {
+      setState(before);
+      setStatus({ ok: false, text: message(e) });
+    }
+  }
+  const setAll = (on: boolean) => save(Object.fromEntries((state?.kinds ?? []).map((k) => [k.key, on])));
 
   const badge = !state ? null : !state.configured ? (
     <Badge tone="warning">Бот не настроен</Badge>
@@ -432,22 +440,36 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
             {state.chat}
             {state.bot ? ` · @${state.bot}` : ""}
           </p>
-          <div className="acct-prefs">
-            {TELEGRAM_PREFS.map(([key, label]) => (
-              <div className="acct-pref" key={key}>
-                <span>{label}</span>
-                <Segments
-                  label={label}
-                  value={state.prefs[key] ? "on" : "off"}
-                  items={[
-                    ["on", "Вкл"],
-                    ["off", "Выкл"],
-                  ]}
-                  onChange={(v) => toggle(key, v === "on")}
-                />
-              </div>
+          <div className="acct-notify-head">
+            <span>
+              Уведомления · {state.kinds.filter((k) => state.prefs[k.key]).length} из {state.kinds.length}
+            </span>
+            <span className="acct-notify-all">
+              <Button variant="ghost" onClick={() => setAll(true)}>
+                Включить все
+              </Button>
+              <Button variant="ghost" onClick={() => setAll(false)}>
+                Выключить все
+              </Button>
+            </span>
+          </div>
+          <div className="acct-notify">
+            {state.groups.map((g) => (
+              <fieldset className="acct-notify-group" key={g.key}>
+                <legend>{g.label}</legend>
+                {state.kinds
+                  .filter((k) => k.group === g.key)
+                  .map((k) => (
+                    <CustomCheckbox key={k.key} checked={!!state.prefs[k.key]} onChange={(on) => save({ [k.key]: on })}>
+                      {k.label}
+                    </CustomCheckbox>
+                  ))}
+              </fieldset>
             ))}
           </div>
+          <CustomCheckbox checked={state.quiet} onChange={(on) => save({ quiet: on })}>
+            {state.quiet_label}
+          </CustomCheckbox>
           <div className="acct-actions">
             <Button variant="outline" onClick={test} loading={busy === "test"}>
               Тестовое сообщение

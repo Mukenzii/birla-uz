@@ -330,7 +330,7 @@ def run_sync(connection_id):
         fbs=result[4] if len(result)>4 else {"rows":[],"shops":[]}
         report("saving",len(shops)-1,len(orders),len(orders),force=True)
         with db() as c:
-            before=telegram_bot.order_snapshot(c,tenant)
+            before=telegram_bot.snapshot(c,tenant)
             for shop in shops:
                 sid=str(shop["id"])
                 existing=c.execute("SELECT connection_id FROM stores WHERE tenant_id=? AND id=?",(tenant,sid)).fetchone()

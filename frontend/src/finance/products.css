@@ -225,10 +225,35 @@
   font-size: var(--text-caption);
   font-weight: var(--weight-regular);
 }
+/* The flex box sits inside the <td>: a flex <td> stops being a table cell and its text spills into the next row. */
+.prd-product.product-cell {
+  min-width: 16rem;
+  max-width: 22rem;
+}
 .prd-photo-cell {
   display: flex;
   align-items: center;
   gap: var(--space-12);
+}
+.prd-title.ui-button strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.prd-photo-cell small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+.prd-category {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 .prd-photo-cell > span:last-child {
   display: grid;
