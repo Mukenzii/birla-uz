@@ -64,7 +64,7 @@ def test_cooldown_survives_restart_and_toggle_then_success(client, owner, monkey
         c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)",
                   (tenant, "product", "old", "shop", "2026-12-01", json.dumps({"sku": "old", "stock": 5})))
     calls = []
-    def collect(_, report=None):
+    def collect(_, report=None, days=90):
         calls.append(1)
         if report:
             report("shops", force=True)
@@ -97,7 +97,7 @@ def test_cooldown_survives_restart_and_toggle_then_success(client, owner, monkey
     with db() as c:
         assert c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 1
     clock[0] = until + 1
-    monkeypatch.setattr("backend.uzum.collect", lambda _, report=None: ([], [], [], []))
+    monkeypatch.setattr("backend.uzum.collect", lambda _, report=None, days=90: ([], [], [], []))
     assert client.post("/api/connections/limited/sync").status_code == 200
     with db() as c:
         row = c.execute("SELECT * FROM connections WHERE id='limited'").fetchone()
@@ -123,7 +123,7 @@ def test_failed_import_preserves_data(client,owner,monkeypatch):
     with db() as c:
         c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES(?,?,?,?)",("c",t,"Test",cipher().encrypt(b"not-real").decode()))
         c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)",(t,"product","s","shop","2026-12-01",json.dumps({"sku":"s","title":"Existing","store_id":"shop","stock":5})))
-    def fail(s,report=None):raise ImportFailure("incomplete pages")
+    def fail(s,report=None,days=90):raise ImportFailure("incomplete pages")
     monkeypatch.setattr("backend.uzum.collect",fail)
     run_sync("c")
     with db() as c:
@@ -137,7 +137,7 @@ def test_successful_sync_adopts_csv_store_and_keeps_each_sku(client,owner,monkey
         c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES(?,?,?,?)",("c",t,"Test",cipher().encrypt(b"not-real").decode()))
         c.execute("INSERT INTO stores VALUES(?,?,?,?)",("shop",t,None,"Imported"))
     items=[{"sku":f"shop:{i}","title":"Same book","store_id":"shop","stock":i} for i in (1,2,3)]
-    monkeypatch.setattr("backend.uzum.collect",lambda s,report=None:([{"id":"shop","name":"Live"}],items,[],[]))
+    monkeypatch.setattr("backend.uzum.collect",lambda s,report=None,days=90:([{"id":"shop","name":"Live"}],items,[],[]))
     run_sync("c")
     with db() as c:
         assert c.execute("SELECT connection_id FROM stores").fetchone()[0]=="c"
@@ -186,3 +186,69 @@ def test_restart_releases_stuck_sync(client,owner):
     with db() as c:
         assert c.execute("SELECT state,next_run FROM connections").fetchone()[:]==("pending",0)
         assert c.execute("SELECT state FROM jobs").fetchone()[0]=="error"
+
+def test_429_logs_uzum_reason_without_key(caplog):
+    import logging
+    def handler(request):
+        return httpx.Response(429, text='{"message":"limit"}', headers={"X-RateLimit-Limit-Per-Day": "1000"})
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        with httpx.Client(transport=httpx.MockTransport(handler), headers={"Authorization": "super-secret-key"}) as c:
+            with pytest.raises(RateLimited):get(c, "/v1/shops")
+    assert "limit-per-day" in caplog.text.lower() and "limit" in caplog.text and "super-secret-key" not in caplog.text
+
+def test_requests_are_spaced_to_uzum_replenish_rate(monkeypatch):
+    clock = [100.0]; slept = []
+    monkeypatch.setattr("backend.uzum.time.monotonic", lambda: clock[0])
+    def sleep(s): slept.append(round(s, 3)); clock[0] += s
+    monkeypatch.setattr("backend.uzum.time.sleep", sleep)
+    handler = lambda r: httpx.Response(200, json={"ok": 1}, headers={"X-RateLimit-Replenish-Rate": "2"})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:
+        for _ in range(3): get(c, "/x")
+    assert slept == [0.625, 0.625]  # 2 per second with a 25% margin
+
+def test_per_second_429_retries_in_place_instead_of_waiting_15_minutes(monkeypatch):
+    clock = [100.0]; calls = []
+    monkeypatch.setattr("backend.uzum.time.monotonic", lambda: clock[0])
+    monkeypatch.setattr("backend.uzum.time.sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    burst = {"X-RateLimit-Remaining": "0", "X-RateLimit-Burst-Capacity": "2", "X-RateLimit-Replenish-Rate": "2"}
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429 if len(calls) < 3 else 200, json={"ok": 1}, headers=burst)
+    with httpx.Client(transport=httpx.MockTransport(handler)) as c:assert get(c, "/x") == {"ok": 1}
+    assert len(calls) == 3
+    always = lambda r: httpx.Response(429, headers=burst)
+    with httpx.Client(transport=httpx.MockTransport(always)) as c:
+        with pytest.raises(RateLimited):get(c, "/x")
+
+def test_recent_window_between_full_refreshes(client, owner, monkeypatch):
+    t = owner["tenant_id"]
+    with db() as c:
+        c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES('c',?,'T',?)", (t, cipher().encrypt(b"x").decode()))
+    asked = []
+    def collect(_, report=None, days=90):
+        asked.append(days);return [], [], [], []
+    monkeypatch.setattr("backend.uzum.collect", collect)
+    run_sync("c")  # first sync: full
+    run_sync("c")  # right after: recent days only
+    with db() as c:c.execute("UPDATE connections SET last_full=?", (time.time() - 25 * 3600,))
+    run_sync("c")  # a day later: full again
+    assert asked == [90, 14, 90]
+    with db() as c:
+        assert [r[0] for r in c.execute("SELECT message FROM jobs ORDER BY started_at")][-1].endswith("90 kun")
+
+def test_expenses_are_read_in_windows_under_uzum_page_cap(monkeypatch):
+    from backend.uzum import collect
+    windows = []
+    def fake_get(client, path, params=None):
+        if path == "/v1/shops": return [{"id": 1, "name": "Live"}]
+        if "product" in path: return {"productList": [], "totalProductsAmount": 0}
+        if "orders" in path: return {"orderItems": [], "totalElements": 0}
+        windows.append((params["dateFrom"], params["dateTo"]))
+        # The same payment can sit on a window edge: it must be kept once.
+        return {"payload": {"payments": [{"id": 7, "shopId": 1, "status": "CONFIRMED", "paymentPrice": 500,
+                                           "dateCreated": 1796700000000, "source": "Логистика"}]}}
+    monkeypatch.setattr("backend.uzum.get", fake_get)
+    shops, products, orders, expenses = collect("x", days=90)
+    assert len(windows) == 9 and all(b - a < 10 * 86400000 + 3600000 for a, b in windows)
+    assert all(windows[k][1] + 1 == windows[k + 1][0] for k in range(8))
+    assert len(expenses) == 1 and expenses[0]["amount"] == 500

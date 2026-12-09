@@ -1,4 +1,4 @@
-import json, time, uuid, sqlite3
+import json, time, uuid, sqlite3, logging
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from collections import defaultdict
@@ -12,6 +12,36 @@ class ImportFailure(Exception):pass
 
 RATE_LIMIT_MESSAGE = "Uzum временно ограничил частоту запросов. Синхронизация повторится автоматически после паузы."
 DEFAULT_RATE_LIMIT_DELAY = 15 * 60
+# Uzum rate-limits each key with a token bucket: X-RateLimit-Replenish-Rate
+# tokens per second, X-RateLimit-Burst-Capacity at most (2 and 2 as of Dec 2026).
+# Space requests to stay under it, and fetch the full 90 days only once a day;
+# between full refreshes only recent days are re-read.
+DEFAULT_RATE = 2.0
+RATE_MARGIN = 1.25
+BURST_RETRIES = 3
+FULL_DAYS = 90
+RECENT_DAYS = 14
+# /v1/finance/expenses has no total and repeats rows after 2 000 (page 20), so
+# it is read in date windows small enough to stay under that.
+EXPENSE_WINDOW_DAYS = 10
+FULL_EVERY = 24 * 3600
+log = logging.getLogger("uvicorn.error")
+LAST_LIMITS = {}
+
+def limit_headers(headers):
+    return {k: v for k, v in headers.items() if "ratelimit" in k.lower() or k.lower() == "retry-after"}
+
+def header_rate(headers):
+    try: rate = float(headers.get("X-RateLimit-Replenish-Rate"))
+    except (TypeError, ValueError): return None
+    return rate if 0 < rate < 1000 else None
+
+def pace(client):
+    """Wait so this client sends at most the key's replenish rate (with a margin)."""
+    now = time.monotonic()
+    wait = getattr(client, "_birla_next", 0) - now
+    if wait > 0: time.sleep(wait); now += wait
+    client._birla_next = now + RATE_MARGIN / getattr(client, "_birla_rate", DEFAULT_RATE)
 
 class RateLimited(ImportFailure):
     def __init__(self, retry_until):
@@ -43,14 +73,26 @@ def retry_deadline(value, now=None):
     return now + DEFAULT_RATE_LIMIT_DELAY
 
 def get(client,path,params=None):
-    for attempt in range(4):
+    bursts=0
+    for attempt in range(4+BURST_RETRIES):
+        pace(client)
         r=client.get(BASE+path,params=params)
+        limits=limit_headers(r.headers)
+        if limits:LAST_LIMITS.clear();LAST_LIMITS.update(limits)
+        rate=header_rate(r.headers)
+        if rate:client._birla_rate=rate
         if r.status_code == 429:
+            # Server log only: the reason Uzum gave, never the key or the user-facing error.
+            log.warning("Uzum 429 on %s · limits=%s · body=%s", path, limits or "none", r.text[:300].replace("\n"," "))
+            # A per-second bucket refills in about a second: slow down and retry
+            # in place. Only a Retry-After (or repeated refusals) defers the sync.
+            if rate and not r.headers.get("Retry-After") and bursts<BURST_RETRIES:
+                bursts+=1;client._birla_next=time.monotonic()+RATE_MARGIN*(bursts+1)/rate;continue
             # Return control to the scheduler instead of occupying the worker or
             # sending another request before Uzum's cooldown has ended.
             raise RateLimited(retry_deadline(r.headers.get("Retry-After")))
         if r.status_code in (500,502,503,504):
-            if attempt==3:raise ImportFailure(f"Uzum HTTP {r.status_code}. Keyinroq qayta uriniladi.")
+            if attempt-bursts>=3:raise ImportFailure(f"Uzum HTTP {r.status_code}. Keyinroq qayta uriniladi.")
             try:delay=min(30,max(1,float(r.headers.get("Retry-After",2**attempt))))
             except ValueError:delay=2**attempt
             time.sleep(delay);continue
@@ -71,7 +113,10 @@ def pages(client,path,params,key,total_key=None,on_page=None):
         if not isinstance(items,list):raise ImportFailure("Kutilmagan javob: oldingi ma’lumot saqlanadi.")
         for item in items:
             ident=str(item.get("id",item.get("productId","")))
-            if not ident or ident in seen:raise ImportFailure("Takror yoki ID’siz sahifa: import to‘xtatildi.")
+            if not ident or ident in seen:
+                log.warning("Uzum page check failed on %s page %s · %s id=%s · rows so far %s · total %s",
+                            path,page,"repeated" if ident else "missing",ident or "-",len(rows),body.get(total_key) if total_key else "-")
+                raise ImportFailure("Takror yoki ID’siz sahifa: import to‘xtatildi.")
             seen.add(ident)
         rows.extend(items)
         if total_key:
@@ -107,7 +152,7 @@ class Progress:
         state={"stage":stage,"shop":shop+1,"shops":self.shops,"done":done,"total":total,"percent":round(percent,1),"at":stamp()}
         with db() as c:c.execute("UPDATE connections SET progress=? WHERE id=?",(json.dumps(state),self.cid))
 
-def collect(secret,report=None):
+def collect(secret,report=None,days=FULL_DAYS):
     report=report or (lambda *a,**k:None)
     with httpx.Client(headers={"Authorization":secret,"Accept":"application/json"},timeout=30,follow_redirects=False) as client:
         shops=get(client,"/v1/shops")
@@ -126,7 +171,7 @@ def collect(secret,report=None):
                     products.append({"sku":sku,"store_id":sid,"title":p.get("title") or s.get("productTitle") or sku,
                       "category":p.get("category") or "Boshqa","price":s.get("price"),"stock":s.get("quantityFbs"),
                       "fbo":s.get("quantityActive"),"barcode":str(s.get("barcode","")),"source":"uzum","observed_at":stamp()})
-            start=datetime.combine(today()-timedelta(days=89),datetime.min.time(),TZ)
+            start=datetime.combine(today()-timedelta(days=days-1),datetime.min.time(),TZ)
             end=datetime.combine(today()+timedelta(days=1),datetime.min.time(),TZ)
             params={"shopIds":sid,"dateFrom":int(start.timestamp()*1000),"dateTo":int(end.timestamp()*1000)-1}
             for r in pages(client,"/v1/finance/orders",{**params,"group":"false"},"orderItems","totalElements",
@@ -145,13 +190,21 @@ def collect(secret,report=None):
                  "logistics":r.get("logisticDeliveryFee") or 0,"status":r.get("status","UNKNOWN"),
                  "financial_complete":r.get("commission") is not None and r.get("logisticDeliveryFee") is not None,
                  "source":"uzum","sku_mapped":len(candidates)==1})
-            for r in pages(client,"/v1/finance/expenses",params,"payments",on_page=lambda d,t:report("expenses",i,d,t)):
+            got=set();cursor=start
+            while cursor<end:
+              upto=min(end,cursor+timedelta(days=EXPENSE_WINDOW_DAYS))
+              window={"shopIds":sid,"dateFrom":int(cursor.timestamp()*1000),"dateTo":int(upto.timestamp()*1000)-1}
+              cursor=upto
+              for r in pages(client,"/v1/finance/expenses",window,"payments",on_page=lambda d,t:report("expenses",i,len(got)+d,None)):
+                if str(r.get("id")) in got:continue
+                got.add(str(r.get("id")))
                 if str(r.get("shopId"))!=sid:raise ImportFailure("Xarajat do‘koni mos emas.")
                 if r.get("status") not in ("CONFIRMED","REFUNDED"):continue
                 amount=abs(int(r["paymentPrice"]))
                 if r.get("type")=="INCOME" or r["status"]=="REFUNDED":amount=-amount
                 expenses.append({"id":"uzum:"+sid+":"+str(r["id"]),"store_id":sid,"day":day(r.get("dateService") or r["dateCreated"]),
                  "amount":amount,"category":r.get("source") or "Uzum","note":r.get("name",""),"source":"uzum"})
+        if LAST_LIMITS:log.info("Uzum sync finished · %s days · limits=%s",days,dict(LAST_LIMITS))
         return shops,products,orders,expenses
 
 def run_sync(connection_id):
@@ -167,7 +220,9 @@ def run_sync(connection_id):
     tenant=conn["tenant_id"]
     try:
         report=Progress(connection_id)
-        shops,products,orders,expenses=collect(cipher().decrypt(conn["secret"].encode()).decode(),report)
+        full=not conn["last_success"] or time.time()-(conn["last_full"] or 0)>=FULL_EVERY
+        days=FULL_DAYS if full else RECENT_DAYS
+        shops,products,orders,expenses=collect(cipher().decrypt(conn["secret"].encode()).decode(),report,days)
         report("saving",len(shops)-1,len(orders),len(orders),force=True)
         with db() as c:
             for shop in shops:
@@ -178,14 +233,15 @@ def run_sync(connection_id):
             oldids=[r[0] for r in c.execute("SELECT id FROM stores WHERE tenant_id=? AND connection_id=?",(tenant,connection_id))]
             for sid in oldids:
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='product' AND store_id=?",(tenant,sid))
-                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='order' AND store_id=? AND day>=?",(tenant,sid,(today()-timedelta(days=89)).isoformat()))
-                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='expense' AND store_id=? AND id LIKE 'uzum:%' AND day>=?",(tenant,sid,(today()-timedelta(days=89)).isoformat()))
+                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='order' AND store_id=? AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
+                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='expense' AND store_id=? AND id LIKE 'uzum:%' AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
             for kind,items in [("product",products),("order",orders),("expense",expenses)]:
                 for row in items:
                     rid=row.get("id",row.get("sku"))
                     c.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?)",(tenant,kind,rid,row["store_id"],row.get("day",today().isoformat()),json.dumps(row)))
             c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL,progress=NULL,retry_until=0 WHERE id=?",(stamp(),connection_id))
-            c.execute("UPDATE jobs SET state='done',finished_at=?,message=? WHERE id=?",(stamp(),f"{len(products)} SKU · {len(orders)} buyurtma satri · 90 kun",jid))
+            if full:c.execute("UPDATE connections SET last_full=? WHERE id=?",(time.time(),connection_id))
+            c.execute("UPDATE jobs SET state='done',finished_at=?,message=? WHERE id=?",(stamp(),f"{len(products)} SKU · {len(orders)} buyurtma satri · {days} kun",jid))
     except RateLimited as e:
         with db() as c:
             c.execute("UPDATE connections SET state='waiting',error=?,progress=NULL,retry_until=?,next_run=? WHERE id=?",

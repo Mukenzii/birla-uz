@@ -91,6 +91,8 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
         columns = {row[1] for row in c.execute("PRAGMA table_info(connections)")}
         if "retry_until" not in columns:
             c.execute("ALTER TABLE connections ADD COLUMN retry_until REAL NOT NULL DEFAULT 0")
+        if "last_full" not in columns:
+            c.execute("ALTER TABLE connections ADD COLUMN last_full REAL NOT NULL DEFAULT 0")
         c.execute("""UPDATE connections SET state='waiting',retry_until=MAX(COALESCE(next_run,0),?),
                      error='Uzum временно ограничил частоту запросов. Синхронизация повторится автоматически после паузы.'
                      WHERE state='error' AND error LIKE 'Uzum HTTP 429.%'""", (time.time(),))
