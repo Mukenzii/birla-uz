@@ -5,11 +5,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
+/** Report builders translate through ./i18n; here they keep the Russian source text. */
+const I18N = { t: (s) => s, formatMessage: (key, ...v) => key.replace(/\{(\d+)\}/g, (_, i) => String(v[Number(i)])) };
 function load(name) {
   const module = { exports: {} };
   const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, name + '.ts'), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  vm.runInNewContext(source, { module, exports: module.exports, require, Math, Number, TextEncoder, Uint8Array, Uint32Array, DataView, ArrayBuffer, Date, JSON, Map, Set, String, Object, Array });
+  vm.runInNewContext(source, { module, exports: module.exports, require: (n) => (n === './i18n' ? I18N : require(n)), Math, Number, TextEncoder, Uint8Array, Uint32Array, DataView, ArrayBuffer, Date, JSON, Map, Set, String, Object, Array });
   return module.exports;
 }
 const x = load('xlsx');

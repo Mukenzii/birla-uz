@@ -1,3 +1,4 @@
+import { formatMessage } from "./i18n";
 import AdminApp from "./admin";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { getLocale } from "./locale";
@@ -80,7 +81,7 @@ import { StoreSelect, DatePicker } from "./controls";
 import "./style.css";
 import BuyoutsPage from "./buyouts";
 import CompetitorsPage from "./competitors";
-import { SessionRoot, useSession, DataStatus } from "./session";
+import { SessionRoot, useSession, DataStatus, SyncBanner } from "./session";
 import PublicFinance from "./public-finance";
 
 import { ROUTES, pageFromLocation, pathFor, type Page } from "./routes";
@@ -131,6 +132,30 @@ const weekday = (date: string) =>
 function PayoutBaseBar({ payload, ...props }: React.ComponentProps<typeof Rectangle> & { payload?: { estimated: number } }) {
   return <Rectangle {...props} stroke="none" radius={(payload?.estimated ?? 0) > 0 ? 0 : [5, 5, 0, 0]} />;
 }
+/** «Наверх» only on pages taller than two screens; short pages end with their last card. */
+function BackToTop({ page }: { page: string }) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const check = () => setLong(document.documentElement.scrollHeight > window.innerHeight * 2);
+    check();
+    const watch = new ResizeObserver(check);
+    watch.observe(document.body);
+    window.addEventListener("resize", check);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", check);
+    };
+  }, [page]);
+  if (!long) return null;
+  return (
+    <div className="back-to-top">
+      <Button className="text-button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+        {translate("Наверх ↑")}
+      </Button>
+    </div>
+  );
+}
+
 function App() {
   const language = useLanguage();
   const [menuMode, setMenuMode] = useState<"expanded" | "compact">(() => {
@@ -288,10 +313,10 @@ function App() {
     downloadXlsx(
       [
         tableSheet({
-          name: tab === "sales" ? "Продажи" : "Расходы",
-          title: tab === "sales" ? "Birla · Продажи" : "Birla · Расходы",
-          meta: [["Дата", TODAY], ["Строк", body.length]],
-          head: head.map(String),
+          name: tab === "sales" ? translate("Продажи") : translate("Расходы"),
+          title: tab === "sales" ? translate("Birla · Продажи") : translate("Birla · Расходы"),
+          meta: [[translate("Дата"), TODAY], [translate("Строк"), body.length]],
+          head: head.map((h) => translate(String(h))),
           rows: body,
           money: tab === "sales" ? [5, 6] : [5],
         }),
@@ -315,8 +340,8 @@ function App() {
         <a
           className="brand-home"
           href="/overview"
-          aria-label="Birla — на главную"
-          title="На главную"
+          aria-label={translate("Birla — на главную")}
+          title={translate("На главную")}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
             e.preventDefault();
@@ -332,7 +357,7 @@ function App() {
           return (
             <React.Fragment key={r.page}>
               {r.dividerBefore && <div className="nav-divider" />}
-              {r.section && <div className="nav-section">{r.section}</div>}
+              {r.section && <div className="nav-section">{translate(r.section)}</div>}
               <Button
                 className={page === r.page ? "selected" : ""}
                 aria-current={page === r.page ? "page" : undefined}
@@ -447,8 +472,9 @@ function App() {
                   <Heading level={1}>{translate("Финансы")}</Heading>
                   <p>{translate("Продажи, комиссии и оплата услуг — в одном месте")}</p>
                 </div>
-                <DataStatus />
+                <DataStatus banner />
               </div>
+              <SyncBanner />
               <div className="toolbar">
                 <Button
                   className="outline"
@@ -486,7 +512,7 @@ function App() {
                 <Metric
                   label={translate("За 14 дней")}
                   value={millions(total)}
-                  note={translate("В том числе оценка: " + millions(estimate))}
+                  note={formatMessage("В том числе оценка: {0}", millions(estimate))}
                 />
                 <Metric
                   label={translate("Самый денежный день")}
@@ -501,15 +527,10 @@ function App() {
                   label={translate("Заказы в пути")}
                   value={millions(transit.amount)}
                   note={
-                    translate(transit.units +
-                    " товаров" +
-                    (transit.buyout === null
-                      ? ""
-                      : " · выкуп " +
-                        new Intl.NumberFormat(getLocale(), {
-                          maximumFractionDigits: 0,
-                        }).format(transit.buyout) +
-                        "%"))
+                    transit.buyout === null
+                      ? formatMessage("{0} товаров", transit.units)
+                      : formatMessage("{0} товаров · выкуп {1}%", transit.units,
+                          new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(transit.buyout))
                   }
                 />
               </div>
@@ -526,13 +547,8 @@ function App() {
                 className="chart"
                 role="img"
                 aria-label={
-                  translate("График выплат с " +
-                  shortDate(forecast[0].date) +
-                  " по " +
-                  shortDate(forecast[forecast.length - 1].date) +
-                  ". Всего " +
-                  millions(total) +
-                  ". Подробные значения доступны в таблице под графиком.")
+                  formatMessage("График выплат с {0} по {1}. Всего {2}. Подробные значения доступны в таблице под графиком.",
+                    shortDate(forecast[0].date), shortDate(forecast[forecast.length - 1].date), millions(total))
                 }
               >
                 <BirlaChart variant="bar-stacked"
@@ -792,8 +808,7 @@ function App() {
                   </span>
                   <span>
                     {translate(tab === "sales"
-                      ? "Только возвраты: " +
-                        (filter.returns ? "вкл." : "выкл.")
+                      ? formatMessage("Только возвраты: {0}", filter.returns ? "вкл." : "выкл.")
                       : filter.source === "Все"
                         ? "Все источники оплаты"
                         : filter.source)}
@@ -814,18 +829,7 @@ function App() {
             </Card>
           </>
         )}
-        <footer className="page-footer">
-          <span>Birla</span>
-          <span>
-            {translate(live
-              ? "Uzum Seller API · данные магазина"
-              : "Демонстрационные данные · не финансовый отчёт")}
-          </span>
-          <Button
-            className="text-button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          >{translate("Наверх ↑")}</Button>
-        </footer>
+        <BackToTop page={page} />
       </main>
       <FilterDialog
         open={filterOpen}

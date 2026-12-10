@@ -1,3 +1,5 @@
+import { t as translate } from "./i18n";
+import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw, Search, Truck } from "@/icons";
 import { api, ApiError } from "./api";
@@ -87,7 +89,7 @@ export default function FbsPage() {
     const counts = new Map<string, number>();
     for (const o of byScheme) counts.set(o.group, (counts.get(o.group) ?? 0) + 1);
     return [
-      ["all", `Все · ${byScheme.length}`] as const,
+      ["all", formatMessage("Все · {0}", byScheme.length)] as const,
       ...(data?.groups ?? []).map((g) => [g.group, `${g.group} · ${counts.get(g.group) ?? 0}`] as const),
     ];
   }, [data, byScheme]);
@@ -109,12 +111,12 @@ export default function FbsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>FBS/DBS заказы</Heading>
-            {data?.ready && <p>{money(data.total)} заказов</p>}
+            <Heading level={1}>{translate("FBS/DBS заказы")}</Heading>
+            {data?.ready && <p>{money(data.total)} {translate(" заказов")}</p>}
           </div>
           <div className="fbs-inline">
             <Segments<Scheme>
-              label="Схема"
+              label={translate("Схема")}
               value={scheme}
               onChange={(v) => { setScheme(v); reset(); }}
               items={[
@@ -125,8 +127,7 @@ export default function FbsPage() {
             />
             <Button variant="outline" loading={loading} onClick={() => setTick((n) => n + 1)}>
               {!loading && <RefreshCw aria-hidden="true" />}
-              Обновить
-            </Button>
+              {translate("Обновить")}</Button>
           </div>
         </div>
       </Card>
@@ -134,27 +135,27 @@ export default function FbsPage() {
       {error && (
         <Card className="fbs-state">
           <AlertCircle aria-hidden="true" />
-          <span>{error}</span>
+          <span>{translate(error)}</span>
         </Card>
       )}
-      {!data && !error && <Card className="fbs-state" aria-busy="true">Загрузка…</Card>}
+      {!data && !error && <Card className="fbs-state" aria-busy="true">{translate("Загрузка…")}</Card>}
 
       {data && !data.ready && (
         <Card className="fbs-empty">
           <Truck aria-hidden="true" />
-          <Badge>Заказы появятся после синхронизации</Badge>
+          <Badge>{translate("Заказы появятся после синхронизации")}</Badge>
         </Card>
       )}
 
       {data?.ready && (
         <Card className="fbs-card">
           <div className="fbs-card-head">
-            <Segments<string> label="Статус" value={tab} items={tabs} onChange={(v) => { setTab(v); reset(); }} />
+            <Segments<string> label={translate("Статус")} value={tab} items={tabs} onChange={(v) => { setTab(v); reset(); }} />
             <div className="fbs-search">
               <Search aria-hidden="true" />
               <Input
-                aria-label="Поиск по заказу или товару"
-                placeholder="Номер заказа или товар"
+                aria-label={translate("Поиск по заказу или товару")}
+                placeholder={translate("Номер заказа или товар")}
                 value={query}
                 onChange={(e) => { setQuery(e.target.value); reset(); }}
               />
@@ -164,7 +165,7 @@ export default function FbsPage() {
             <table className="fbs-table">
               <thead>
                 <tr>
-                  <th>Заказ</th><th>Создан</th><th>Товары</th><th>Шт.</th><th>Сумма, сум</th><th>Сроки</th><th>Статус</th><th>Накладная</th>
+                  <th>{translate("Заказ")}</th><th>{translate("Создан")}</th><th>{translate("Товары")}</th><th>{translate("Шт.")}</th><th>{translate("Сумма, сум")}</th><th>{translate("Сроки")}</th><th>{translate("Статус")}</th><th>{translate("Накладная")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -193,8 +194,8 @@ export default function FbsPage() {
                         <td>{money(o.price)}</td>
                         <td>
                           <div className="fbs-stack">
-                            <Deadline label="Принять до" at={o.accept_until} live={live && o.group === "Новые"} />
-                            <Deadline label="Доставить до" at={o.deliver_until} live={live} />
+                            <Deadline label={translate("Принять до")} at={o.accept_until} live={live && o.group === "Новые"} />
+                            <Deadline label={translate("Доставить до")} at={o.deliver_until} live={live} />
                             {!o.accept_until && !o.deliver_until && "—"}
                           </div>
                         </td>
@@ -213,9 +214,9 @@ export default function FbsPage() {
             </table>
           </div>
           <div className="fbs-pager">
-            <span>{filtered.length ? `${current * PAGE + 1}–${Math.min(filtered.length, current * PAGE + PAGE)} из ${filtered.length}` : "0"}</span>
-            <Button variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>Назад</Button>
-            <Button variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Вперёд</Button>
+            <span>{filtered.length ? formatMessage("{0}–{1} из {2}", current * PAGE + 1, Math.min(filtered.length, current * PAGE + PAGE), filtered.length) : "0"}</span>
+            <Button variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>{translate("Назад")}</Button>
+            <Button variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>{translate("Вперёд")}</Button>
           </div>
         </Card>
       )}

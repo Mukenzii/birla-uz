@@ -138,8 +138,8 @@ export function Trend({
     metric === "margin"
       ? percent(n)
       : metric === "units"
-        ? money(n) + " шт."
-        : money(n) + " сум";
+        ? formatMessage("{0} шт.", money(n))
+        : formatMessage("{0} сум", money(n));
   const hasGaps = data.some(
     (d) => d.current === null || (compare && d.previous === null),
   );
@@ -361,7 +361,7 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
           </div>
           <div className="buy-flow-total">
             <span>{translate("Чистая прибыль")}</span>
-            <strong>{translate(t.missing ? "—" : money(t.profit) + " сум")}</strong>
+            <strong>{t.missing ? "—" : formatMessage("{0} сум", money(t.profit))}</strong>
           </div>
         </div>
         <p className="buy-note">{translate("Выплата — ещё не прибыль. Себестоимость и налог учитываются отдельно.")}</p>

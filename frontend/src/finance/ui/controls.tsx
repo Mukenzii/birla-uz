@@ -1,3 +1,4 @@
+import { formatMessage } from "../i18n";
 import { getLocale } from "../locale";
 import { t as translate } from "../i18n";
 import { Button, Heading } from "./primitives";
@@ -128,7 +129,7 @@ export function DatePicker({
         align="start"
         sideOffset={8}
         collisionPadding={12}
-        aria-label={translate(label + " — календарь")}
+        aria-label={formatMessage("{0} — календарь", label)}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           grid.current

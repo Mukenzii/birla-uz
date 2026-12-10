@@ -68,7 +68,8 @@ async def guards(request,call_next):
         if int(request.headers.get("content-length","0"))>3_000_000:return JSONResponse({"detail":"Fayl juda katta."},413)
         if request.method not in ("GET","HEAD","OPTIONS"):
             origin=request.headers.get("origin")
-            default="http://127.0.0.1:8877" if os.getenv("FALAQ_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178"
+            # Locally the app is opened as either 127.0.0.1 or localhost; both are the same machine.
+            default="http://127.0.0.1:8877" if os.getenv("FALAQ_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178,http://localhost:8877,http://localhost:5178"
             allowed={o.strip() for o in os.getenv("FALAQ_ORIGIN",default).split(",") if o.strip()}
             if origin and origin not in allowed:return JSONResponse({"detail":"Origin rad etildi."},403)
             if request.headers.get("x-falaq-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)

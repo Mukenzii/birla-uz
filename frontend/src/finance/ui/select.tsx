@@ -31,7 +31,7 @@ export function Select({
         <Button
           disabled={disabled}
           className={`store-trigger ${className}`}
-          aria-label={translate(`${label}: ${selected}`)}
+          aria-label={`${translate(label)}: ${translate(selected)}`}
         >
           {translate(icon)}
           <span>{translate(displayValue || selected)}</span>

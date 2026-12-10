@@ -4,7 +4,7 @@ import { t as translate } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "@/icons";
 import { api, canSyncConnection, type SyncProgress } from "./api";
-import { DataStatus, SyncMeter, useSession } from "./session";
+import { DataStatus, SyncBanner, SyncMeter, useSession } from "./session";
 import { SHOPS } from "./data";
 import { PublicStoreStatus, StorePicker, usePublicStore } from "./public-store";
 import { Modal } from "./ui/dialog";
@@ -60,8 +60,9 @@ export default function StoresPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <Heading level={1}>{translate("Магазины")}</Heading>
-          <DataStatus />
+          <DataStatus banner />
         </div>
+        <SyncBanner />
       </Card>
       <PublicStoreCard />
       {live ? <Connections /> : <DemoConnections />}

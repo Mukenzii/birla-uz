@@ -837,7 +837,7 @@ button.ui-button.buy-warning-close[data-variant="text"]:active {
   }
   .sidebar,
   .topbar,
-  .page-footer,
+  .back-to-top,
   .skip-link,
   .modal {
     display: none !important;

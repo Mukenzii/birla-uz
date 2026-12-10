@@ -1047,16 +1047,12 @@ tbody tr:hover {
   font-size: var(--text-label);
   color: var(--muted);
 }
-.page-footer {
+.back-to-top {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
-  font-size: var(--text-caption);
-  color: var(--muted);
+  justify-content: flex-end;
   padding: 0 var(--space-4) var(--space-24);
 }
-.page-footer .text-button {
+.back-to-top .text-button {
   font-size: var(--text-caption);
 }
 .modal {
@@ -1519,14 +1515,6 @@ tbody tr:hover {
   .search-row > span {
     font-size: var(--text-caption);
     white-space: nowrap;
-  }
-  .page-footer {
-    flex-wrap: wrap;
-    font-size: var(--text-caption);
-  }
-  .page-footer > span:nth-child(2) {
-    order: 3;
-    flex-basis: 100%;
   }
   .table-bottom {
     flex-wrap: wrap;

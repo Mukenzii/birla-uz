@@ -1,3 +1,5 @@
+import { t as translate } from "./i18n";
+import { formatMessage } from "./i18n";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Layers, Search, SlidersHorizontal } from "@/icons";
 import { api } from "./api";
@@ -68,19 +70,19 @@ export default function MarketShopsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Магазины рынка</Heading>
-            <p>Uzum · оценка оборота по публичным данным</p>
+            <Heading level={1}>{translate("Магазины рынка")}</Heading>
+            <p>{translate("Uzum · оценка оборота по публичным данным")}</p>
           </div>
-          {data && <Badge>{num(data.total)} магазинов</Badge>}
+          {data && <Badge>{num(data.total)} {translate(" магазинов")}</Badge>}
         </div>
       </Card>
 
       {t && (
-        <section className="ui-metric-grid" aria-label="Итоги по магазинам">
-          <MetricCard name="Магазинов" value={num(t.shops)} note={`${num(t.official)} официальных`} />
-          <MetricCard name="Оборот рынка ≈/мес" value={compact(t.monthly_revenue)} unit="сум" note={`оценка по ${num(t.with_estimate)} магазинам`} />
-          <MetricCard name="Средний оборот ≈" value={t.avg_revenue == null ? "—" : compact(t.avg_revenue)} unit="сум" note="в месяц на магазин" />
-          <MetricCard name="Заказов ≈/мес" value={compact(t.monthly_orders)} note="все магазины выборки" />
+        <section className="ui-metric-grid" aria-label={translate("Итоги по магазинам")}>
+          <MetricCard name={translate("Магазинов")} value={num(t.shops)} note={formatMessage("{0} официальных", num(t.official))} />
+          <MetricCard name={translate("Оборот рынка ≈/мес")} value={compact(t.monthly_revenue)} unit={translate("сум")} note={formatMessage("оценка по {0} магазинам", num(t.with_estimate))} />
+          <MetricCard name={translate("Средний оборот ≈")} value={t.avg_revenue == null ? "—" : compact(t.avg_revenue)} unit={translate("сум")} note={translate("в месяц на магазин")} />
+          <MetricCard name={translate("Заказов ≈/мес")} value={compact(t.monthly_orders)} note={translate("все магазины выборки")} />
         </section>
       )}
 
@@ -88,22 +90,22 @@ export default function MarketShopsPage() {
         <div className="ms-toolbar">
           <label className="search-input">
             <Search />
-            <Input type="search" aria-label="Поиск магазина" placeholder="Название или адрес магазина" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Input type="search" aria-label={translate("Поиск магазина")} placeholder={translate("Название или адрес магазина")} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
-          <Select label="Категория" value={category} options={categories} icon={<Layers />} onChange={(v) => { setCategory(v); setPage(0); }} />
-          <Select label="Сортировка" value={sort} options={SORTS} icon={<SlidersHorizontal />} onChange={(v) => { setSort(v as Sort); setPage(0); }} />
+          <Select label={translate("Категория")} value={category} options={categories} icon={<Layers />} onChange={(v) => { setCategory(v); setPage(0); }} />
+          <Select label={translate("Сортировка")} value={sort} options={SORTS} icon={<SlidersHorizontal />} onChange={(v) => { setSort(v as Sort); setPage(0); }} />
         </div>
 
         {error && <p className="ms-error" role="alert">{error}</p>}
-        {!data && loading && <p className="ms-muted" role="status">Загрузка…</p>}
+        {!data && loading && <p className="ms-muted" role="status">{translate("Загрузка…")}</p>}
 
         {data && (
           <div className={`table-wrap ${loading ? "ms-loading" : ""}`} aria-busy={loading}>
             <table className="ms-table">
               <thead>
                 <tr>
-                  <th>#</th><th>Магазин</th><th>Категория</th><th>Рейтинг</th><th>Отзывы</th><th>Заказы, всего</th>
-                  <th>Товары</th><th>Заказов ≈/мес</th><th>Оборот ≈/мес, сум</th>
+                  <th>#</th><th>{translate("Магазин")}</th><th>{translate("Категория")}</th><th>{translate("Рейтинг")}</th><th>{translate("Отзывы")}</th><th>{translate("Заказы, всего")}</th>
+                  <th>{translate("Товары")}</th><th>{translate("Заказов ≈/мес")}</th><th>{translate("Оборот ≈/мес, сум")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -113,7 +115,7 @@ export default function MarketShopsPage() {
                     <td>
                       <div className="ms-shop">
                         <a className="ms-link" href={r.url} target="_blank" rel="noreferrer">{r.title} <ExternalLink /></a>
-                        {r.official && <Badge tone="success">Официальный</Badge>}
+                        {r.official && <Badge tone="success">{translate("Официальный")}</Badge>}
                       </div>
                     </td>
                     <td className="ms-wrap">{r.category ?? "—"}</td>
@@ -124,11 +126,11 @@ export default function MarketShopsPage() {
                     <td>{approx(r.monthly_orders)}</td>
                     <td>
                       {approx(r.monthly_revenue)}
-                      {r.basis && r.monthly_revenue != null && <small className="ms-basis">{BASIS[r.basis]}</small>}
+                      {r.basis && r.monthly_revenue != null && <small className="ms-basis">{translate(BASIS[r.basis])}</small>}
                     </td>
                   </tr>
                 ))}
-                {!data.rows.length && <tr><td colSpan={9} className="ms-muted">Ничего не найдено</td></tr>}
+                {!data.rows.length && <tr><td colSpan={9} className="ms-muted">{translate("Ничего не найдено")}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -137,11 +139,10 @@ export default function MarketShopsPage() {
         {data && data.total > data.size && (
           <div className="ms-pager">
             <Button variant="outline" size="sm" disabled={page === 0 || loading} onClick={() => setPage((p) => p - 1)}>
-              <ChevronLeft /> Назад
-            </Button>
-            <span>стр. {page + 1} из {pages}</span>
+              <ChevronLeft /> {translate(" Назад")}</Button>
+            <span>{translate("стр. ")}{page + 1} {translate(" из ")}{pages}</span>
             <Button variant="outline" size="sm" disabled={page + 1 >= pages || loading} onClick={() => setPage((p) => p + 1)}>
-              Вперёд <ChevronRight />
+              {translate("Вперёд ")}<ChevronRight />
             </Button>
           </div>
         )}

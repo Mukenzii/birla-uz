@@ -17,7 +17,7 @@ import {
   X,
 } from "@/icons";
 import { StoreSelect, DatePicker } from "./controls";
-import { DataStatus, useSession } from "./session";
+import { DataStatus, SyncBanner, useSession } from "./session";
 import { api } from "./api";
 import { Modal } from "./parts";
 import { money, shortDate, type Range } from "./data";
@@ -168,17 +168,17 @@ export default function BuyoutsPage() {
   }
   function downloadReport() {
     const filters = [
-      search && `Поиск: ${search}`,
+      search && formatMessage("Поиск: {0}", search),
       sku !== "all" && `SKU: ${sku}`,
-      category !== "all" && `Категория: ${category}`,
-      variant !== "all" && `Издание: ${variant}`,
+      category !== "all" && formatMessage("Категория: {0}", category),
+      variant !== "all" && formatMessage("Издание: {0}", variant),
     ].filter(Boolean).join("  ·  ");
     downloadXlsx(
       [
         buyoutsSummary(totals, {
           period: periodText(range),
-          basis: basis === "received" ? "дате получения" : "дате заказа",
-          shop: shop === "all" ? "Все магазины" : shop,
+          basis: basis === "received" ? translate("дате получения") : translate("дате заказа"),
+          shop: shop === "all" ? translate("Все магазины") : shop,
           filters,
           demo: session.mode !== "live",
         }),
@@ -196,7 +196,7 @@ export default function BuyoutsPage() {
             <p>{translate("От заказов к реальному результату магазина")}</p>
           </div>
           <div className="buy-inline">
-            <DataStatus />
+            <DataStatus banner />
             <Button
               className="icon-button"
               aria-label={translate("Как считается отчёт")}
@@ -212,6 +212,7 @@ export default function BuyoutsPage() {
               <Download />{translate("Скачать отчёт")}</Button>
           </div>
         </div>
+        <SyncBanner />
         <div className="toolbar buy-filters">
           <Button
             className="outline"
