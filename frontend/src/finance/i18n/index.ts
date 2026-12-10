@@ -5,11 +5,21 @@ import { subscribe, getLanguage, type Language } from "../locale";
 export { getLanguage, getLocale, setLanguage, type Language } from "../locale";
 export const useLanguage = () => useSyncExternalStore(subscribe, getLanguage, () => "ru" as Language);
 const dictionary: Record<string, string> = en;
+/** Numbers as the server writes them: "7", "11 274", "12.5". */
+const NUMBER = /\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?/g;
+/** Text with counts in it ("13 заказ(ов)") matches its template entry ("{0} заказ(ов)"). */
+function templated(key: string): string | undefined {
+  const numbers: string[] = [];
+  const template = key.replace(NUMBER, (n) => `{${numbers.push(n) - 1}}`);
+  const result = numbers.length ? dictionary[template] : undefined;
+  return result?.replace(/\{(\d+)\}/g, (_, i: string) => numbers[Number(i)] ?? "");
+}
 /** Translate presentation text only; IDs, filter values and server data stay unchanged. */
 export function t<T>(value: T): T {
   if (getLanguage() !== "en" || typeof value !== "string") return value;
   const key = value.trim().replace(/\s+/g, " ");
-  const result = dictionary[key];
+  let result = dictionary[key];
+  if (result === undefined) result = templated(key);
   if (result === undefined) return value;
   return (value.match(/^\s*/)?.[0] + result + value.match(/\s*$/)?.[0]) as T;
 }

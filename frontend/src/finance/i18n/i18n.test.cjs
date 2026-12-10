@@ -94,3 +94,13 @@ test('interface text in the pages is wrapped for translation and has an English 
   }
   assert.deepEqual(problems, []);
 });
+test('server text with counts matches its template entry; names with numbers stay as they are', () => {
+  locale.setLanguage('en');
+  assert.equal(t('13 заказ(ов)'), '13 order(s)');
+  assert.equal(t('1 SKU закончатся за 7 дней'), '1 SKU will run out within 7 days');
+  assert.equal(t('19 SKU · 11 274 сум в день'), '19 SKU · 11 274 UZS a day');
+  assert.equal(t('В сборке'), 'Packing');
+  assert.equal(t('Farzand tarbiyasida 700 saboq, 1-2-3 qismlari'), 'Farzand tarbiyasida 700 saboq, 1-2-3 qismlari');
+  locale.setLanguage('ru');
+  assert.equal(t('13 заказ(ов)'), '13 заказ(ов)');
+});

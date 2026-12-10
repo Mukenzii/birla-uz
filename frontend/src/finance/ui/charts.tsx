@@ -155,8 +155,8 @@ export function BirlaChart({ children, variant, width = "100%", height = 280,
         const tickWidth = Number(axis.width) - 12;
         axis.tick = ({ x, y, payload, index: i }: any) => <foreignObject
           x={x - tickWidth} y={y - 10} width={tickWidth} height={20}>
-          <div className="birla-chart-category" title={String(payload.value)}>
-            {String(p.tickFormatter ? p.tickFormatter(payload.value, i) : payload.value)}
+          <div className="birla-chart-category" title={t(String(payload.value))}>
+            {t(String(p.tickFormatter ? p.tickFormatter(payload.value, i) : payload.value))}
           </div>
         </foreignObject>;
       }

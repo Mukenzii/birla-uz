@@ -121,7 +121,7 @@ export default function ReturnsPage() {
                   {data.reasons.map((r) => (
                     <li key={r.cause}>
                       <div className="rt-reason-label">
-                        <span>{r.cause}</span>
+                        <span>{translate(r.cause)}</span>
                         <b>{money(r.units)} {translate(" шт. · ")}{percent(r.share)}</b>
                       </div>
                       <span className="rt-bar"><i style={{ width: `${Math.max(2, r.share)}%` }} /></span>
@@ -221,7 +221,7 @@ export default function ReturnsPage() {
                         <td>{money(r.amount)}</td>
                         <td>{day(r.ordered)}</td>
                         <td>{day(r.issued)}</td>
-                        <td className="rt-cause">{r.cause}</td>
+                        <td className="rt-cause">{translate(r.cause)}</td>
                       </tr>
                     ))
                   )}

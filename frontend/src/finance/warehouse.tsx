@@ -199,7 +199,7 @@ export default function WarehousePage() {
                               <small>{num(r.paid_price)} {translate(" сум/шт · ")}{num(r.paid_amount)} {translate(" сум/день")}</small>
                             </div>
                           ) : ready ? (
-                            "Бесплатно"
+                            translate("Бесплатно")
                           ) : (
                             "—"
                           )}

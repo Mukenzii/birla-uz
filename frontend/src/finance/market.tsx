@@ -157,7 +157,7 @@ export default function MarketPage() {
           <Heading level={2} className="mk-title">{translate("Категории рынка")}</Heading>
           <div className="table-wrap">
             <table className="mk-table">
-              <thead><tr><th>{translate("Категория")}</th>{STAT_HEAD.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr><th>{translate("Категория")}</th>{STAT_HEAD.map((h) => <th key={h}>{translate(h)}</th>)}</tr></thead>
               <tbody>
                 {data.categories.map((c) => (
                   <Fragment key={c.path}>
@@ -226,7 +226,7 @@ function CategoryDetail({ d, chart, shop, onSelect }: {
           <Heading level={2} className="mk-title">{translate("Подкатегории")}</Heading>
           <div className="table-wrap">
             <table className="mk-table">
-              <thead><tr><th>{translate("Категория")}</th>{STAT_HEAD.map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr><th>{translate("Категория")}</th>{STAT_HEAD.map((h) => <th key={h}>{translate(h)}</th>)}</tr></thead>
               <tbody>{d.children.map((c) => (
                 <tr key={c.path}>
                   <td><Button variant="text" className="mk-name" onClick={() => onSelect(c.path)}>{c.title}</Button></td>

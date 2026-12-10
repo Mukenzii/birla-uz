@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 import { getLocale } from "./locale";
 export type Mode = "demo" | "live";
 export let MODE: Mode = "demo";
@@ -72,7 +73,7 @@ export function forecastFor(shop: string): ForecastRow[] {
       );
       return {
         date,
-        label: i === 0 ? "Сегодня" : dateCell(date),
+        label: i === 0 ? translate("Сегодня") : dateCell(date),
         confirmed: rows.reduce((a, r) => a + r.confirmed, 0),
         estimated: rows.reduce((a, r) => a + r.estimated, 0),
       };
@@ -83,7 +84,7 @@ export function forecastFor(shop: string): ForecastRow[] {
     const confirmed = i < 10 ? v : i === 10 ? 64 : 0;
     return {
       date: addDays(TODAY, i),
-      label: i === 0 ? "Сегодня" : dateCell(addDays(TODAY, i)),
+      label: i === 0 ? translate("Сегодня") : dateCell(addDays(TODAY, i)),
       confirmed: Math.round(confirmed * 100000 * factor),
       estimated: Math.round((v - confirmed) * 100000 * factor),
     };

@@ -2,7 +2,7 @@ import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw, Search, Truck } from "@/icons";
-import { api, ApiError } from "./api";
+import { api, ApiError, type Connection } from "./api";
 import { money } from "./data";
 import { Badge, Button, Card, Heading, Input } from "./ui/primitives";
 import { Segments } from "./ui/segments";
@@ -63,6 +63,7 @@ export default function FbsPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
+  const [syncing, setSyncing] = useState(false);
   const [scheme, setScheme] = useState<Scheme>("all");
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
@@ -81,6 +82,31 @@ export default function FbsPage() {
     };
   }, [tick]);
 
+  /** Refresh fetches new orders from Uzum, then reloads the page data. */
+  async function refresh() {
+    setSyncing(true);
+    setError("");
+    try {
+      const list = await api<Connection[]>("/api/connections");
+      for (const c of list) {
+        if (c.state === "running" || c.state === "disabled") continue;
+        await api(`/api/connections/${c.id}/sync`, { method: "POST" }).catch((e: unknown) => {
+          if (!(e instanceof ApiError && e.status === 409)) throw e;
+        });
+      }
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const now = await api<Connection[]>("/api/connections");
+        if (i > 0 && !now.some((c) => c.state === "running")) break;
+      }
+    } catch (e: unknown) {
+      setError(e instanceof ApiError ? e.message : "Не удалось загрузить данные");
+    } finally {
+      setSyncing(false);
+      setTick((n) => n + 1);
+    }
+  }
+
   const byScheme = useMemo(
     () => (data?.orders ?? []).filter((o) => scheme === "all" || (o.scheme || "FBS") === scheme),
     [data, scheme],
@@ -90,7 +116,7 @@ export default function FbsPage() {
     for (const o of byScheme) counts.set(o.group, (counts.get(o.group) ?? 0) + 1);
     return [
       ["all", formatMessage("Все · {0}", byScheme.length)] as const,
-      ...(data?.groups ?? []).map((g) => [g.group, `${g.group} · ${counts.get(g.group) ?? 0}`] as const),
+      ...(data?.groups ?? []).map((g) => [g.group, `${translate(g.group)} · ${counts.get(g.group) ?? 0}`] as const),
     ];
   }, [data, byScheme]);
   const filtered = useMemo(() => {
@@ -125,8 +151,8 @@ export default function FbsPage() {
                 ["DBS", `DBS · ${data?.schemes.DBS ?? 0}`],
               ]}
             />
-            <Button variant="outline" loading={loading} onClick={() => setTick((n) => n + 1)}>
-              {!loading && <RefreshCw aria-hidden="true" />}
+            <Button variant="outline" loading={loading || syncing} onClick={refresh}>
+              {!(loading || syncing) && <RefreshCw aria-hidden="true" />}
               {translate("Обновить")}</Button>
           </div>
         </div>
@@ -201,7 +227,7 @@ export default function FbsPage() {
                         </td>
                         <td>
                           <div className="fbs-stack">
-                            <Badge tone={STATUS_TONE[o.group] ?? "neutral"}>{o.group}</Badge>
+                            <Badge tone={STATUS_TONE[o.group] ?? "neutral"}>{translate(o.group)}</Badge>
                             {o.cancel_reason && <small>{o.cancel_reason}</small>}
                           </div>
                         </td>

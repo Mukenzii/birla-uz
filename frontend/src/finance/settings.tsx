@@ -275,7 +275,7 @@ function SessionsList({ onLogout }: { onLogout: () => void }) {
           {rows.map((r) => (
             <li key={r.id}>
               <span>
-                <b>{r.agent}</b>
+                <b>{translate(r.agent)}</b>
                 <small>{sessionTime(r.created)}</small>
               </span>
               {r.current ? (
@@ -443,19 +443,19 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
           <div className="acct-notify">
             {state.groups.map((g) => (
               <fieldset className="acct-notify-group" key={g.key}>
-                <legend>{g.label}</legend>
+                <legend>{translate(g.label)}</legend>
                 {state.kinds
                   .filter((k) => k.group === g.key)
                   .map((k) => (
                     <CustomCheckbox key={k.key} checked={!!state.prefs[k.key]} onChange={(on) => save({ [k.key]: on })}>
-                      {k.label}
+                      {translate(k.label)}
                     </CustomCheckbox>
                   ))}
               </fieldset>
             ))}
           </div>
           <CustomCheckbox checked={state.quiet} onChange={(on) => save({ quiet: on })}>
-            {state.quiet_label}
+            {translate(state.quiet_label)}
           </CustomCheckbox>
           <div className="acct-actions">
             <Button variant="outline" onClick={test} loading={busy === "test"}>

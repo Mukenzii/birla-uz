@@ -976,7 +976,7 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
             label={translate("Категория")}
             value={cat}
             onChange={(v) => { setCat(v); setPage(0); }}
-            options={[{ value: "all", label: "Все категории" }, ...catList.map((c) => ({ value: c, label: c }))]}
+            options={[{ value: "all", label: "Все категории" }, ...catList.map((c) => ({ value: c, label: translate(c) }))]}
           />
         </div>
         <div className="table-wrap">
