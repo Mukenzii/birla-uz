@@ -13,6 +13,7 @@ def no_real_telegram(monkeypatch):
     """Tests share the real data folder: never read the real bot token or reach Telegram."""
     monkeypatch.setattr("backend.telegram_bot.token", lambda: "")
     monkeypatch.setattr("backend.telegram_bot.run_safely", lambda fn, *a, **k: fn(*a, **k))
+    monkeypatch.setattr("backend.birla_forecast.api_key", lambda: "")  # never read a real Anthropic key
 
 @pytest.fixture
 def client(tmp_path,monkeypatch):

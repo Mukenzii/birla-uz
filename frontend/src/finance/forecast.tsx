@@ -1,0 +1,255 @@
+import { t as translate, formatMessage, useLanguage } from "./i18n";
+import { useEffect, useMemo, useState } from "react";
+import { Area, CartesianGrid, ComposedChart, Legend, Line, XAxis, YAxis } from "recharts";
+import { AlertCircle, Lightbulb, RefreshCw } from "@/icons";
+import { api, ApiError } from "./api";
+import { compact, delta, percent } from "./buyouts-data";
+import { dateCell, money, shortDate } from "./data";
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { MetricCard } from "./ui/metric-card";
+import { Badge, Button, Card, ChartTooltip, Heading } from "./ui/primitives";
+import "./forecast.css";
+
+type Tone = "danger" | "warning" | "success" | "neutral";
+type Day = { day: string; units: number; amount: number };
+type Point = { day: string; value: number; low: number; high: number; units: number };
+type Sku = {
+  sku: string; title: string; store: string; stock: number; fbo: number; per_day: number;
+  days_left: number | null; runs_out: string | null; reorder: number; change: number | null;
+};
+type Advice = { tone: Tone; code: string; title: string; text: string; values: number[]; product?: string; sku?: string };
+type AiItem = { title: string; text: string; tone: Tone };
+type AiResult = { items: AiItem[]; generated_at: string; model: string };
+type Forecast = {
+  generated_at: string;
+  ready: boolean;
+  history: Day[];
+  forecast: Point[];
+  totals: {
+    amount_7: number; amount_30: number; amount_30_low: number; amount_30_high: number; units_30: number;
+    past_amount_30: number; past_units_30: number; trend: number | null; restock: number;
+  };
+  skus: Sku[];
+  advice: Advice[];
+  ai: { configured: boolean; model: string; result: AiResult | null };
+};
+type Row = { day: string; label: string; actual: number | null; forecast: number | null; band: [number, number] | null };
+
+const SHOWN = 12;
+const time = (iso: string) => iso.slice(11, 16);
+
+export default function ForecastPage() {
+  const lang = useLanguage();
+  const [data, setData] = useState<Forecast | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
+  const [all, setAll] = useState(false);
+  const [ai, setAi] = useState<AiResult | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setError("");
+    api<Forecast>(`/api/birla/forecast?lang=${lang}`)
+      .then((d) => { if (alive) { setData(d); setAi(d.ai.result); setAiError(""); } })
+      .catch((e: unknown) => alive && setError(e instanceof ApiError ? e.message : "Не удалось загрузить данные"))
+      .finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [tick, lang]);
+
+  async function askClaude(fresh: boolean) {
+    setAiBusy(true);
+    setAiError("");
+    try {
+      setAi(await api<AiResult>("/api/birla/forecast/ai", { method: "POST", body: { lang, fresh } }));
+    } catch (e: unknown) {
+      setAiError(e instanceof ApiError ? e.message : "Claude не ответил. Попробуйте позже.");
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  const rows = useMemo<Row[]>(() => {
+    if (!data) return [];
+    const past = data.history.slice(0, -1); // today is still running
+    const out: Row[] = past.map((d) => ({ day: d.day, label: dateCell(d.day), actual: d.amount, forecast: null, band: null }));
+    const last = out[out.length - 1];
+    if (last) { last.forecast = last.actual; last.band = [last.actual ?? 0, last.actual ?? 0]; }
+    for (const p of data.forecast) out.push({ day: p.day, label: dateCell(p.day), actual: null, forecast: p.value, band: [p.low, p.high] });
+    return out;
+  }, [data]);
+
+  const t = data?.totals;
+  const skus = data ? (all ? data.skus : data.skus.slice(0, SHOWN)) : [];
+  const range = data?.forecast.length ? `${shortDate(data.forecast[0].day)} — ${shortDate(data.forecast[data.forecast.length - 1].day)}` : "";
+
+  return (
+    <div className="ui-page fc-page">
+      <Card as="section" className="page-heading">
+        <div className="heading-row">
+          <div>
+            <Heading level={1}>{translate("Прогноз и советы")}</Heading>
+            {range && <p>{range}</p>}
+          </div>
+          <Button variant="outline" loading={loading} onClick={() => setTick((n) => n + 1)}>
+            {!loading && <RefreshCw aria-hidden="true" />}
+            {translate("Обновить")}
+          </Button>
+        </div>
+      </Card>
+
+      {error && (
+        <Card className="fc-state">
+          <AlertCircle aria-hidden="true" />
+          <span>{translate(error)}</span>
+          <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
+        </Card>
+      )}
+      {!data && !error && <Card className="fc-state" aria-busy="true">{translate("Загрузка…")}</Card>}
+      {data && !data.ready && <Card className="fc-state">{translate("Прогноз появится после синхронизации")}</Card>}
+
+      {data && data.ready && t && (
+        <>
+          <div className="ui-metric-grid" aria-busy={loading || undefined}>
+            <MetricCard name={translate("Заказы на 7 дней")} value={compact(t.amount_7)} unit={translate("сум")} note={formatMessage("{0} сум", money(t.amount_7))} />
+            <MetricCard name={translate("Заказы на 30 дней")} value={compact(t.amount_30)} unit={translate("сум")}
+              note={formatMessage("{0} — {1} сум", compact(t.amount_30_low), compact(t.amount_30_high))} change={delta(t.amount_30, t.past_amount_30)} />
+            <MetricCard name={translate("Штук на 30 дней")} value={money(t.units_30)} unit={translate("шт.")}
+              note={formatMessage("{0} шт. в день", money(Math.round(t.units_30 / 30)))} change={delta(t.units_30, t.past_units_30)} />
+            <MetricCard name={translate("Тренд за 4 недели")} value={t.trend === null ? "—" : (t.trend > 1 ? "+" : "") + percent((t.trend - 1) * 100)}
+              note={formatMessage("{0} SKU пора пополнить", t.restock)} />
+          </div>
+
+          <Card as="section" className="fc-card">
+            <div className="fc-card-head">
+              <Heading level={2}>{translate("Сумма заказов: факт и прогноз")}</Heading>
+            </div>
+            <BirlaChart variant="area-gradient" width="100%" height={300}>
+              <ComposedChart data={rows} margin={{ top: 8, right: 8, left: 8 }}>
+                <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
+                <XAxis dataKey="label" tick={{ fill: "var(--color-muted)" }} axisLine={false} tickLine={false} minTickGap={16} />
+                <YAxis tickFormatter={(v) => compact(v)} tick={{ fill: "var(--color-muted)" }} axisLine={false} tickLine={false} width={56} />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload?.length) return null;
+                    const r = payload[0].payload as Row;
+                    return (
+                      <ChartTooltip>
+                        <strong>{shortDate(r.day)}</strong>
+                        {r.actual !== null && <span>{translate("Факт ")}<b>{money(r.actual)}{translate(" сум")}</b></span>}
+                        {r.actual === null && r.forecast !== null && <span>{translate("Прогноз ")}<b>{money(r.forecast)}{translate(" сум")}</b></span>}
+                        {r.actual === null && r.band && <span>{translate("Диапазон ")}<b>{compact(r.band[0])} — {compact(r.band[1])}</b></span>}
+                      </ChartTooltip>
+                    );
+                  }}
+                />
+                <Legend />
+                <Area dataKey="band" name={translate("Диапазон")} type="monotone" stroke="var(--color-chart-previous)" strokeOpacity={0} legendType="none" />
+                <Area dataKey="actual" name={translate("Факт")} type="monotone" stroke="var(--color-chart-1)" />
+                <Line dataKey="forecast" name={translate("Прогноз")} type="monotone" stroke="var(--color-chart-3)" strokeDasharray="5 4" />
+              </ComposedChart>
+            </BirlaChart>
+          </Card>
+
+          <div className="ui-card-grid fc-grid">
+            <Card as="section" className="fc-card">
+              <div className="fc-card-head">
+                <Heading level={2}>{translate("Советы")}</Heading>
+                <Badge>{data.advice.length}</Badge>
+              </div>
+              {data.advice.length === 0 ? (
+                <p className="fc-muted">{translate("Всё в порядке")}</p>
+              ) : (
+                <ul className="fc-advice">
+                  {data.advice.map((a, i) => (
+                    <li key={`${a.code}-${a.sku ?? i}`}>
+                      <Badge tone={a.tone}>{translate(a.title)}</Badge>
+                      {a.product && <strong>{a.product}</strong>}
+                      <span>{formatMessage(a.text, ...a.values.map((v) => money(v)))}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card as="section" className="fc-card">
+              <div className="fc-card-head">
+                <Heading level={2}><Lightbulb aria-hidden="true" className="fc-head-icon" />{translate("Совет от Claude")}</Heading>
+                {!data.ai.configured ? (
+                  <Badge>{translate("Не подключён")}</Badge>
+                ) : ai ? (
+                  <Button variant="outline" size="sm" loading={aiBusy} onClick={() => askClaude(true)}>
+                    {!aiBusy && <RefreshCw aria-hidden="true" />}{translate("Обновить совет")}
+                  </Button>
+                ) : null}
+              </div>
+              {data.ai.configured && !ai && (
+                <Button loading={aiBusy} onClick={() => askClaude(false)}>
+                  {!aiBusy && <Lightbulb aria-hidden="true" />}{translate("Получить совет")}
+                </Button>
+              )}
+              {aiError && <p className="fc-error">{translate(aiError)}</p>}
+              {ai && (
+                <>
+                  <ul className="fc-advice">
+                    {ai.items.map((a, i) => (
+                      <li key={i}>
+                        <Badge tone={a.tone}>{a.title}</Badge>
+                        <span>{a.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="fc-muted">{formatMessage("Обновлено в {0}", time(ai.generated_at))}</p>
+                </>
+              )}
+            </Card>
+          </div>
+
+          <Card as="section" className="fc-card">
+            <div className="fc-card-head">
+              <Heading level={2}>{translate("Когда закончатся товары")}</Heading>
+            </div>
+            <div className="fc-wrap">
+              <table className="fc-table">
+                <thead>
+                  <tr>
+                    <th>{translate("Товар")}</th><th>{translate("Остаток, шт.")}</th><th>{translate("Продажи в день")}</th>
+                    <th>{translate("Хватит на")}</th><th>{translate("Закончится")}</th><th>{translate("Заказать, шт.")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {skus.map((s) => (
+                    <tr key={s.sku}>
+                      <td><div className="fc-name"><span>{s.title}</span><small>{s.store}</small></div></td>
+                      <td>{money(s.stock)}</td>
+                      <td>{s.per_day.toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 })}</td>
+                      <td>
+                        {s.days_left === null ? "—" : s.stock <= 0 ? <Badge tone="danger">{translate("Нет в наличии")}</Badge> : (
+                          <Badge tone={s.days_left < 7 ? "danger" : s.days_left < 14 ? "warning" : "neutral"}>
+                            {formatMessage("{0} дн.", money(Math.floor(s.days_left)))}
+                          </Badge>
+                        )}
+                      </td>
+                      <td>{s.runs_out ? shortDate(s.runs_out) : "—"}</td>
+                      <td><b>{s.reorder ? money(s.reorder) : "—"}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {data.skus.length > SHOWN && (
+              <div className="fc-more">
+                <Button variant="outline" onClick={() => setAll(!all)}>
+                  {translate(all ? "Свернуть" : formatMessage("Показать все · {0}", data.skus.length))}
+                </Button>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ export type Page =
   | "warehouse"
   | "fbs"
   | "calculator"
+  | "forecast"
   | "market"
   | "market-shops"
   | "compare"
@@ -27,7 +28,8 @@ export const ROUTES: Route[] = [
   { page: "finance", path: "/finance", title: "Финансы", nav: true },
   { page: "buyouts", path: "/buyouts", title: "Выкупы и прибыль", nav: true },
   { page: "products", path: "/products", title: "Товары", nav: true },
-  { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true, badge: "New" },
+  { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true },
+  { page: "forecast", path: "/forecast", title: "Прогноз и советы", nav: true, section: "AI-прогноз" },
   { page: "fbs", path: "/fbs", title: "FBS/DBS заказы", nav: true, section: "Склад и логистика" },
   { page: "returns", path: "/returns", title: "Возвраты", nav: true },
   { page: "warehouse", path: "/warehouse", title: "ВГХ и хранение", nav: true },

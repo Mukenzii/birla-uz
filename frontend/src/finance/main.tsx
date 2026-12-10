@@ -37,6 +37,7 @@ import {
   Swords,
   LogOut,
   Calculator,
+  Lightbulb,
   Truck,
   Undo2,
   PackageCheck,
@@ -94,6 +95,7 @@ import SettingsPage from "./settings";
 import HelpPage from "./help";
 import CalculatorPage from "./calculator";
 import ReturnsPage from "./returns";
+import ForecastPage from "./forecast";
 import WarehousePage from "./warehouse";
 import FbsPage from "./fbs";
 import MarketPage from "./market";
@@ -113,6 +115,7 @@ const NAV_ICONS: Record<Page, typeof Wallet> = {
   competitors: Swords,
   products: Package,
   calculator: Calculator,
+  forecast: Lightbulb,
   fbs: Truck,
   returns: Undo2,
   warehouse: PackageCheck,
@@ -436,6 +439,8 @@ function App() {
           <AnalyticsPage />
         ) : page === "calculator" ? (
           <CalculatorPage />
+        ) : page === "forecast" ? (
+          <ForecastPage />
         ) : page === "returns" ? (
           <ReturnsPage />
         ) : page === "warehouse" ? (

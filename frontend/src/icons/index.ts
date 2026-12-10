@@ -2,6 +2,7 @@
 // Filled (Jiggicons solid) is the default across the entire product.
 import { filled } from "./filled";
 import VendorBell from "jiggicons-react/icons/bell";
+import VendorLightbulb from "jiggicons-react/icons/lightbulb";
 export const Bell = filled(VendorBell);
 import { Pulse as VendorPulse } from "../components/jiggicons/pulse";
 import { ErrorCircle as VendorErrorCircle } from "../components/jiggicons/error-circle";
@@ -129,6 +130,7 @@ export const Swords = filled(VendorDataVenn);
 export const Tag = filled(VendorTag);
 export const Trash2 = filled(VendorDelete);
 export const TrendingUp = filled(VendorArrowTrending);
+export const Lightbulb = filled(VendorLightbulb);
 export const Truck = filled(VendorVehicleTruck);
 export const Undo2 = filled(VendorArrowUndo);
 export const Upload = filled(VendorUpload);

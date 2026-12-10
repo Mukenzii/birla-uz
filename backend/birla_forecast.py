@@ -1,0 +1,328 @@
+"""Birla AI forecast and advice.
+
+The forecast and the rule-based advice are computed here from the synced Uzum orders and products.
+Claude-written advice is optional: it runs only when an Anthropic API key is set (BIRLA_ANTHROPIC_API_KEY or
+data/anthropic.key), only when the user asks for it, and only receives the aggregated summary built by
+`summary()` (totals, trends and product titles; no buyer data). The key is never logged or returned.
+"""
+import json
+import logging
+import math
+import os
+import statistics
+import threading
+import time
+from collections import defaultdict
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from .analytics import stamp, today
+from .birla_ops import _check, _load, _n, resolver
+from .db import DATA
+from .security import current
+
+log = logging.getLogger("uvicorn.error")
+router = APIRouter(prefix="/api/birla/forecast")
+
+HISTORY_DAYS = 56     # days of orders the forecast learns from (eight full weeks)
+SHOWN_DAYS = 42       # days of history drawn next to the forecast
+HORIZON = 30          # days ahead
+LEAD_DAYS = 14        # stock to keep for delivery to the Uzum warehouse, on top of the next month of sales
+RESTOCK_DAYS = 14     # warn when stock covers fewer days than this
+OVERSTOCK_DAYS = 120  # stock covering more days than this risks paid storage
+AI_MODEL = "claude-opus-5-5"
+AI_TTL = 6 * 3600     # Claude advice is reused for six hours per workspace, store and language
+_ai_cache = {}
+_ai_running = set()
+_ai_lock = threading.Lock()
+
+
+def _net(o):
+    return max(0, _n(o.get("ordered")) - _n(o.get("cancelled")))
+
+
+def _daily(orders, start, end):
+    """Net ordered units and their value per day, zero-filled from start to end inclusive."""
+    units, amount = defaultdict(int), defaultdict(int)
+    for o in orders:
+        d = o.get("day") or ""
+        if start <= d <= end:
+            n = _net(o)
+            units[d] += n
+            amount[d] += n * _n(o.get("price"))
+    days, cur = [], date.fromisoformat(start)
+    while cur.isoformat() <= end:
+        k = cur.isoformat()
+        days.append({"day": k, "units": units[k], "amount": amount[k]})
+        cur += timedelta(days=1)
+    return days
+
+
+def project(series, horizon=HORIZON, first=None):
+    """Forecast `horizon` days after the series: recent level × weekday pattern × damped trend.
+
+    Returns (rows, trend) where rows carry value/low/high and trend is the last-four-weeks ratio to the four
+    weeks before (None when there is not enough history). The band is the 10–90% spread of past residuals.
+    """
+    values = [float(v) for v in series]
+    n = len(values)
+    first = first or today() + timedelta(days=1)
+    if n == 0 or sum(values) == 0:
+        return [{"day": (first + timedelta(days=h)).isoformat(), "value": 0, "low": 0, "high": 0}
+                for h in range(horizon)], None
+    days = [first - timedelta(days=n - i) for i in range(n)]
+    mean = sum(values) / n
+    weekday = [1.0] * 7
+    if n >= 28 and mean > 0:
+        for w in range(7):
+            picked = [v for v, d in zip(values, days) if d.weekday() == w]
+            if picked:
+                weekday[w] = min(1.6, max(0.4, (sum(picked) / len(picked)) / mean))
+    recent = values[-14:]
+    older = values[-28:-14] or recent
+    level = 0.65 * (sum(recent) / len(recent)) + 0.35 * (sum(older) / len(older))
+    trend = None
+    if n >= 56 and sum(values[-56:-28]) > 0:
+        trend = sum(values[-28:]) / sum(values[-56:-28])
+    monthly = min(1.25, max(0.8, trend or 1.0))
+    fitted = [level * weekday[d.weekday()] for d in days[-28:]]
+    errors = sorted((v - f) / f for v, f in zip(values[-28:], fitted) if f > 0) or [0.0]
+    lo = errors[int(0.1 * (len(errors) - 1))]
+    hi = errors[int(0.9 * (len(errors) - 1))]
+    rows = []
+    for h in range(horizon):
+        d = first + timedelta(days=h)
+        v = level * weekday[d.weekday()] * monthly ** ((h + 1) / 30 * 0.5)
+        rows.append({"day": d.isoformat(), "value": round(v), "low": round(max(0.0, v * (1 + lo))),
+                     "high": round(v * (1 + hi))})
+    return rows, (round(trend, 3) if trend is not None else None)
+
+
+def forecast_data(tenant, store=""):
+    end = today()
+    start = end - timedelta(days=HISTORY_DAYS)
+    last = (end - timedelta(days=1)).isoformat()  # today is still running, so it is drawn but not learnt from
+    rows, names = _load(tenant, ["order", "product"], store, start.isoformat())
+    orders, products = rows["order"], rows["product"]
+    daily = _daily(orders, start.isoformat(), end.isoformat())
+    learn = [r for r in daily if r["day"] <= last]
+    amount, trend = project([r["amount"] for r in learn])
+    units, _ = project([r["units"] for r in learn])
+    for a, u in zip(amount, units):
+        a["units"] = u["value"]
+
+    resolve = resolver(products)
+    # Windows of whole days before today: d > *_from covers the last 28 / 14 / 7 days.
+    recent_from = (end - timedelta(days=29)).isoformat()
+    week_from = (end - timedelta(days=8)).isoformat()
+    half_from = (end - timedelta(days=15)).isoformat()
+    per_sku = defaultdict(lambda: {"u28": 0, "u7": 0, "u14": 0, "p14": 0, "amount": 0})
+    for o in orders:
+        d = o.get("day") or ""
+        if d > last or d <= start.isoformat():
+            continue
+        s, n = per_sku[resolve(o)], _net(o)
+        if d > recent_from:
+            s["u28"] += n
+            s["amount"] += n * _n(o.get("price"))
+            if d > half_from:
+                s["u14"] += n
+            else:
+                s["p14"] += n
+            if d > week_from:
+                s["u7"] += n
+    skus = []
+    for p in products:
+        s = per_sku.get(p.get("sku"), {"u28": 0, "u7": 0, "u14": 0, "p14": 0, "amount": 0})
+        per_day = 0.5 * s["u7"] / 7 + 0.5 * s["u28"] / 28
+        left = _n(p.get("stock")) + _n(p.get("fbo"))
+        if per_day <= 0 and left <= 0:
+            continue
+        days_left = left / per_day if per_day > 0 else None
+        skus.append({
+            "sku": p.get("sku"), "title": p.get("title") or p.get("sku"), "store": names.get(p.get("store_id"), ""),
+            "image": p.get("image"), "stock": left, "fbo": _n(p.get("fbo")), "per_day": round(per_day, 2),
+            "units_28": s["u28"], "amount_28": s["amount"],
+            "days_left": round(days_left, 1) if days_left is not None else None,
+            "runs_out": (end + timedelta(days=math.floor(days_left))).isoformat() if days_left is not None and days_left < 365 else None,
+            "reorder": max(0, math.ceil(per_day * (HORIZON + LEAD_DAYS) - left)) if per_day > 0 else 0,
+            "change": round(s["u14"] / s["p14"] - 1, 3) if s["p14"] >= 5 else None,
+        })
+    skus.sort(key=lambda x: (x["days_left"] is None, x["days_left"] if x["days_left"] is not None else 0, -x["units_28"]))
+
+    def total(rows_, key, days):
+        return sum(r[key] for r in rows_[:days])
+    past30 = learn[-30:]
+    totals = {
+        "amount_7": total(amount, "value", 7), "amount_30": total(amount, "value", 30),
+        "amount_30_low": total(amount, "low", 30), "amount_30_high": total(amount, "high", 30),
+        "units_30": total(amount, "units", 30), "past_amount_30": sum(r["amount"] for r in past30),
+        "past_units_30": sum(r["units"] for r in past30), "trend": trend,
+        "restock": sum(1 for x in skus if x["days_left"] is not None and x["days_left"] < RESTOCK_DAYS),
+    }
+    return {"generated_at": stamp(), "history": daily[-SHOWN_DAYS:], "forecast": amount, "totals": totals,
+            "skus": skus, "advice": advice(skus, totals), "ready": len(learn) >= 14 and any(r["units"] for r in learn)}
+
+
+def advice(skus, totals):
+    """Rule-based advice. Texts are interface templates ({0}, {1}…) the frontend translates; values are data."""
+    out = []
+    selling = [x for x in skus if x["per_day"] > 0]
+    for x in [x for x in selling if x["days_left"] is not None and x["days_left"] < RESTOCK_DAYS][:4]:
+        out.append({"tone": "danger" if x["days_left"] < 7 else "warning", "code": "restock", "sku": x["sku"],
+                    "product": x["title"], "title": "Пополните запас",
+                    **({"text": "Нет в наличии · закажите ~{0} шт.", "values": [x["reorder"]]} if x["stock"] <= 0 else
+                       {"text": "Хватит на {0} дн. · закажите ~{1} шт.", "values": [int(x["days_left"]), x["reorder"]]})})
+    t = totals["trend"]
+    if t is not None and t < 0.85:
+        out.append({"tone": "danger", "code": "sales_down", "title": "Продажи падают",
+                    "text": "{0}% к прошлым 4 неделям", "values": [round((t - 1) * 100)]})
+    elif t is not None and t > 1.15:
+        out.append({"tone": "success", "code": "sales_up", "title": "Продажи растут",
+                    "text": "+{0}% к прошлым 4 неделям · проверьте запасы", "values": [round((t - 1) * 100)]})
+    growing = sorted((x for x in selling if (x["change"] or 0) >= 0.5 and x["units_28"] >= 10),
+                     key=lambda x: -x["change"])[:2]
+    for x in growing:
+        out.append({"tone": "success", "code": "sku_up", "sku": x["sku"], "product": x["title"], "title": "Спрос растёт",
+                    "text": "+{0}% за 2 недели", "values": [round(x["change"] * 100)]})
+    falling = sorted((x for x in selling if x["change"] is not None and x["change"] <= -0.4 and x["units_28"] >= 10),
+                     key=lambda x: x["change"])[:2]
+    for x in falling:
+        out.append({"tone": "warning", "code": "sku_down", "sku": x["sku"], "product": x["title"], "title": "Спрос падает",
+                    "text": "{0}% за 2 недели", "values": [round(x["change"] * 100)]})
+    over = sorted((x for x in selling if x["fbo"] / x["per_day"] > OVERSTOCK_DAYS),
+                  key=lambda x: -x["fbo"] / x["per_day"])[:2]
+    for x in over:
+        days = int(x["fbo"] / x["per_day"])
+        out.append({"tone": "warning", "code": "overstock", "sku": x["sku"], "product": x["title"],
+                    "title": "Излишек на складе Uzum",
+                    "text": "{0} шт. · хватит больше чем на год" if days > 365 else "{0} шт. · хватит на {1} дн.",
+                    "values": [x["fbo"]] if days > 365 else [x["fbo"], days]})
+    dead = sorted((x for x in skus if x["per_day"] == 0 and x["fbo"] > 0), key=lambda x: -x["fbo"])[:2]
+    for x in dead:
+        out.append({"tone": "neutral", "code": "no_sales", "sku": x["sku"], "product": x["title"],
+                    "title": "Нет продаж 4 недели", "text": "{0} шт. на складе Uzum", "values": [x["fbo"]]})
+    return out
+
+
+@router.get("")
+def forecast(store: str = "", lang: str = "ru", u=Depends(current)):
+    _check(store)
+    data = forecast_data(u["tenant_id"], store)
+    hit = _ai_cache.get((u["tenant_id"], store, "en" if lang == "en" else "ru"))
+    data["ai"] = {"configured": bool(api_key()), "model": AI_MODEL,
+                  "result": hit["result"] if hit and time.time() - hit["at"] < AI_TTL else None}
+    return data
+
+
+# ------------------------------------------------------------------ Claude advice
+def api_key():
+    value = os.getenv("BIRLA_ANTHROPIC_API_KEY", "").strip()
+    if value:
+        return value
+    try:
+        return (DATA / "anthropic.key").read_text().strip()
+    except OSError:
+        return ""
+
+
+def summary(data, limit=15):
+    """The only data Claude sees: aggregated totals, the daily forecast and the busiest products."""
+    t = data["totals"]
+    return {
+        "currency": "UZS",
+        "last_30_days": {"order_value": t["past_amount_30"], "units": t["past_units_30"]},
+        "trend_last_4_weeks_vs_previous_4": t["trend"],
+        "forecast_next_30_days": {"order_value": t["amount_30"], "low": t["amount_30_low"], "high": t["amount_30_high"],
+                                  "units": t["units_30"]},
+        "products": [{"title": x["title"], "store": x["store"], "sales_per_day": x["per_day"], "stock": x["stock"],
+                      "stock_days": x["days_left"], "sales_change_2_weeks": x["change"], "reorder_units": x["reorder"]}
+                     for x in sorted(data["skus"], key=lambda x: -x["amount_28"])[:limit]],
+    }
+
+
+SYSTEM = (
+    "You are a sales analyst for a seller on the Uzum marketplace in Uzbekistan. You get an aggregated summary of "
+    "the seller's last weeks of orders, a 30-day forecast and their products' stock. Give concrete, practical "
+    "advice for the next month: what to restock and how much, what to promote or discount, what is at risk. "
+    "Base every point on the numbers given, mention the product by name where it applies, and do not invent data. "
+    "Write 3 to 6 points. Each title is a short imperative (at most 8 words); each text is one or two sentences."
+)
+SCHEMA = {
+    "type": "object",
+    "properties": {"items": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"title": {"type": "string"}, "text": {"type": "string"},
+                       "tone": {"type": "string", "enum": ["danger", "warning", "success", "neutral"]}},
+        "required": ["title", "text", "tone"], "additionalProperties": False}}},
+    "required": ["items"], "additionalProperties": False,
+}
+
+
+def client():
+    """An Anthropic client bound to this app's own key, so it never picks up other credentials in the environment."""
+    import anthropic
+    return anthropic.Anthropic(api_key=api_key(), base_url="https://api.anthropic.com", timeout=120.0)
+
+
+def ask_claude(data, lang):
+    import anthropic
+    language = "English" if lang == "en" else "Russian"
+    try:
+        response = client().beta.messages.create(
+            model=AI_MODEL, max_tokens=4000, system=SYSTEM,
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
+            messages=[{"role": "user", "content": f"Answer in {language}.\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
+        )
+    except anthropic.AuthenticationError:
+        raise HTTPException(502, "Ключ Anthropic не подходит.")
+    except anthropic.RateLimitError:
+        raise HTTPException(429, "Claude перегружен. Попробуйте позже.")
+    except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
+        log.warning("Claude advice failed: %s", type(e).__name__)
+        raise HTTPException(502, "Claude не ответил. Попробуйте позже.")
+    if response.stop_reason == "refusal":
+        raise HTTPException(502, "Claude не дал совет.")
+    text = next((b.text for b in response.content if b.type == "text"), "")
+    try:
+        items = json.loads(text)["items"]
+    except (ValueError, KeyError, TypeError):
+        raise HTTPException(502, "Claude не ответил. Попробуйте позже.")
+    return [{"title": str(i["title"])[:120], "text": str(i["text"])[:600],
+             "tone": i["tone"] if i.get("tone") in ("danger", "warning", "success", "neutral") else "neutral"}
+            for i in items[:6]]
+
+
+class AiRequest(BaseModel):
+    store: str = ""
+    lang: str = "ru"
+    fresh: bool = False
+
+
+@router.post("/ai")
+def ai(body: AiRequest, u=Depends(current)):
+    _check(body.store)
+    if not api_key():
+        raise HTTPException(409, "Claude не подключён.")
+    lang = "en" if body.lang == "en" else "ru"
+    key = (u["tenant_id"], body.store, lang)
+    with _ai_lock:
+        hit = _ai_cache.get(key)
+        if hit and time.time() - hit["at"] < (60 if body.fresh else AI_TTL):
+            return hit["result"]
+        if key in _ai_running:
+            raise HTTPException(409, "Совет уже готовится.")
+        _ai_running.add(key)
+    try:
+        data = forecast_data(u["tenant_id"], body.store)
+        if not data["ready"]:
+            raise HTTPException(409, "Недостаточно данных для совета.")
+        result = {"items": ask_claude(data, lang), "generated_at": stamp(), "model": AI_MODEL}
+        _ai_cache[key] = {"at": time.time(), "result": result}
+        return result
+    finally:
+        with _ai_lock:
+            _ai_running.discard(key)

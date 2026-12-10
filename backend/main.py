@@ -61,6 +61,8 @@ from . import telegram_auth
 app.include_router(telegram_auth.router)
 from . import admin_api
 app.include_router(admin_api.router)
+from . import birla_forecast
+app.include_router(birla_forecast.router)
 
 @app.middleware("http")
 async def guards(request,call_next):
