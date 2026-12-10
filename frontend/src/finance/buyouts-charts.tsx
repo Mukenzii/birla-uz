@@ -1,21 +1,21 @@
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
 import { MetricCard } from "./ui/metric-card";
 import { Card, ChartTooltip } from "./ui/primitives";
 import { Button, Heading } from "./ui/primitives";
 import { useState } from "react";
 import {
   Area,
-  ComposedChart,
-  Line,
-  XAxis,
+  AreaChart,
+    XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
   PieChart,
   Pie,
   Cell,
 } from "recharts";
-import { ArrowDown, ArrowUp, Info } from "@/icons";
+import { Activity, ArrowDown, ArrowUp, ChartNoAxesCombined, Info, Package, PackageCheck, TrendingUp, Wallet } from "@/icons";
 import { money, shortDate } from "./data";
 import {
   chartBuckets,
@@ -40,6 +40,7 @@ export function Metrics({
   const metrics = [
     {
       name: "Выручка",
+      icon: <Wallet />,
       value: compact(t.revenue),
       unit: "сум",
       note: "Только выкупленные товары",
@@ -47,13 +48,15 @@ export function Metrics({
     },
     {
       name: "Выкуплено",
+      icon: <PackageCheck />,
       value: money(t.units),
       unit: "шт.",
-      note: `${money(t.orders)} заказов`,
+      note: formatMessage("{0} заказов", money(t.orders)),
       change: delta(t.units, p.units),
     },
     {
       name: "Процент выкупа",
+      icon: <ChartNoAxesCombined />,
       value: percent(t.buyout),
       unit: "",
       note: "От завершённых товаров",
@@ -61,16 +64,18 @@ export function Metrics({
     },
     {
       name: "Себестоимость",
+      icon: <Package />,
       value: t.missing ? "—" : compact(t.cost),
       unit: t.missing ? "" : "сум",
       note: t.missing
-        ? `Не заполнена: ${t.missing} шт.`
+        ? formatMessage("Не заполнена: {0} шт.", t.missing)
         : "Стоимость выкупленных товаров",
       change:
         t.missing || p.missing ? "Недостаточно данных" : delta(t.cost, p.cost),
     },
     {
       name: "Чистая прибыль",
+      icon: <TrendingUp />,
       value: t.missing ? "—" : compact(t.profit),
       unit: t.missing ? "" : "сум",
       note: t.missing
@@ -83,6 +88,7 @@ export function Metrics({
     },
     {
       name: "Маржа",
+      icon: <Activity />,
       value: t.missing ? "—" : percent(t.margin),
       unit: "",
       note: "Прибыль / выручка",
@@ -93,14 +99,15 @@ export function Metrics({
     },
   ];
   return (
-    <section className="buy-metrics" aria-label="Основные показатели">
+    <section className="buy-metrics" aria-label={translate("Основные показатели")}>
       {metrics.map((m) => (
         <MetricCard
           key={m.name}
-          name={m.name}
+          name={translate(m.name)}
+          icon={m.icon}
           value={m.value}
-          unit={m.unit}
-          note={m.note}
+          unit={translate(m.unit)}
+          note={translate(m.note)}
           change={compare ? m.change : undefined}
         />
       ))}
@@ -140,11 +147,11 @@ export function Trend({
     <Card as="section" className="buy-trend">
       <div className="buy-section-head">
         <div>
-          <Heading level={2}>Динамика выкупов и прибыли</Heading>
-          <p>Как меняется результат в выбранном периоде</p>
+          <Heading level={2}>{translate("Динамика выкупов и прибыли")}</Heading>
+          <p>{translate("Как меняется результат в выбранном периоде")}</p>
         </div>
         <Segments<"days" | "weeks">
-          label="Шаг графика"
+          label={translate("Шаг графика")}
           value={step}
           onChange={setStep}
           items={[
@@ -155,7 +162,7 @@ export function Trend({
       </div>
       <div className="buy-chart-toolbar">
         <Segments<"revenue" | "profit" | "margin" | "units">
-          label="Показатель графика"
+          label={translate("Показатель графика")}
           value={metric}
           onChange={setMetric}
           items={[
@@ -167,25 +174,21 @@ export function Trend({
         />
         <div className="buy-legend">
           <span>
-            <i />
-            Текущий период
-          </span>
+            <i />{translate("Текущий период")}</span>
           {compare && (
             <span>
-              <i className="previous" />
-              Предыдущий период
-            </span>
+              <i className="previous" />{translate("Предыдущий период")}</span>
           )}
         </div>
       </div>
-      <div className="buy-chart" aria-label={`График: ${labels[metric]}`}>
-        <ResponsiveContainer
+      <div className="buy-chart" aria-label={translate(formatMessage("График: {0}", labels[metric]))}>
+        <BirlaChart variant="area-gradient"
           width="100%"
           height="100%"
           minWidth={0}
           initialDimension={{ width: 1000, height: 270 }}
         >
-          <ComposedChart
+          <AreaChart
             data={data}
             accessibilityLayer
             margin={{ top: 16, right: 12, left: 0, bottom: 8 }}
@@ -219,24 +222,23 @@ export function Trend({
                 return (
                   <ChartTooltip>
                     <b>
-                      {shortDate(d.date)}
-                      {step === "weeks" ? ` — ${shortDate(d.until)}` : ""}
+                      {translate(shortDate(d.date))}
+                      {translate(step === "weeks" ? ` — ${shortDate(d.until)}` : "")}
                     </b>
                     <span>
-                      {labels[metric]}:{" "}
+                      {translate(labels[metric])}:{" "}
                       <strong>
-                        {d.current === null
+                        {translate(d.current === null
                           ? "Нет себестоимости"
-                          : format(d.current)}
+                          : format(d.current))}
                       </strong>
                     </span>
                     {compare && (
-                      <span>
-                        Предыдущий:{" "}
+                      <span>{translate("Предыдущий:")}{" "}
                         <strong>
-                          {d.previous === null
+                          {translate(d.previous === null
                             ? "Нет себестоимости"
-                            : format(d.previous)}
+                            : format(d.previous))}
                         </strong>
                       </span>
                     )}
@@ -247,56 +249,52 @@ export function Trend({
             <Area
               type="monotone"
               dataKey="current"
-              name="Текущий период"
+              name={translate("Текущий период")}
               stroke="var(--brand)"
               fill="var(--brand-soft)"
               strokeWidth={2.5}
-              isAnimationActive={false}
               connectNulls={false}
             />
             {compare && (
-              <Line
+              <Area
                 type="monotone"
                 dataKey="previous"
-                name="Предыдущий период"
+                name={translate("Предыдущий период")}
                 stroke="var(--color-chart-previous)"
                 strokeWidth={1.5}
                 strokeDasharray="5 5"
                 dot={false}
-                isAnimationActive={false}
                 connectNulls={false}
               />
             )}
-          </ComposedChart>
-        </ResponsiveContainer>
+          </AreaChart>
+        </BirlaChart>
       </div>
       {hasGaps && (
         <p className="buy-muted">
-          <Info size={14} /> Разрывы означают отсутствие себестоимости или
-          выручки для расчёта маржи.
-        </p>
+          <Info size={14} />{translate(" Разрывы означают отсутствие себестоимости или выручки для расчёта маржи.")}</p>
       )}
       <details className="buy-chart-data">
-        <summary>Значения в таблице</summary>
+        <summary>{translate("Значения в таблице")}</summary>
         <div className="buy-table-scroll">
           <table>
             <thead>
               <tr>
-                <th>Период</th>
-                <th>{labels[metric]}</th>
-                {compare && <th>Предыдущий период</th>}
+                <th>{translate("Период")}</th>
+                <th>{translate(labels[metric])}</th>
+                {compare && <th>{translate("Предыдущий период")}</th>}
               </tr>
             </thead>
             <tbody>
               {data.map((d) => (
                 <tr key={d.date}>
                   <td>
-                    {shortDate(d.date)}
-                    {step === "weeks" ? ` — ${shortDate(d.until)}` : ""}
+                    {translate(shortDate(d.date))}
+                    {translate(step === "weeks" ? ` — ${shortDate(d.until)}` : "")}
                   </td>
-                  <td>{d.current === null ? "—" : format(d.current)}</td>
+                  <td>{translate(d.current === null ? "—" : format(d.current))}</td>
                   {compare && (
-                    <td>{d.previous === null ? "—" : format(d.previous)}</td>
+                    <td>{translate(d.previous === null ? "—" : format(d.previous))}</td>
                   )}
                 </tr>
               ))}
@@ -332,60 +330,56 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
       <Card as="section" className="">
         <div className="buy-section-head">
           <div>
-            <Heading level={2}>От выручки к прибыли</Heading>
-            <p>Что остаётся после всех расходов</p>
+            <Heading level={2}>{translate("От выручки к прибыли")}</Heading>
+            <p>{translate("Что остаётся после всех расходов")}</p>
           </div>
         </div>
         <div className="buy-flow">
           <div>
-            <span>Выручка по выкупам</span>
-            <strong>{money(t.revenue)} сум</strong>
+            <span>{translate("Выручка по выкупам")}</span>
+            <strong>{translate(money(t.revenue))}{translate(" сум")}</strong>
           </div>
           <div>
-            <span>
-              Удержания Uzum<small>Комиссия, логистика и услуги</small>
+            <span>{translate("Удержания Uzum")}<small>{translate("Комиссия, логистика и услуги")}</small>
             </span>
-            <span>−{money(t.withholding)}</span>
+            <span>−{translate(money(t.withholding))}</span>
           </div>
           <div className="buy-flow-subtotal">
-            <span>Выплата на счёт</span>
-            <strong>{money(t.payout)}</strong>
+            <span>{translate("Выплата на счёт")}</span>
+            <strong>{translate(money(t.payout))}</strong>
           </div>
           <div>
-            <span>Себестоимость</span>
+            <span>{translate("Себестоимость")}</span>
             <span>
-              {t.missing ? "Не заполнена полностью" : "−" + money(t.cost)}
+              {translate(t.missing ? "Не заполнена полностью" : "−" + money(t.cost))}
             </span>
           </div>
           <div>
-            <span>
-              Налог<small>Расчётная ставка 1%</small>
+            <span>{translate("Налог")}<small>{translate("Расчётная ставка 1%")}</small>
             </span>
-            <span>−{money(t.tax)}</span>
+            <span>−{translate(money(t.tax))}</span>
           </div>
           <div className="buy-flow-total">
-            <span>Чистая прибыль</span>
-            <strong>{t.missing ? "—" : money(t.profit) + " сум"}</strong>
+            <span>{translate("Чистая прибыль")}</span>
+            <strong>{translate(t.missing ? "—" : money(t.profit) + " сум")}</strong>
           </div>
         </div>
-        <p className="buy-note">
-          Выплата — ещё не прибыль. Себестоимость и налог учитываются отдельно.
-        </p>
+        <p className="buy-note">{translate("Выплата — ещё не прибыль. Себестоимость и налог учитываются отдельно.")}</p>
       </Card>
       <Card as="section" className="">
         <div className="buy-section-head">
           <div>
-            <Heading level={2}>Структура расходов</Heading>
-            <p>
-              {t.missing
+            <Heading level={2}>{translate("Структура расходов")}</Heading>
+            {(t.missing > 0 || t.revenue > 0) && <p>
+              {translate(t.missing
                 ? "Неполный расчёт: не вся себестоимость заполнена"
-                : `${percent(t.revenue ? (total / t.revenue) * 100 : null)} от выручки`}
-            </p>
+                : formatMessage("{0} от выручки", percent(t.revenue ? (total / t.revenue) * 100 : null)))}
+            </p>}
           </div>
         </div>
-        <div className="buy-expenses-layout">
-          <div className="buy-donut" aria-label="Структура расходов">
-            <ResponsiveContainer
+        {total > 0 ? <div className="buy-expenses-layout">
+          <div className="buy-donut" aria-label={translate("Структура расходов")}>
+            <BirlaChart variant="donut"
               width="100%"
               height="100%"
               minWidth={0}
@@ -400,7 +394,6 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
                   outerRadius="92%"
                   stroke="var(--color-surface)"
                   strokeWidth={3}
-                  isAnimationActive={false}
                 >
                   {expenses
                     .filter((e) => e.value > 0)
@@ -413,17 +406,17 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
                     if (!active || !payload?.length) return null;
                     return (
                       <ChartTooltip>
-                        <b>{payload[0].name}</b>
-                        <strong>{money(Number(payload[0].value))} сум</strong>
+                        <b>{translate(payload[0].name)}</b>
+                        <strong>{translate(money(Number(payload[0].value)))}{translate(" сум")}</strong>
                       </ChartTooltip>
                     );
                   }}
                 />
               </PieChart>
-            </ResponsiveContainer>
+            </BirlaChart>
             <div className="buy-donut-label">
-              <strong>{compact(total)}</strong>
-              <span>{total ? "сум расходов" : "Нет расходов"}</span>
+              <strong>{translate(compact(total))}</strong>
+              <span>{translate(total ? "сум расходов" : "Нет расходов")}</span>
             </div>
           </div>
           <ul className="buy-expense-legend">
@@ -431,13 +424,15 @@ export function MoneyFlow({ totals: t }: { totals: Totals }) {
               <li key={e.name}>
                 <span>
                   <i style={{ background: colors[i] }} />
-                  {e.name}
+                  {translate(e.name)}
                 </span>
-                <b aria-label={`${money(e.value)} сум`}>{compact(e.value)}</b>
+                <b aria-label={translate(formatMessage("{0} сум", money(e.value)))}>{translate(compact(e.value))}</b>
               </li>
             ))}
           </ul>
-        </div>
+        </div> : <div className="birla-chart-empty" role="status">
+          {translate(t.missing ? "Недостаточно данных" : "Нет расходов")}
+        </div>}
       </Card>
     </div>
   );

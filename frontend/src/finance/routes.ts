@@ -6,13 +6,14 @@ export type Page =
   | "buyouts"
   | "competitors"
   | "products"
+  | "calculator"
   | "stores"
   | "team"
   | "settings"
   | "help"
   | "ui-kit";
 
-export type Route = { page: Page; path: string; title: string; nav: boolean; dividerBefore?: boolean };
+export type Route = { page: Page; path: string; title: string; nav: boolean; dividerBefore?: boolean; badge?: string };
 
 export const ROUTES: Route[] = [
   { page: "overview", path: "/overview", title: "Обзор", nav: true },
@@ -21,6 +22,7 @@ export const ROUTES: Route[] = [
   { page: "buyouts", path: "/buyouts", title: "Выкупы и прибыль", nav: true },
   { page: "competitors", path: "/competitors", title: "Конкуренты", nav: true },
   { page: "products", path: "/products", title: "Товары", nav: true },
+  { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true, badge: "New" },
   { page: "stores", path: "/stores", title: "Магазины", nav: true, dividerBefore: true },
   { page: "team", path: "/team", title: "Команда", nav: true },
   { page: "settings", path: "/settings", title: "Настройки", nav: true, dividerBefore: true },

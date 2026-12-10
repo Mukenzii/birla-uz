@@ -1,3 +1,4 @@
+import { t as translate } from "../i18n";
 import { Button, Heading } from "./primitives";
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "@/icons";
@@ -36,7 +37,7 @@ export function Modal({
     <dialog
       className={"modal " + className}
       ref={ref}
-      aria-label={title}
+      aria-label={translate(title)}
       onCancel={(e) => {
         e.preventDefault();
         close.current();
@@ -55,12 +56,12 @@ export function Modal({
       }}
     >
       <div className="modal-header">
-        <Heading level={2}>{title}</Heading>
-        <Button className="icon-button" aria-label="Закрыть" onClick={onClose}>
+        <Heading level={2}>{translate(title)}</Heading>
+        <Button className="icon-button" aria-label={translate("Закрыть")} onClick={onClose}>
           <X />
         </Button>
       </div>
-      {children}
+      {translate(children)}
     </dialog>
   );
 }

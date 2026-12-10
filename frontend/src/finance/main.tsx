@@ -1,3 +1,8 @@
+import AdminApp from "./admin";
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { getLocale } from "./locale";
+import { compact as compactNumber } from "./buyouts-data";
+import { useSelectedShop, StoreScope } from "./store-scope";
 import UICatalog from "./ui/catalog";
 import { Card, ChartTooltip } from "./ui/primitives";
 import { Segments } from "./ui/segments";
@@ -30,6 +35,7 @@ import {
   ArrowDownLeft,
   Swords,
   LogOut,
+  Calculator,
 } from "@/icons";
 import {
   BarChart,
@@ -38,9 +44,7 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+  } from "recharts";
 import {
   TODAY,
   DEFAULT_RANGE,
@@ -81,6 +85,9 @@ import StoresPage from "./stores";
 import TeamPage from "./team";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
+import CalculatorPage from "./calculator";
+import { LanguageSelect, Notifications } from "./header-actions";
+import { useLanguage, t as translate } from "./i18n";
 const pageTitles: Record<Page, string> = Object.fromEntries(
   ROUTES.map((r) => [r.page, r.title]),
 ) as Record<Page, string>;
@@ -91,6 +98,7 @@ const NAV_ICONS: Record<Page, typeof Wallet> = {
   buyouts: ShoppingBag,
   competitors: Swords,
   products: Package,
+  calculator: Calculator,
   stores: Store,
   team: Users,
   settings: Settings,
@@ -98,20 +106,14 @@ const NAV_ICONS: Record<Page, typeof Wallet> = {
   "ui-kit": Blocks,
 };
 const weekday = (date: string) =>
-  new Intl.DateTimeFormat("ru-RU", { weekday: "long", timeZone: "UTC" }).format(
+  new Intl.DateTimeFormat(getLocale(), { weekday: "long", timeZone: "UTC" }).format(
     new Date(date + "T12:00:00Z"),
   );
 function PayoutBaseBar({ payload, ...props }: React.ComponentProps<typeof Rectangle> & { payload?: { estimated: number } }) {
   return <Rectangle {...props} stroke="none" radius={(payload?.estimated ?? 0) > 0 ? 0 : [5, 5, 0, 0]} />;
 }
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("") || "B";
 function App() {
+  const language = useLanguage();
   const [menuMode, setMenuMode] = useState<"expanded" | "compact">(() => {
     try {
       const saved = localStorage.getItem("birla.sidebar.mode");
@@ -143,8 +145,8 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    document.title = `${pageTitles[page]} · Birla`;
-  }, [page]);
+    document.title = `${translate(pageTitles[page])} · Birla`;
+  }, [page, language]);
   function navigate(next: Page) {
     setPage(next);
     if (location.pathname !== pathFor(next)) history.pushState(null, "", pathFor(next));
@@ -152,7 +154,7 @@ function App() {
     window.scrollTo(0, 0);
   }
   const [tab, setTab] = useState<"sales" | "expenses">("sales");
-  const [shop, setShop] = useState("all"),
+  const [shop, setShop] = useSelectedShop(),
     [range, setRange] = useState<Range>(DEFAULT_RANGE);
   const [salesFilter, setSalesFilter] = useState(initialFilters),
     [expenseFilter, setExpenseFilter] = useState(initialFilters);
@@ -282,8 +284,8 @@ function App() {
       <div className="brand">
         <Button
           className="sidebar-toggle icon-button"
-          aria-label={menuMode === "compact" ? "Развернуть меню" : "Свернуть меню"}
-          title={menuMode === "compact" ? "Развернуть меню" : "Свернуть меню"}
+          aria-label={translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню")}
+          title={translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню")}
           aria-controls="desktop-navigation"
           aria-expanded={menuMode !== "compact"}
           onClick={() => setMenuMode(menuMode === "compact" ? "expanded" : "compact")}
@@ -297,7 +299,7 @@ function App() {
           height="144"
         />
       </div>
-      <nav aria-label="Основная навигация">
+      <nav aria-label={translate("Основная навигация")}>
         {ROUTES.filter((r) => r.nav).map((r) => {
           const Icon = NAV_ICONS[r.page];
           return (
@@ -306,12 +308,13 @@ function App() {
               <Button
                 className={page === r.page ? "selected" : ""}
                 aria-current={page === r.page ? "page" : undefined}
-                aria-label={r.title}
-                title={r.title}
+                aria-label={translate(r.title)}
+                title={translate(r.title)}
                 onClick={() => navigate(r.page)}
               >
-                <Icon variant="solid" />
-                <span className="nav-label">{r.title}</span>
+                <Icon variant="solid" animate="hover" />
+                <span className="nav-label">{translate(r.title)}</span>
+                {r.badge && <span className="nav-badge">{r.badge}</span>}
               </Button>
             </React.Fragment>
           );
@@ -321,12 +324,10 @@ function App() {
   );
   const navFooter = (
       <div className="nav-foot">
-        <small>Birla · версия {appVersion}</small>
+        <small>{translate("Birla · версия ")}{translate(appVersion)}</small>
         {!live && (
           <span className="demo-nav">
-            <i />
-            Демо-режим
-          </span>
+            <i />{translate("Демо-режим")}</span>
         )}
       </div>
   );
@@ -339,9 +340,7 @@ function App() {
           e.preventDefault();
           document.getElementById("main")?.focus();
         }}
-      >
-        Перейти к содержимому
-      </a>
+      >{translate("Перейти к содержимому")}</a>
       <aside className="sidebar" id="desktop-navigation">
         <div className="sidebar-content">{nav}</div>
         {navFooter}
@@ -349,7 +348,7 @@ function App() {
       <Modal
         open={mobile}
         onClose={() => setMobile(false)}
-        title="Навигация"
+        title={translate("Навигация")}
         className="mobile-navigation"
       >
         {nav}
@@ -359,28 +358,17 @@ function App() {
         <header className="topbar">
           <Button
             className="mobile-menu icon-button"
-            aria-label="Открыть меню"
+            aria-label={translate("Открыть меню")}
             onClick={() => setMobile(true)}
           >
             <Menu />
           </Button>
-          <span className="breadcrumb">
-            Рабочее пространство <ChevronRight /> <b>{pageTitles[page]}</b>
+          <span className="breadcrumb">{translate("Рабочее пространство ")}<ChevronRight /> <b>{translate(pageTitles[page])}</b>
           </span>
           <div className="account">
-            <Button
-              className="company"
-              onClick={() => navigate("stores")}
-            >
-              <Store /> {workspaceName} <ChevronDown />
-            </Button>
-            <Button
-              className="avatar"
-              aria-label="Профиль рабочего пространства"
-              onClick={() => navigate("settings")}
-            >
-              {initials(live ? session.user?.name || workspaceName : workspaceName)}
-            </Button>
+            <LanguageSelect />
+            <Notifications />
+            <StoreSelect className="company header-island" value={shop} onChange={setShop} />
           </div>
         </header>
         {page === "ui-kit" ? (
@@ -393,6 +381,8 @@ function App() {
           <AnalyticsPage />
         ) : page === "products" ? (
           <ProductsPage />
+        ) : page === "calculator" ? (
+          <CalculatorPage />
         ) : page === "stores" ? (
           <StoresPage />
         ) : page === "team" ? (
@@ -414,8 +404,8 @@ function App() {
             <Card as="section" className="page-heading">
               <div className="heading-row">
                 <div>
-                  <Heading level={1}>Финансы</Heading>
-                  <p>Продажи, комиссии и оплата услуг — в одном месте</p>
+                  <Heading level={1}>{translate("Финансы")}</Heading>
+                  <p>{translate("Продажи, комиссии и оплата услуг — в одном месте")}</p>
                 </div>
                 <DataStatus />
               </div>
@@ -428,92 +418,84 @@ function App() {
                   }}
                 >
                   <CalendarDays />
-                  {rangeText(range)}
+                  {translate(rangeText(range))}
                   <ChevronDown />
                 </Button>
                 <StoreSelect value={shop} onChange={setShop} />
-                <span className="toolbar-note">
-                  История операций за выбранный период
-                </span>
+                <span className="toolbar-note">{translate("История операций за выбранный период")}</span>
               </div>
             </Card>
             <Card as="section" className="forecast" id="forecast">
               <div className="section-heading">
                 <div>
-                  <Heading level={2}>Прогноз денег</Heading>
-                  <p>Ожидаемые выплаты Uzum на ближайшие 14 дней</p>
+                  <Heading level={2}>{translate("Прогноз денег")}</Heading>
+                  <p>{translate("Ожидаемые выплаты Uzum на ближайшие 14 дней")}</p>
                 </div>
                 <Button
                   className="text-button"
                   onClick={() => setHelp("Как считается прогноз")}
-                >
-                  Как считается прогноз <ArrowUpRight />
+                >{translate("Как считается прогноз ")}<ArrowUpRight />
                 </Button>
               </div>
               <div className="metrics">
                 <Metric
-                  label="За 7 дней"
+                  label={translate("За 7 дней")}
                   value={millions(seven)}
-                  note="По выданным заказам"
+                  note={translate("По выданным заказам")}
                 />
                 <Metric
-                  label="За 14 дней"
+                  label={translate("За 14 дней")}
                   value={millions(total)}
-                  note={"В том числе оценка: " + millions(estimate)}
+                  note={translate("В том числе оценка: " + millions(estimate))}
                 />
                 <Metric
-                  label="Самый денежный день"
+                  label={translate("Самый денежный день")}
                   value={millions(peak.confirmed + peak.estimated)}
                   note={
-                    peak.confirmed + peak.estimated
+                    translate(peak.confirmed + peak.estimated
                       ? shortDate(peak.date) + " · " + weekday(peak.date)
-                      : "Нет ожидаемых выплат"
+                      : "Нет ожидаемых выплат")
                   }
-                  accent
                 />
                 <Metric
-                  label="Заказы в пути"
+                  label={translate("Заказы в пути")}
                   value={millions(transit.amount)}
                   note={
-                    transit.units +
+                    translate(transit.units +
                     " товаров" +
                     (transit.buyout === null
                       ? ""
                       : " · выкуп " +
-                        new Intl.NumberFormat("ru-RU", {
+                        new Intl.NumberFormat(getLocale(), {
                           maximumFractionDigits: 0,
                         }).format(transit.buyout) +
-                        "%")
+                        "%"))
                   }
                 />
               </div>
               <div className="chart-top">
-                <Heading level={3}>Выплаты по дням</Heading>
+                <Heading level={3}>{translate("Выплаты по дням")}</Heading>
                 <div className="legend">
                   <span>
-                    <i />
-                    По выданным заказам
-                  </span>
+                    <i />{translate("По выданным заказам")}</span>
                   <span>
-                    <i className="estimated" />
-                    Оценка
-                  </span>
+                    <i className="estimated" />{translate("Оценка")}</span>
                 </div>
               </div>
               <div
                 className="chart"
                 role="img"
                 aria-label={
-                  "График выплат с " +
+                  translate("График выплат с " +
                   shortDate(forecast[0].date) +
                   " по " +
                   shortDate(forecast[forecast.length - 1].date) +
                   ". Всего " +
                   millions(total) +
-                  ". Подробные значения доступны в таблице под графиком."
+                  ". Подробные значения доступны в таблице под графиком.")
                 }
               >
-                <ResponsiveContainer
+                <BirlaChart variant="bar-stacked"
                   width="100%"
                   height="100%"
                   minWidth={0}
@@ -549,7 +531,7 @@ function App() {
                         fontSize: "var(--text-caption)",
                         fill: "var(--color-muted)",
                       }}
-                      tickFormatter={(v) => (v === 0 ? "0" : v / 1e6 + " млн")}
+                      tickFormatter={(v) => (v === 0 ? "0" : compactNumber(v))}
                       width={64}
                     />
                     <Tooltip
@@ -559,17 +541,14 @@ function App() {
                         const d = payload[0].payload;
                         return (
                           <ChartTooltip>
-                            <b>{shortDate(d.date)}</b>
-                            <span>
-                              По выданным:{" "}
-                              <strong>{money(d.confirmed)} сум</strong>
+                            <b>{translate(shortDate(d.date))}</b>
+                            <span>{translate("По выданным:")}{" "}
+                              <strong>{translate(money(d.confirmed))}{translate(" сум")}</strong>
                             </span>
-                            <span>
-                              Оценка: <strong>{money(d.estimated)} сум</strong>
+                            <span>{translate("Оценка: ")}<strong>{translate(money(d.estimated))}{translate(" сум")}</strong>
                             </span>
-                            <div>
-                              Всего{" "}
-                              <b>{money(d.confirmed + d.estimated)} сум</b>
+                            <div>{translate("Всего")}{" "}
+                              <b>{translate(money(d.confirmed + d.estimated))}{translate(" сум")}</b>
                             </div>
                           </ChartTooltip>
                         );
@@ -581,7 +560,6 @@ function App() {
                       fill="var(--brand)"
                       radius={0}
                       shape={<PayoutBaseBar />}
-                      isAnimationActive={false}
                     />
                     <Bar
                       dataKey="estimated"
@@ -589,27 +567,21 @@ function App() {
                       fill="var(--brand-chart-soft)"
                       stroke="none"
                       radius={[5, 5, 0, 0]}
-                      isAnimationActive={false}
                     />
                   </BarChart>
-                </ResponsiveContainer>
+                </BirlaChart>
               </div>
               <div className="chart-footer">
-                <p>
-                  Прогноз на 6–19 декабря 2026 ·{" "}
-                  {shop === "all" ? "Все магазины" : shop}. Оценочные суммы
-                  могут измениться.
-                </p>
+                <p>{translate("Прогноз на 6–19 декабря 2026 ·")}{" "}
+                  {translate(shop === "all" ? "Все магазины" : shop)}{translate(". Оценочные суммы могут измениться.")}</p>
                 <details>
                   <summary>
-                    <ChevronDown />
-                    Значения по дням
-                  </summary>
+                    <ChevronDown />{translate("Значения по дням")}</summary>
                   <div className="mini-grid">
                     {forecast.map((d) => (
                       <div key={d.date}>
-                        <span>{shortDate(d.date)}</span>
-                        <strong>{money(d.confirmed + d.estimated)} сум</strong>
+                        <span>{translate(shortDate(d.date))}</span>
+                        <strong>{translate(money(d.confirmed + d.estimated))}{translate(" сум")}</strong>
                       </div>
                     ))}
                   </div>
@@ -620,19 +592,17 @@ function App() {
               <Card as="section" className="calculator">
                 <div className="section-heading">
                   <div>
-                    <Heading level={2}>Хватит ли на закупку?</Heading>
-                    <p>Проверьте бюджет с учётом ожидаемых выплат</p>
+                    <Heading level={2}>{translate("Хватит ли на закупку?")}</Heading>
+                    <p>{translate("Проверьте бюджет с учётом ожидаемых выплат")}</p>
                   </div>
                   <span className="calculator-icon">
                     <Wallet />
                   </span>
                 </div>
                 <div className="calculator-fields">
-                  <label>
-                    Сейчас на счёте
-                    <div className="money-input">
+                  <label>{translate("Сейчас на счёте")}<div className="money-input">
                       <Input
-                        aria-label="Сейчас на счёте"
+                        aria-label={translate("Сейчас на счёте")}
                         type="number"
                         min="0"
                         max="1000000000000"
@@ -648,14 +618,12 @@ function App() {
                           })
                         }
                       />
-                      <span>сум</span>
+                      <span>{translate("сум")}</span>
                     </div>
                   </label>
-                  <label>
-                    Сумма закупки
-                    <div className="money-input">
+                  <label>{translate("Сумма закупки")}<div className="money-input">
                       <Input
-                        aria-label="Сумма закупки"
+                        aria-label={translate("Сумма закупки")}
                         type="number"
                         min="0"
                         max="1000000000000"
@@ -671,13 +639,13 @@ function App() {
                           })
                         }
                       />
-                      <span>сум</span>
+                      <span>{translate("сум")}</span>
                     </div>
                   </label>
                   <div className="control-field">
-                    <span>К дате</span>
+                    <span>{translate("К дате")}</span>
                     <DatePicker
-                      label="Дата закупки"
+                      label={translate("Дата закупки")}
                       value={calculator.date}
                       min={TODAY}
                       max={addDays(TODAY, 13)}
@@ -698,31 +666,24 @@ function App() {
                   </span>
                   <div>
                     <strong>
-                      {remainder >= 0
+                      {translate(remainder >= 0
                         ? "На закупку хватит"
-                        : "На закупку не хватает"}
+                        : "На закупку не хватает")}
                     </strong>
                     <p>
-                      {remainder >= 0 ? "Останется " : "Нужно ещё "}
-                      {money(Math.abs(remainder))} сум с учётом прогноза
-                    </p>
+                      {translate(remainder >= 0 ? "Останется " : "Нужно ещё ")}
+                      {translate(money(Math.abs(remainder)))}{translate(" сум с учётом прогноза")}</p>
                   </div>
                   <span className="result-amount">
-                    {millions(Math.abs(remainder))}
+                    {translate(millions(Math.abs(remainder)))}
                   </span>
                 </div>
-                <small>
-                  Расчёт сохранён в этом браузере · учитываются выплаты
-                  выбранного магазина
-                </small>
+                <small>{translate("Расчёт сохранён в этом браузере · учитываются выплаты выбранного магазина")}</small>
               </Card>
               <Card as="section" className="help-card">
-                <span className="eyebrow">ПОЛЕЗНО ЗНАТЬ</span>
-                <Heading level={2}>О выплатах</Heading>
-                <p>
-                  В модели Sellerman деньги становятся доступны через 10 дней
-                  после выдачи заказа покупателю.
-                </p>
+                <span className="eyebrow">{translate("ПОЛЕЗНО ЗНАТЬ")}</span>
+                <Heading level={2}>{translate("О выплатах")}</Heading>
+                <p>{translate("Деньги становятся доступны через 10 дней после выдачи заказа покупателю.")}</p>
                 {[
                   "Чем прогноз отличается от выплаты?",
                   "Как учитываются возвраты?",
@@ -733,7 +694,7 @@ function App() {
                     key={t}
                     onClick={() => setHelp(t)}
                   >
-                    {t}
+                    {translate(t)}
                     <ArrowUpRight />
                   </Button>
                 ))}
@@ -742,7 +703,7 @@ function App() {
             <Card as="section" className="transactions" id="transactions">
               <Segments<"sales" | "expenses">
                 tabs
-                label="Вид операций"
+                label={translate("Вид операций")}
                 value={tab}
                 items={
                   [
@@ -761,13 +722,13 @@ function App() {
                 <div className="section-heading table-heading">
                   <div>
                     <Heading level={2}>
-                      {tab === "sales"
+                      {translate(tab === "sales"
                         ? "Детализация продаж"
-                        : "Операции по услугам"}
+                        : "Операции по услугам")}
                     </Heading>
                     <p>
-                      {rangeText(filter)} ·{" "}
-                      {shop === "all" ? "Все магазины" : shop}
+                      {translate(rangeText(filter))} ·{" "}
+                      {translate(shop === "all" ? "Все магазины" : shop)}
                     </p>
                   </div>
                   <div className="table-actions">
@@ -781,31 +742,26 @@ function App() {
                       <Download />
                       CSV
                     </Button>
-                    <Button onClick={() => setFilterOpen(true)}>
-                      <SlidersHorizontal />
-                      Фильтр
-                    </Button>
+                    <Button className="ui-filter-trigger" onClick={() => setFilterOpen(true)}>
+                      <SlidersHorizontal />{translate("Фильтр")}</Button>
                   </div>
                 </div>
                 <div className="filter-chips">
-                  <span>
-                    Даты {tab === "sales" ? "заказа" : "оплаты"}:{" "}
-                    {shortDate(filter.from)} — {shortDate(filter.to)}
+                  <span>{translate("Даты ")}{translate(tab === "sales" ? "заказа" : "оплаты")}:{" "}
+                    {translate(shortDate(filter.from))} — {translate(shortDate(filter.to))}
                   </span>
                   <span>
-                    {tab === "sales"
+                    {translate(tab === "sales"
                       ? "Только возвраты: " +
                         (filter.returns ? "вкл." : "выкл.")
                       : filter.source === "Все"
                         ? "Все источники оплаты"
-                        : filter.source}
+                        : filter.source)}
                   </span>
                   <Button
                     className="text-button"
                     onClick={() => setFilter({ ...initialFilters(), ...range })}
-                  >
-                    Сбросить
-                  </Button>
+                  >{translate("Сбросить")}</Button>
                 </div>
                 <TableSection
                   key={tab}
@@ -821,16 +777,14 @@ function App() {
         <footer className="page-footer">
           <span>Birla</span>
           <span>
-            {live
+            {translate(live
               ? "Uzum Seller API · данные магазина"
-              : "Демонстрационные данные · не финансовый отчёт"}
+              : "Демонстрационные данные · не финансовый отчёт")}
           </span>
           <Button
             className="text-button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          >
-            Наверх ↑
-          </Button>
+          >{translate("Наверх ↑")}</Button>
         </footer>
       </main>
       <FilterDialog
@@ -847,12 +801,9 @@ function App() {
       <Modal
         open={periodOpen}
         onClose={() => setPeriodOpen(false)}
-        title="Период операций"
+        title={translate("Период операций")}
       >
-        <p className="modal-intro">
-          Период применяется к продажам и оплате услуг. Прогноз всегда
-          показывает ближайшие 14 дней.
-        </p>
+        <p className="modal-intro">{translate("Период применяется к продажам и оплате услуг. Прогноз всегда показывает ближайшие 14 дней.")}</p>
         <RangeFields value={draftRange} onChange={setDraftRange} />
         <div className="presets">
           {(
@@ -864,39 +815,35 @@ function App() {
             ] as [string, Range][]
           ).map(([name, r]) => (
             <Button key={name} onClick={() => setDraftRange(r)}>
-              {name}
+              {translate(name)}
             </Button>
           ))}
         </div>
         {!validRange(draftRange) && (
-          <p className="form-error">
-            Начало периода должно быть раньше его окончания.
-          </p>
+          <p className="form-error">{translate("Начало периода должно быть раньше его окончания.")}</p>
         )}
         <div className="modal-actions">
-          <Button onClick={() => setPeriodOpen(false)}>Отмена</Button>
+          <Button onClick={() => setPeriodOpen(false)}>{translate("Отмена")}</Button>
           <Button
             className="primary"
             disabled={!validRange(draftRange)}
             onClick={() => applyRange(draftRange)}
-          >
-            Применить
-          </Button>
+          >{translate("Применить")}</Button>
         </div>
       </Modal>
       <Modal
         open={!!detail}
         onClose={() => setDetail(null)}
-        title="Детализация операции"
+        title={translate("Детализация операции")}
       >
         {detail && (
           <>
             <span className="status-badge">
               <Check />
-              {detail.status}
+              {translate(detail.status)}
             </span>
             <Heading level={3} className="detail-title">
-              {detail.title}
+              {translate(detail.title)}
             </Heading>
             <dl className="detail-list">
               {[
@@ -914,21 +861,18 @@ function App() {
                 ],
               ].map(([k, v]) => (
                 <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
+                  <dt>{translate(k)}</dt>
+                  <dd className={k === "Номер оплаты" ? "mono" : undefined}>{translate(v)}</dd>
                 </div>
               ))}
             </dl>
             {!live && (
-              <p className="modal-intro">
-                Демонстрационная операция. Списания и возвраты показаны
-                отдельно.
-              </p>
+              <p className="modal-intro">{translate("Демонстрационная операция. Списания и возвраты показаны отдельно.")}</p>
             )}
           </>
         )}
       </Modal>
-      <Modal open={!!help} onClose={() => setHelp("")} title={help}>
+      <Modal open={!!help} onClose={() => setHelp("")} title={translate(help)}>
         <Help
           topic={help}
           live={live}
@@ -970,9 +914,9 @@ function Metric({
 }) {
   return (
     <div className={"metric " + (accent ? "accent" : "")}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{note}</small>
+      <span>{translate(label)}</span>
+      <strong>{translate(value)}</strong>
+      <small>{translate(note)}</small>
     </div>
   );
 }
@@ -997,31 +941,29 @@ function Help({
     return (
       <>
         <div className="account-user">
-          <strong>{workspace}</strong>
+          <strong>{translate(workspace)}</strong>
           {user && (
             <small>
-              {user.name} · {user.email} · {user.role}
+              {translate(user.name)} · {translate(user.email)} · {translate(user.role)}
             </small>
           )}
-          {!live && <small>Демо-режим</small>}
+          {!live && <small>{translate("Демо-режим")}</small>}
         </div>
         <Button className="outline" onClick={onLogout}>
           <LogOut />
-          {live ? "Выйти" : "Выйти из демо-режима"}
+          {translate(live ? "Выйти" : "Выйти из демо-режима")}
         </Button>
       </>
     );
   if (topic === "Магазины")
     return (
       <>
-        <p className="modal-intro">
-          Выберите магазин, чтобы пересчитать прогноз и отфильтровать операции.
-        </p>
+        <p className="modal-intro">{translate("Выберите магазин, чтобы пересчитать прогноз и отфильтровать операции.")}</p>
         <div className="store-list">
           {["all", ...SHOPS].map((s) => (
             <Button key={s} onClick={() => onShop(s)}>
               <Store />
-              <span>{s === "all" ? "Все магазины" : s}</span>
+              <span>{translate(s === "all" ? "Все магазины" : s)}</span>
               <ChevronRight />
             </Button>
           ))}
@@ -1032,14 +974,9 @@ function Help({
     return (
       <>
         {!live && (
-          <p className="modal-intro">
-            Калькулятор сохраняется локально. Все числа демонстрационные,
-            подключение к маркетплейсу не требуется.
-          </p>
+          <p className="modal-intro">{translate("Калькулятор сохраняется локально. Все числа демонстрационные, подключение к маркетплейсу не требуется.")}</p>
         )}
-        <Button className="primary" onClick={onReset}>
-          Сбросить настройки и расчёт
-        </Button>
+        <Button className="primary" onClick={onReset}>{translate("Сбросить настройки и расчёт")}</Button>
       </>
     );
   const copy: Record<string, string> = {
@@ -1069,22 +1006,23 @@ function Help({
   return (
     <>
       <p className="help-copy">
-        {(live && liveCopy[topic]) ||
+        {translate((live && liveCopy[topic]) ||
           copy[topic] ||
-          (live ? liveCopy : copy)["Как работает этот экран"]}
+          (live ? liveCopy : copy)["Как работает этот экран"])}
       </p>
       {!live && (
       <div className="info-note">
-        <CircleHelp />
-        Дата демонстрации: 6 декабря 2026 года. Данные не запрашиваются у
-        маркетплейсов.
-      </div>
+        <CircleHelp />{translate("Дата демонстрации: 6 декабря 2026 года. Данные не запрашиваются у маркетплейсов.")}</div>
       )}
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
+// Shared chart/theme updates can invalidate this entry during Vite HMR.
+// Reuse the existing React root instead of creating two owners of the same DOM.
+const appRoot = import.meta.hot?.data.appRoot ?? createRoot(document.getElementById("root")!);
+if (import.meta.hot) import.meta.hot.data.appRoot = appRoot;
+appRoot.render(
   <React.StrictMode>
-    <SessionRoot>{(version) => <App key={version} />}</SessionRoot>
+    {location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? <AdminApp /> : <SessionRoot>{(version) => <StoreScope><App key={version} /></StoreScope>}</SessionRoot>}
   </React.StrictMode>,
 );

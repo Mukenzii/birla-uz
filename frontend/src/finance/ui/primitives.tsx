@@ -1,3 +1,5 @@
+import { t as translate } from "../i18n";
+import { ChartTooltipFrame } from "@/components/ui/chart";
 import {
   useId,
   type ComponentPropsWithRef,
@@ -30,7 +32,7 @@ export function Button({
       className={`ui-button ${className}`}
     >
       {loading && <span className="ui-spinner" aria-hidden="true" />}
-      {children}
+      {translate(children)}
     </button>
   );
 }
@@ -55,7 +57,7 @@ export function Field({
     id = providedId || uid;
   return (
     <div className="ui-field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{translate(label)}</label>
       <Input
         {...props}
         id={id}
@@ -68,7 +70,7 @@ export function Field({
           className={error ? "ui-field-error" : "ui-field-hint"}
           role={error ? "alert" : undefined}
         >
-          {error || hint}
+          {translate(error || hint)}
         </span>
       )}
     </div>
@@ -118,8 +120,8 @@ export function NumberValue({
 }) {
   return (
     <span className={`ui-number ui-number-${size}`}>
-      {children}
-      {unit && <small>{unit}</small>}
+      {translate(children)}
+      {unit && <small>{translate(unit)}</small>}
     </span>
   );
 }
@@ -127,11 +129,11 @@ export function Badge({
   tone = "neutral",
   children,
 }: {
-  tone?: "neutral" | "success" | "warning" | "danger";
+  tone?: "neutral" | "success" | "warning" | "danger" | "info";
   children: ReactNode;
 }) {
-  return <span className={`ui-badge ui-badge-${tone}`}>{children}</span>;
+  return <span className={`ui-badge ui-badge-${tone}`}>{translate(children)}</span>;
 }
 export function ChartTooltip({ children }: { children: ReactNode }) {
-  return <div className="chart-tooltip">{children}</div>;
+  return <ChartTooltipFrame variant="birla">{translate(children)}</ChartTooltipFrame>;
 }

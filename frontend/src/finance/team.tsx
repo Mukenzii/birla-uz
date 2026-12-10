@@ -1,3 +1,6 @@
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { t as translate } from "./i18n";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Copy, MailPlus, Search, UserMinus } from "@/icons";
 import { Badge, Button, Card, Field, Heading, Input } from "./ui/primitives";
@@ -38,7 +41,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 const message = (e: unknown) => (e instanceof ApiError ? e.message : "Ошибка");
 const dateTime = (iso: string) =>
-  new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+  new Intl.DateTimeFormat(getLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 const hoursLeft = (expires: number) => Math.max(0, Math.round((expires * 1000 - Date.now()) / 3.6e6));
 
 export default function TeamPage() {
@@ -65,25 +68,23 @@ export default function TeamPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Команда</Heading>
-            <p>{team ? `Участников: ${team.members.length}` : demo ? "Демо-режим" : "Рабочее пространство"}</p>
+            <Heading level={1}>{translate("Команда")}</Heading>
+            <p>{translate(team ? formatMessage("Участников: {0}", team.members.length) : demo ? "Демо-режим" : "Рабочее пространство")}</p>
           </div>
-          {team && <Badge tone="success">{ROLE_LABEL[team.role]}</Badge>}
-          {demo && <Badge tone="warning">Только просмотр</Badge>}
+          {team && <Badge tone="success">{translate(ROLE_LABEL[team.role])}</Badge>}
+          {demo && <Badge tone="warning">{translate("Только просмотр")}</Badge>}
         </div>
       </Card>
       {demo && (
         <Card as="section" className="acct-section">
           <div className="acct-actions">
-            <Badge tone="warning">Команда доступна после входа</Badge>
-            <Button variant="primary" onClick={() => session.logout()}>
-              Войти
-            </Button>
+            <Badge tone="warning">{translate("Команда доступна после входа")}</Badge>
+            <Button variant="primary" onClick={() => session.logout()}>{translate("Войти")}</Button>
           </div>
         </Card>
       )}
       {!demo && <AcceptInvite onJoined={load} />}
-      {error && <Card className="acct-section acct-status error">{error}</Card>}
+      {error && <Card className="acct-section acct-status error">{translate(error)}</Card>}
       {team && (
         <>
           <Members team={team} onChange={load} onLeft={() => window.location.reload()} />
@@ -125,23 +126,19 @@ function AcceptInvite({ onJoined }: { onJoined: () => void }) {
   return (
     <Card as="section" className="acct-section team-accept">
       <div className="acct-section-head">
-        <Heading level={2}>Приглашение в пространство</Heading>
-        <Badge tone="warning">Ожидает</Badge>
+        <Heading level={2}>{translate("Приглашение в пространство")}</Heading>
+        <Badge tone="warning">{translate("Ожидает")}</Badge>
       </div>
       <div className="acct-actions">
-        <Button variant="primary" onClick={accept} loading={busy}>
-          Принять приглашение
-        </Button>
+        <Button variant="primary" onClick={accept} loading={busy}>{translate("Принять приглашение")}</Button>
         <Button
           variant="outline"
           onClick={() => {
             history.replaceState(null, "", location.pathname);
             setStatus({ ok: false, text: "Отклонено" });
           }}
-        >
-          Отклонить
-        </Button>
-        {status && <span className={status.ok ? "acct-status ok" : "acct-status error"}>{status.text}</span>}
+        >{translate("Отклонить")}</Button>
+        {status && <span className={status.ok ? "acct-status ok" : "acct-status error"}>{translate(status.text)}</span>}
       </div>
     </Card>
   );
@@ -177,48 +174,46 @@ function Members({ team, onChange, onLeft }: { team: Team; onChange: () => void;
   return (
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
-        <Heading level={2}>Участники</Heading>
-        {error && <span className="acct-status error" role="alert">{error}</span>}
+        <Heading level={2}>{translate("Участники")}</Heading>
+        {error && <span className="acct-status error" role="alert">{translate(error)}</span>}
       </div>
       <div className="acct-table-wrap">
         <table className="acct-table">
           <thead>
             <tr>
-              <th>Имя</th>
+              <th>{translate("Имя")}</th>
               <th>Email</th>
-              <th>Роль</th>
-              <th aria-label="Действия" />
+              <th>{translate("Роль")}</th>
+              <th aria-label={translate("Действия")} />
             </tr>
           </thead>
           <tbody>
             {team.members.map((m) => (
               <tr key={m.user_id}>
                 <td>
-                  {m.name} {m.me && <Badge>Вы</Badge>}
+                  {translate(m.name)} {m.me && <Badge>{translate("Вы")}</Badge>}
                 </td>
-                <td>{m.email}</td>
+                <td>{translate(m.email)}</td>
                 <td className="acct-nowrap">
-                  {owner ? (
-                    <Select label="Роль" value={m.role} options={ROLE_OPTIONS} onChange={(v) => setRole(m, v)} />
+                  {translate(owner ? (
+                    <Select label={translate("Роль")} value={m.role} options={ROLE_OPTIONS} onChange={(v) => setRole(m, v)} />
                   ) : (
                     ROLE_LABEL[m.role]
-                  )}
+                  ))}
                 </td>
                 <td className="acct-nowrap team-row-actions">
                   {(owner || m.me) &&
                     (confirm === m.user_id ? (
                       <>
                         <Button variant="danger" onClick={() => remove(m)}>
-                          {m.me ? "Да, выйти" : "Да, удалить"}
+                          {translate(m.me ? "Да, выйти" : "Да, удалить")}
                         </Button>
-                        <Button variant="outline" onClick={() => setConfirm(null)}>
-                          Отмена
-                        </Button>
+                        <Button variant="outline" onClick={() => setConfirm(null)}>{translate("Отмена")}</Button>
                       </>
                     ) : (
                       <Button variant="outline" onClick={() => setConfirm(m.user_id)}>
                         <UserMinus />
-                        {m.me ? "Покинуть" : "Удалить"}
+                        {translate(m.me ? "Покинуть" : "Удалить")}
                       </Button>
                     ))}
                 </td>
@@ -264,12 +259,12 @@ function InviteForm({ onSent }: { onSent: () => void }) {
   return (
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
-        <Heading level={2}>Пригласить</Heading>
+        <Heading level={2}>{translate("Пригласить")}</Heading>
       </div>
       <form className="team-invite" onSubmit={submit}>
         <Field label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Segments<"editor" | "analyst">
-          label="Роль"
+          label={translate("Роль")}
           value={role}
           items={[
             ["analyst", "Аналитик"],
@@ -278,25 +273,19 @@ function InviteForm({ onSent }: { onSent: () => void }) {
           onChange={setRole}
         />
         <Button variant="primary" type="submit" loading={busy} disabled={!email.trim()}>
-          <MailPlus />
-          Создать приглашение
-        </Button>
+          <MailPlus />{translate("Создать приглашение")}</Button>
       </form>
       {link && (
         <div className="team-link">
-          <span className="acct-muted">
-            Ссылка для {link.email} · действует {link.hours} ч
-          </span>
+          <span className="acct-muted">{translate("Ссылка для ")}{translate(link.email)}{translate(" · действует ")}{link.hours}{translate(" ч")}</span>
           <div className="team-link-row">
-            <Input readOnly value={link.url} aria-label="Ссылка-приглашение" onFocus={(e) => e.currentTarget.select()} />
+            <Input readOnly value={link.url} aria-label={translate("Ссылка-приглашение")} onFocus={(e) => e.currentTarget.select()} />
             <Button variant="outline" onClick={copy}>
-              <Copy />
-              Копировать
-            </Button>
+              <Copy />{translate("Копировать")}</Button>
           </div>
         </div>
       )}
-      {status && <span className={status.ok ? "acct-status ok" : "acct-status error"}>{status.text}</span>}
+      {status && <span className={status.ok ? "acct-status ok" : "acct-status error"}>{translate(status.text)}</span>}
     </Card>
   );
 }
@@ -314,21 +303,18 @@ function Invites({ invites, onChange }: { invites: Invite[]; onChange: () => voi
   return (
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
-        <Heading level={2}>Ожидают ответа</Heading>
-        {error && <span className="acct-status error">{error}</span>}
+        <Heading level={2}>{translate("Ожидают ответа")}</Heading>
+        {error && <span className="acct-status error">{translate(error)}</span>}
       </div>
       <ul className="acct-list">
         {invites.map((i) => (
           <li key={i.id}>
             <div>
-              <strong>{i.email}</strong>
+              <strong>{translate(i.email)}</strong>
               <span>
-                {ROLE_LABEL[i.role]} · осталось {hoursLeft(i.expires)} ч
-              </span>
+                {translate(ROLE_LABEL[i.role])}{translate(" · осталось ")}{hoursLeft(i.expires)}{translate(" ч")}</span>
             </div>
-            <Button variant="outline" onClick={() => revoke(i.id)}>
-              Отозвать
-            </Button>
+            <Button variant="outline" onClick={() => revoke(i.id)}>{translate("Отозвать")}</Button>
           </li>
         ))}
       </ul>
@@ -361,31 +347,31 @@ function ActivityLog() {
   return (
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
-        <Heading level={2}>Журнал действий</Heading>
+        <Heading level={2}>{translate("Журнал действий")}</Heading>
         <div className="team-search">
           <Search aria-hidden="true" />
-          <Input aria-label="Поиск в журнале" placeholder="Поиск" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label={translate("Поиск в журнале")} placeholder={translate("Поиск")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
-      {error && <span className="acct-status error">{error}</span>}
-      {data && data.rows.length === 0 && <p className="acct-muted">Нет записей</p>}
+      {error && <span className="acct-status error">{translate(error)}</span>}
+      {data && data.rows.length === 0 && <p className="acct-muted">{translate("Нет записей")}</p>}
       {data && data.rows.length > 0 && (
         <>
           <div className="acct-table-wrap">
             <table className="acct-table">
               <thead>
                 <tr>
-                  <th>Время</th>
-                  <th>Кто</th>
-                  <th>Действие</th>
+                  <th>{translate("Время")}</th>
+                  <th>{translate("Кто")}</th>
+                  <th>{translate("Действие")}</th>
                 </tr>
               </thead>
               <tbody>
                 {data.rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="acct-nowrap">{dateTime(r.at)}</td>
-                    <td>{r.actor}</td>
-                    <td>{ACTION_LABEL[r.action] ?? r.action}</td>
+                    <td className="acct-nowrap">{translate(dateTime(r.at))}</td>
+                    <td>{translate(r.actor)}</td>
+                    <td>{translate(ACTION_LABEL[r.action] ?? r.action)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -393,14 +379,9 @@ function ActivityLog() {
           </div>
           <div className="acct-pager">
             <span>
-              {data.page + 1} / {data.pages} · {data.total} записей
-            </span>
-            <Button variant="outline" disabled={data.page === 0} onClick={() => setPage((p) => p - 1)}>
-              Назад
-            </Button>
-            <Button variant="outline" disabled={data.page + 1 >= data.pages} onClick={() => setPage((p) => p + 1)}>
-              Вперёд
-            </Button>
+              {data.page + 1} / {data.pages} · {data.total}{translate(" записей")}</span>
+            <Button variant="outline" disabled={data.page === 0} onClick={() => setPage((p) => p - 1)}>{translate("Назад")}</Button>
+            <Button variant="outline" disabled={data.page + 1 >= data.pages} onClick={() => setPage((p) => p + 1)}>{translate("Вперёд")}</Button>
           </div>
         </>
       )}

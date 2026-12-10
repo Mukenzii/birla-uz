@@ -48,6 +48,8 @@ app.include_router(birla_catalog.router)
 app.include_router(birla_account.router)
 from . import birla_store
 app.include_router(birla_store.router)
+from . import admin_api
+app.include_router(admin_api.router)
 
 @app.middleware("http")
 async def guards(request,call_next):
@@ -72,6 +74,12 @@ class Auth(BaseModel):
     name:str=Field(default="Admin",min_length=1,max_length=100)
     company:str=Field(default="Mening biznesim",min_length=1,max_length=100)
 
+class Lead(BaseModel):
+    contact:str=Field(min_length=3,max_length=100)
+    shop:str=Field(default="",max_length=300)
+    shops:Literal["","1","2-3","4+"]=""
+    platforms:list[str]=Field(default_factory=list,max_length=8)
+
 def email_valid(email):
     email=email.strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):raise HTTPException(422,"Email noto‘g‘ri.")
@@ -92,6 +100,14 @@ def register(a:Auth,request:Request,response:Response):
             c.execute("INSERT INTO members VALUES(?,?,'owner')",(tenant,user))
     except sqlite3.IntegrityError:raise HTTPException(409,"Bu email bilan hisob mavjud.")
     session(response,user,tenant);return {"ok":True}
+
+@app.post("/api/leads")
+def lead(a:Lead,request:Request):
+    """Landing «Подключим вместе» request; the team follows up by phone or Telegram."""
+    rate_limit(request.client.host)
+    platforms=",".join(p.strip()[:40] for p in a.platforms if p.strip())
+    with db() as c:c.execute("INSERT INTO leads VALUES(?,?,?,?,?,?)",(uid(),stamp(),a.contact.strip(),a.shop.strip(),a.shops,platforms))
+    return {"ok":True}
 
 @app.post("/api/auth/login")
 def login(a:Auth,request:Request,response:Response):

@@ -14,14 +14,16 @@ Open `#/ui-kit` (or `finance.html#/ui-kit` in the full frontend). The live catal
 - `src/icons/index.ts`: shared Jiggicons vocabulary for every app page and control. Source components are in `src/components/jiggicons`; use the `@/icons` imports. All icons default to Filled (`solid`) through `src/icons/filled.ts`, inherit their existing size/color, and keep sound off. The UI Kit includes the complete used set. Add licensed icons with `npx jiggicons add <id> --format react --dir src/components/jiggicons --variants outline,solid`. Keep the licence key in the CLI configuration, never in source or browser environment variables.
 - `components.css`: component variants and contracts. `style.css` retains shared legacy class styling plus Finance layout, and `buyouts.css` retains Buyouts layout; both consume tokens. Compatibility aliases (`--brand`, `--text`, etc.) resolve to semantic tokens, never separate values.
 - `layout.css`: shared page stacks and card/metric grids, based on Buyouts. Use `ui-page` for vertical sections, `ui-card-grid` for columns and `ui-metric-grid` for KPI cards. Their 12px gap owns the space between cards; do not add card margins or a top margin to a standalone toolbar card. Card padding belongs to the shared Card styles, including responsive and compact modes.
+- `charts.tsx` / `charts.css`: the Birla adapter for the existing shadcn `components/ui/chart.tsx`. All app charts use its ChartContainer, tooltip surface and legend. The page explicitly chooses an area-gradient, line-multiple, bar-horizontal, bar-stacked, bar, donut or scatter recipe. These adapt shadcn registry compositions (area-gradient, bar-horizontal, line-multiple and pie-donut) to Birla. Scatter is a Recharts extension using the same shadcn container. Direct Recharts series remain inside the container; data, dual axes, null gaps, stacking and custom financial tooltip rows are preserved. Area gradients have instance-unique IDs. Typography, surfaces and colors come from Birla tokens, without loading the legacy app's Tailwind theme or monospace numbers.
+- `chart-catalog.tsx`: interactive examples in the UI kit (area, stacked bar, comparison, donut, horizontal bar and scatter). `weekday-chart.tsx` replaces the custom revenue heatmap with a shadcn bar chart: total revenue by weekday, with a selector for an individual calendar week.
 
 ## Rules
 
 1. Add or change visual values in `tokens.css`. Use `var(--color-...)` and `var(--space-...)`; do not introduce per-page hex colors or numeric spacing/typography overrides.
 2. Use shared primitives. Domain wrappers may pass content/options (e.g. StoreSelect), but must not recreate dropdown or focus behavior.
 3. Blue is the action/data accent. Selected sidebar rows and segments are white with dark text, without a shadow. Status colors express a named status and are not the sole indicator.
-4. Keyboard focus: 2px blue outline, 3px gap. Mouse focus on a chart does not create a frame. A search wrapper owns the single ring. Error borders are red; focus remains blue.
-5. Body 16px, labels 14px, secondary metadata 12px. H1 28/600, H2 20/550, H3 16/500. Onest everywhere. Proportional numerals for headline amounts; tabular numerals for financial columns. Thousands use narrow nonbreaking spaces.
+4. Keyboard focus: 2px blue outline, 3px gap. Mouse focus on a chart does not create a frame, including internal SVG layers, axes, labels and bars. Recharts z-index groups with tabindex=-1 are decorative and must never receive a visible outline; the chart root retains its keyboard focus ring. A search wrapper owns the single ring. Error borders are red; focus remains blue.
+5. Body 16px, labels 14px, secondary metadata 12px. H1 28/500, H2 20/550, H3 16/500. Onest everywhere. Proportional numerals for both headline amounts and financial columns. Tables use normal tracking: do not enable tabular digits, which create visibly loose spacing in Onest. Monospace is reserved for SKU and IDs. Thousands use narrow nonbreaking spaces.
 6. Main spacing uses 4px increments; half steps are available for compact controls. Card padding is normally 24px, reducing to 16px where necessary. Layout geometry (chart bounds, table minimum widths, breakpoints and data-driven percentages) is not a spacing token and may remain local.
 7. KPI comparison text has a dedicated row; descriptions wrap without shifting neighbouring comparison values. The expense legend remains compact text, and chart details use the shared tooltip rather than a permanent extra panel.
 8. Dropdown/calendar navigation supports the keyboard; dialogs close on Escape and return focus. Reduced-motion preferences are respected.
@@ -37,8 +39,11 @@ From `frontend` (or the public Site checkout):
 
 ```sh
 node src/finance/ui/audit.mjs
+node src/finance/ui/charts.test.cjs
 node src/finance/buyouts-data.test.cjs
 npm run build
 ```
 
 The audit rejects raw colors, raw spacing/typographic dimensions, undefined CSS tokens and direct native button/input/heading use outside the UI package. It does not replace visual/accessibility testing. Check Finance, Buyouts and the catalogue at 320/768/1024/1440px, plus the six-column KPI layout on a wide screen.
+
+Chart updates use the UI motion token (200 ms) with reduced-motion support. Horizontal rankings use one-line ellipsis labels and end values; all-null series render an empty state, while zero and negative values remain data. The Overview attention card shows three priority items without an inner scrollbar; all items and full product names are available in the shared dialog. Tooltip labels and values use regular weight. Filter-button icons use `--color-icon-secondary`.

@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 import { Card } from "./ui/primitives";
 import { Button, Heading } from "./ui/primitives";
 import { Fragment, useEffect, useState } from "react";
@@ -124,36 +125,34 @@ export function ProductTable({
   }
   const cells = (p: Product | Product["variants"][number]) => (
     <>
-      <td>{money(p.delivered)}</td>
-      <td>{money(p.units)}</td>
-      <td>{percent(p.buyout)}</td>
-      <td>{compact(p.revenue)}</td>
+      <td>{translate(money(p.delivered))}</td>
+      <td>{translate(money(p.units))}</td>
+      <td>{translate(percent(p.buyout))}</td>
+      <td>{translate(compact(p.revenue))}</td>
       <td>
-        {p.missing ? (
-          <span className="buy-warning-text">Не заполнена</span>
+        {translate(p.missing ? (
+          <span className="buy-warning-text">{translate("Не заполнена")}</span>
         ) : (
           compact(p.cost)
-        )}
+        ))}
       </td>
-      <td>{compact(p.withholding + p.tax)}</td>
+      <td>{translate(compact(p.withholding + p.tax))}</td>
       <td className={p.profit < 0 && !p.missing ? "buy-negative" : ""}>
-        {p.missing ? "—" : compact(p.profit)}
+        {translate(p.missing ? "—" : compact(p.profit))}
       </td>
-      <td>{p.missing ? "—" : percent(p.margin)}</td>
+      <td>{translate(p.missing ? "—" : percent(p.margin))}</td>
     </>
   );
   return (
     <Card as="section" className="buy-products" id="buy-products">
       <div className="buy-section-head">
         <div>
-          <Heading level={2}>Экономика товаров</Heading>
-          <p>От общей прибыли — к каждому товару и варианту</p>
+          <Heading level={2}>{translate("Экономика товаров")}</Heading>
+          <p>{translate("От общей прибыли — к каждому товару и варианту")}</p>
         </div>
         <div className="buy-inline">
           <Button onClick={onEdit}>
-            <Pencil />
-            Себестоимость
-          </Button>
+            <Pencil />{translate("Себестоимость")}</Button>
           <Button
             className="outline"
             onClick={download}
@@ -165,7 +164,7 @@ export function ProductTable({
         </div>
       </div>
       <Segments<Filter>
-        label="Фильтр экономики товаров"
+        label={translate("Фильтр экономики товаров")}
         value={filter}
         onChange={setFilter}
         items={[
@@ -178,26 +177,21 @@ export function ProductTable({
         ]}
       />
       {focus && (
-        <p className="buy-focused">
-          Выбран товар из подсказки{" "}
-          <Button className="text-button" onClick={() => onFocus("")}>
-            Показать все
-          </Button>
+        <p className="buy-focused">{translate("Выбран товар из подсказки")}{" "}
+          <Button className="text-button" onClick={() => onFocus("")}>{translate("Показать все")}</Button>
         </p>
       )}
       {!filtered.length ? (
         <div className="buy-empty" role="status">
           <SearchX />
-          <Heading level={3}>Товары не найдены</Heading>
-          <p>Измените период или фильтры.</p>
+          <Heading level={3}>{translate("Товары не найдены")}</Heading>
+          <p>{translate("Измените период или фильтры.")}</p>
           <Button
             onClick={() => {
               setFilter("all");
               onFocus("");
             }}
-          >
-            Сбросить фильтр таблицы
-          </Button>
+          >{translate("Сбросить фильтр таблицы")}</Button>
         </div>
       ) : (
         <>
@@ -205,17 +199,14 @@ export function ProductTable({
             className="buy-table-scroll"
             tabIndex={0}
             role="region"
-            aria-label="Экономика товаров, таблица прокручивается горизонтально"
+            aria-label={translate("Экономика товаров, таблица прокручивается горизонтально")}
           >
             <table className="buy-product-table">
-              <caption>
-                Суммы в сумах. Процент выкупа — от завершённых товаров; заказы в
-                пути исключены.
-              </caption>
+              <caption>{translate("Суммы в сумах. Процент выкупа — от завершённых товаров; заказы в пути исключены.")}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Товар / SKU</th>
-                  <th scope="col">Выдано</th>
+                  <th scope="col">{translate("Товар / SKU")}</th>
+                  <th scope="col">{translate("Выдано")}</th>
                   {(["units"] as const).map((key) => (
                     <th
                       key={key}
@@ -228,9 +219,7 @@ export function ProductTable({
                           : "none"
                       }
                     >
-                      <Button onClick={() => setOrder(key)}>
-                        Выкуплено
-                        {sort === key ? (
+                      <Button onClick={() => setOrder(key)}>{translate("Выкуплено")}{sort === key ? (
                           ascending ? (
                             <ArrowUp />
                           ) : (
@@ -240,7 +229,7 @@ export function ProductTable({
                       </Button>
                     </th>
                   ))}
-                  <th scope="col">Выкуп</th>
+                  <th scope="col">{translate("Выкуп")}</th>
                   {(["revenue"] as const).map((key) => (
                     <th
                       key={key}
@@ -253,9 +242,7 @@ export function ProductTable({
                           : "none"
                       }
                     >
-                      <Button onClick={() => setOrder(key)}>
-                        Выручка
-                        {sort === key ? (
+                      <Button onClick={() => setOrder(key)}>{translate("Выручка")}{sort === key ? (
                           ascending ? (
                             <ArrowUp />
                           ) : (
@@ -265,8 +252,8 @@ export function ProductTable({
                       </Button>
                     </th>
                   ))}
-                  <th scope="col">Себест.</th>
-                  <th scope="col">Расходы¹</th>
+                  <th scope="col">{translate("Себест.")}</th>
+                  <th scope="col">{translate("Расходы¹")}</th>
                   {(["profit", "margin"] as const).map((key) => (
                     <th
                       key={key}
@@ -280,7 +267,7 @@ export function ProductTable({
                       }
                     >
                       <Button onClick={() => setOrder(key)}>
-                        {key === "profit" ? "Прибыль" : "Маржа"}
+                        {translate(key === "profit" ? "Прибыль" : "Маржа")}
                         {sort === key ? (
                           ascending ? (
                             <ArrowUp />
@@ -309,9 +296,9 @@ export function ProductTable({
                             <ChevronRight />
                           )}
                           <span>
-                            {p.title}
+                            {translate(p.title)}
                             <small>
-                              {p.shop} · {p.variants.length} SKU
+                              {translate(p.shop)} · {p.variants.length} SKU
                             </small>
                           </span>
                         </Button>
@@ -322,8 +309,8 @@ export function ProductTable({
                       p.variants.map((v) => (
                         <tr key={v.id} className="buy-variant-row">
                           <th scope="row">
-                            <span>{v.variant}</span>
-                            <small>{v.id}</small>
+                            <span className={v.variant.startsWith("SKU ") ? "ui-sku" : undefined}>{translate(v.variant)}</span>
+                            <small className="ui-sku">{translate(v.id)}</small>
                           </th>
                           {cells(v)}
                         </tr>
@@ -335,12 +322,10 @@ export function ProductTable({
           </div>
           <div className="buy-table-footer">
             <span>
-              {(safePage - 1) * 8 + 1}–{Math.min(safePage * 8, filtered.length)}{" "}
-              из {filtered.length} товаров
-            </span>
+              {(safePage - 1) * 8 + 1}–{Math.min(safePage * 8, filtered.length)}{" "}{translate("из ")}{filtered.length}{translate(" товаров")}</span>
             <div className="buy-inline">
               <Button
-                aria-label="Предыдущая страница товаров"
+                aria-label={translate("Предыдущая страница товаров")}
                 disabled={safePage === 1}
                 onClick={() => setPage(safePage - 1)}
               >
@@ -350,7 +335,7 @@ export function ProductTable({
                 {safePage} / {pages}
               </span>
               <Button
-                aria-label="Следующая страница товаров"
+                aria-label={translate("Следующая страница товаров")}
                 disabled={safePage === pages}
                 onClick={() => setPage(safePage + 1)}
               >
@@ -360,11 +345,7 @@ export function ProductTable({
           </div>
         </>
       )}
-      <p className="buy-note">
-        ¹ Комиссия, логистика, продвижение, хранение, прочие удержания и налог.
-        «Высокие расходы» — более 30% выручки без себестоимости; «низкий выкуп»
-        — менее 80%.
-      </p>
+      <p className="buy-note">{translate("¹ Комиссия, логистика, продвижение, хранение, прочие удержания и налог. «Высокие расходы» — более 30% выручки без себестоимости; «низкий выкуп» — менее 80%.")}</p>
     </Card>
   );
 }

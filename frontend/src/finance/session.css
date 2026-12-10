@@ -86,11 +86,11 @@
 .sync-meter-head b {
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--number-width-table);
 }
 .sync-meter-head small {
   font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: var(--number-width-table);
 }
 .sync-meter-track {
   height: var(--space-4);

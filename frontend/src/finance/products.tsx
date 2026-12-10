@@ -1,3 +1,9 @@
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { compact as compactNumber } from "./buyouts-data";
+import { useSelectedShop } from "./store-scope";
+import { t as translate } from "./i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -5,23 +11,10 @@ import {
   Line,
   LineChart,
   CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  ExternalLink,
-  Package,
-  Pencil,
-  Search,
-  Store,
-} from "@/icons";
+import { ArrowDown, ArrowUp, Blocks, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, ExternalLink, MessageSquare, Package, Pencil, Search, Store, Tag, Wallet } from "@/icons";
 import { api } from "./api";
 import { DataStatus, useSession } from "./session";
 import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
@@ -82,20 +75,15 @@ type StockFilter = "all" | "in" | "low" | "out";
 const PAGE = 25;
 const LOW_DAYS = 14;
 
-const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const nf = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
 const num = (v: number | null | undefined) => (v == null ? "—" : nf.format(v).replace(/ /g, " "));
 const pct = (v: number | null | undefined) => (v == null ? "—" : (v * 100).toFixed(0) + "%");
-function compact(v: number) {
-  if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(1).replace(".", ",") + " млрд";
-  if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1).replace(".", ",") + " млн";
-  if (Math.abs(v) >= 1e4) return Math.round(v / 1e3) + " тыс.";
-  return num(v);
-}
+const compact = (v: number) => (Math.abs(v) >= 1e4 ? compactNumber(v) : num(v));
 const stockState = (r: ProductRow): StockFilter | "unknown" =>
   r.stock == null ? "unknown" : r.stock <= 0 ? "out" : r.days_left != null && r.days_left < LOW_DAYS ? "low" : "in";
 
 /** Demo rows come only from the demo dataset; stock is unknown there. */
-function demoRows(): ProductRow[] {
+export function demoRows(): ProductRow[] {
   const since30 = addDays(TODAY, -29);
   const by = new Map<string, ProductRow>();
   for (const s of demoSales) {
@@ -183,13 +171,13 @@ export default function ProductsPage() {
     <div className="ui-page prd-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
-          <Heading level={1}>Товары</Heading>
+          <Heading level={1}>{translate("Товары")}</Heading>
           <div className="prd-inline">
             {view === "own" ? (
               <DataStatus />
             ) : (
               <>
-                <Badge>Публичные данные Uzum</Badge>
+                <Badge>{translate("Публичные данные Uzum")}</Badge>
                 <PublicStoreStatus state={pub.state} />
               </>
             )}
@@ -197,7 +185,7 @@ export default function ProductsPage() {
         </div>
         {hasOwn && (
           <Segments<"own" | "public">
-            label="Источник"
+            label={translate("Источник")}
             value={view}
             onChange={setTab}
             items={[
@@ -219,7 +207,7 @@ function OwnProducts() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
-  const [store, setStore] = useState("all");
+  const [store, setStore] = useSelectedShop();
   const [category, setCategory] = useState("all");
   const [stock, setStock] = useState<StockFilter>("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "revenue_90", dir: -1 });
@@ -304,26 +292,26 @@ function OwnProducts() {
         <Search />
         <Input
           type="search"
-          aria-label="Поиск товаров"
-          placeholder="Название, SKU или штрихкод"
+          aria-label={translate("Поиск товаров")}
+          placeholder={translate("Название, SKU или штрихкод")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </label>
       <Select
-        label="Магазин"
+        label={translate("Магазин")}
         value={store}
         onChange={setStore}
         options={[{ value: "all", label: "Все магазины" }, ...stores.map((s) => ({ value: s, label: s }))]}
       />
       <Select
-        label="Категория"
+        label={translate("Категория")}
         value={category}
         onChange={setCategory}
         options={[{ value: "all", label: "Все категории" }, ...categories.map((c) => ({ value: c, label: c }))]}
       />
       <Segments<StockFilter>
-        label="Остаток"
+        label={translate("Остаток")}
         value={stock}
         onChange={setStock}
         items={[
@@ -346,7 +334,7 @@ function OwnProducts() {
         className="sort-button"
         onClick={() => setSort((s) => ({ key, dir: s.key === key ? ((-s.dir) as 1 | -1) : key === "title" ? 1 : -1 }))}
       >
-        {label}
+        {translate(label)}
         {sort.key === key && (sort.dir === 1 ? <ArrowUp /> : <ArrowDown />)}
       </Button>
     </th>
@@ -355,19 +343,19 @@ function OwnProducts() {
   return (
     <>
       {head}
-      <section className="ui-metric-grid prd-metrics" aria-label="Итоги по товарам">
-        <MetricCard name="Товаров" value={num(filtered.length)} note={`из ${num(rows.length)}`} />
-        <MetricCard name="Выручка за 30 дней" value={compact(totals.revenue30)} unit="сум" note={`${num(totals.sold30)} шт. продано`} />
-        <MetricCard name="Выкуп за 90 дней" value={pct(totals.buyout)} note="Продано / завершённые" />
-        <MetricCard
-          name="Остатки"
+      <section className="ui-metric-grid prd-metrics" aria-label={translate("Итоги по товарам")}>
+        <MetricCard icon={<Blocks />} name={translate("Товаров")} value={num(filtered.length)} note={translate(formatMessage("из {0}", num(rows.length)))} />
+        <MetricCard icon={<Wallet />} name={translate("Выручка за 30 дней")} value={compact(totals.revenue30)} unit={translate("сум")} note={translate(formatMessage("{0} шт. продано", num(totals.sold30)))} />
+        <MetricCard icon={<ChartNoAxesCombined />} name={translate("Выкуп за 90 дней")} value={pct(totals.buyout)} note={translate("Продано / завершённые")} />
+        <MetricCard icon={<Package />}
+          name={translate("Остатки")}
           value={live ? num(totals.out) : "—"}
-          note={live ? `нет в наличии · заканчиваются: ${num(totals.low)}` : "Нет данных в демо"}
+          note={translate(live ? formatMessage("нет в наличии · заканчиваются: {0}", num(totals.low)) : "Нет данных в демо")}
         />
       </section>
       <Card as="section" className="prd-table">
-        {error && <p className="form-error">{error}</p>}
-        {totals.noCost > 0 && <Badge tone="warning">Без себестоимости: {num(totals.noCost)}</Badge>}
+        {error && <p className="form-error">{translate(error)}</p>}
+        {totals.noCost > 0 && <Badge tone="warning">{translate("Без себестоимости: ")}{translate(num(totals.noCost))}</Badge>}
         <div className="table-scroll">
           <table>
             <thead>
@@ -389,25 +377,25 @@ function OwnProducts() {
                 <tr key={r.sku}>
                   <td className="product-cell">
                     <Button className="prd-title" variant="text" onClick={() => setOpen(r)}>
-                      <strong>{r.title}</strong>
+                      <strong>{translate(r.title)}</strong>
                     </Button>
                     <small>
-                      {r.store} · {r.category}
+                      {translate(r.store)} · {translate(r.category)}
                     </small>
                   </td>
-                  <td>{num(r.price)}</td>
+                  <td>{translate(num(r.price))}</td>
                   <td>
                     <CostCell row={r} onSave={saveCost} />
                   </td>
                   <td>
                     <StockCell row={r} />
                   </td>
-                  <td className="muted-cell">{r.days_left == null ? "—" : `${num(r.days_left)} дн.`}</td>
-                  <td>{num(r.sold_30)}</td>
-                  <td>{num(r.revenue_30)}</td>
-                  <td>{num(r.revenue_90)}</td>
-                  <td>{pct(r.buyout)}</td>
-                  <td className={r.margin != null && r.margin < 0 ? "prd-negative" : ""}>{pct(r.margin)}</td>
+                  <td className="muted-cell">{translate(r.days_left == null ? "—" : formatMessage("{0} дн.", num(r.days_left)))}</td>
+                  <td>{translate(num(r.sold_30))}</td>
+                  <td>{translate(num(r.revenue_30))}</td>
+                  <td>{translate(num(r.revenue_90))}</td>
+                  <td>{translate(pct(r.buyout))}</td>
+                  <td className={r.margin != null && r.margin < 0 ? "prd-negative" : ""}>{translate(pct(r.margin))}</td>
                 </tr>
               ))}
             </tbody>
@@ -415,22 +403,21 @@ function OwnProducts() {
           {!visible.length && (
             <div className="empty-state">
               <Package />
-              <Heading level={3}>{loading ? "Загрузка…" : "Товары не найдены"}</Heading>
+              <Heading level={3}>{translate(loading ? "Загрузка…" : "Товары не найдены")}</Heading>
             </div>
           )}
         </div>
         <div className="table-bottom">
           <span>
-            {num(filtered.length)} SKU · суммы в UZS
-          </span>
-          <nav className="pagination" aria-label="Страницы таблицы">
-            <Button aria-label="Предыдущая страница" disabled={safe === 0} onClick={() => setPage(safe - 1)}>
+            {translate(num(filtered.length))}{translate(" SKU · суммы в сум")}</span>
+          <nav className="pagination" aria-label={translate("Страницы таблицы")}>
+            <Button aria-label={translate("Предыдущая страница")} disabled={safe === 0} onClick={() => setPage(safe - 1)}>
               <ChevronLeft />
             </Button>
             <span className="prd-page-label">
               {safe + 1} / {pages}
             </span>
-            <Button aria-label="Следующая страница" disabled={safe >= pages - 1} onClick={() => setPage(safe + 1)}>
+            <Button aria-label={translate("Следующая страница")} disabled={safe >= pages - 1} onClick={() => setPage(safe + 1)}>
               <ChevronRight />
             </Button>
           </nav>
@@ -446,9 +433,9 @@ function StockCell({ row }: { row: ProductRow }) {
   if (s === "unknown") return <span className="muted-cell">—</span>;
   return (
     <span className="prd-stock">
-      <Badge tone={s === "out" ? "danger" : s === "low" ? "warning" : "success"}>{num(row.stock)} шт.</Badge>
+      <Badge tone={s === "out" ? "danger" : s === "low" ? "warning" : "success"}>{translate(num(row.stock))}{translate(" шт.")}</Badge>
       <small>
-        FBS {num(row.stock_fbs)} · FBO {num(row.stock_fbo)}
+        FBS {translate(num(row.stock_fbs))} · FBO {translate(num(row.stock_fbo))}
       </small>
     </span>
   );
@@ -461,8 +448,8 @@ function CostCell({ row, onSave }: { row: ProductRow; onSave: (sku: string, cost
   const [error, setError] = useState(false);
   if (!edit)
     return (
-      <Button className="prd-cost" variant="text" aria-label={`Себестоимость: ${row.title}`} onClick={() => setEdit(true)}>
-        {row.cost == null ? <span className="muted-cell">Указать</span> : num(row.cost)}
+      <Button className="prd-cost" variant="text" aria-label={translate(formatMessage("Себестоимость: {0}", row.title))} onClick={() => setEdit(true)}>
+        {translate(row.cost == null ? <span className="muted-cell">{translate("Указать")}</span> : num(row.cost))}
         <Pencil />
       </Button>
     );
@@ -488,7 +475,7 @@ function CostCell({ row, onSave }: { row: ProductRow; onSave: (sku: string, cost
       <Input
         autoFocus
         inputMode="numeric"
-        aria-label="Себестоимость, сум"
+        aria-label={translate("Себестоимость, сум")}
         aria-invalid={error || undefined}
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -514,31 +501,31 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
   const d = detail ?? ({ ...row, daily: [], orders: [] } as Detail);
   const series = d.daily.map((x) => ({ ...x, label: x.day.slice(8, 10) + "." + x.day.slice(5, 7) }));
   return (
-    <Modal open onClose={onClose} title={row.title} className="prd-modal">
-      {error && <p className="form-error">{error}</p>}
+    <Modal open onClose={onClose} title={translate(row.title)} className="prd-modal">
+      {error && <p className="form-error">{translate(error)}</p>}
       <div className="prd-facts">
         {(
           [
-            ["Цена", `${num(d.price)} сум`],
-            ["Себестоимость", d.cost == null ? "—" : `${num(d.cost)} сум`],
-            ["Остаток", d.stock == null ? "—" : `${num(d.stock)} шт.`],
-            ["Хватит", d.days_left == null ? "—" : `${num(d.days_left)} дн.`],
-            ["Продано 90 дн.", `${num(d.sold_90)} шт.`],
-            ["Выручка 90 дн.", `${num(d.revenue_90)} сум`],
+            ["Цена", formatMessage("{0} сум", num(d.price))],
+            ["Себестоимость", d.cost == null ? "—" : formatMessage("{0} сум", num(d.cost))],
+            ["Остаток", d.stock == null ? "—" : formatMessage("{0} шт.", num(d.stock))],
+            ["Хватит", d.days_left == null ? "—" : formatMessage("{0} дн.", num(d.days_left))],
+            ["Продано 90 дн.", formatMessage("{0} шт.", num(d.sold_90))],
+            ["Выручка 90 дн.", formatMessage("{0} сум", num(d.revenue_90))],
             ["Выкуп", pct(d.buyout)],
-            ["Прибыль 90 дн.", d.profit_90 == null ? "—" : `${num(d.profit_90)} сум`],
+            ["Прибыль 90 дн.", d.profit_90 == null ? "—" : formatMessage("{0} сум", num(d.profit_90))],
           ] as const
         ).map(([k, v]) => (
           <div key={k}>
-            <span>{k}</span>
-            <b>{v}</b>
+            <span>{translate(k)}</span>
+            <b>{translate(v)}</b>
           </div>
         ))}
       </div>
       <div className="prd-chart-head">
-        <Heading level={3}>Продажи за 90 дней</Heading>
+        <Heading level={3}>{translate("Продажи за 90 дней")}</Heading>
         <Segments<"revenue" | "sold">
-          label="Показатель"
+          label={translate("Показатель")}
           value={metric}
           onChange={setMetric}
           items={[
@@ -548,7 +535,7 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
         />
       </div>
       {detail ? (
-        <ResponsiveContainer width="100%" height={220}>
+        <BirlaChart variant="area-gradient" width="100%" height={220}>
           <AreaChart data={series} margin={{ left: 0, right: 8, top: 8 }}>
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
             <XAxis dataKey="label" tick={{ fill: "var(--color-muted)" }} interval={14} tickLine={false} axisLine={false} />
@@ -564,15 +551,12 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <ChartTooltip>
-                    <strong>{label}</strong>
-                    <span>
-                      Заказано <b>{num(payload[0].payload.ordered)} шт.</b>
+                    <strong>{translate(label)}</strong>
+                    <span>{translate("Заказано ")}<b>{translate(num(payload[0].payload.ordered))}{translate(" шт.")}</b>
                     </span>
-                    <span>
-                      Продано <b>{num(payload[0].payload.sold)} шт.</b>
+                    <span>{translate("Продано ")}<b>{translate(num(payload[0].payload.sold))}{translate(" шт.")}</b>
                     </span>
-                    <span>
-                      Выручка <b>{num(payload[0].payload.revenue)} сум</b>
+                    <span>{translate("Выручка ")}<b>{translate(num(payload[0].payload.revenue))}{translate(" сум")}</b>
                     </span>
                   </ChartTooltip>
                 ) : null
@@ -580,41 +564,39 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
             />
             <Area type="monotone" dataKey={metric} stroke="var(--color-chart-1)" fill="var(--color-brand-chart-soft)" strokeWidth={2} />
           </AreaChart>
-        </ResponsiveContainer>
+        </BirlaChart>
       ) : (
-        <p className="muted-cell">Загрузка…</p>
+        <p className="muted-cell">{translate("Загрузка…")}</p>
       )}
       <Heading level={3} className="prd-sub">
         SKU
       </Heading>
       <dl className="prd-sku">
         <dt>SKU</dt>
-        <dd className="mono">{d.sku}</dd>
-        <dt>Штрихкод</dt>
-        <dd className="mono">{d.barcode || "—"}</dd>
-        <dt>Магазин</dt>
-        <dd>{d.store || "—"}</dd>
-        <dt>Категория</dt>
-        <dd>{d.category}</dd>
-        <dt>Остаток FBS / FBO</dt>
+        <dd className="ui-sku">{translate(d.sku)}</dd>
+        <dt>{translate("Штрихкод")}</dt>
+        <dd className="mono">{translate(d.barcode || "—")}</dd>
+        <dt>{translate("Магазин")}</dt>
+        <dd>{translate(d.store || "—")}</dd>
+        <dt>{translate("Категория")}</dt>
+        <dd>{translate(d.category)}</dd>
+        <dt>{translate("Остаток FBS / FBO")}</dt>
         <dd>
-          {num(d.stock_fbs)} / {num(d.stock_fbo)}
+          {translate(num(d.stock_fbs))} / {translate(num(d.stock_fbo))}
         </dd>
-        <dt>Комиссия / логистика 90 дн.</dt>
+        <dt>{translate("Комиссия / логистика 90 дн.")}</dt>
         <dd>
-          {num(d.commission_90)} / {num(d.logistics_90)} сум
-        </dd>
-        <dt>Возвраты / отмены 90 дн.</dt>
+          {translate(num(d.commission_90))} / {translate(num(d.logistics_90))}{translate(" сум")}</dd>
+        <dt>{translate("Возвраты / отмены 90 дн.")}</dt>
         <dd>
-          {num(d.returned_90)} / {num(d.cancelled_90)}
+          {translate(num(d.returned_90))} / {translate(num(d.cancelled_90))}
         </dd>
         {d.public && (
           <>
-            <dt>Витрина Uzum</dt>
+            <dt>{translate("Витрина Uzum")}</dt>
             <dd>
               <a className="prd-link" href={d.public.url} target="_blank" rel="noreferrer">
-                ★ {d.public.rating ?? "—"} · {num(d.public.reviews)} отзывов
-                {d.public.orders != null ? ` · ${num(d.public.orders)} заказов` : ""} <ExternalLink />
+                ★ {translate(d.public.rating ?? "—")} · {translate(num(d.public.reviews))}{translate(" отзывов")}{translate(d.public.orders != null ? formatMessage(" · {0} заказов", num(d.public.orders)) : "")} <ExternalLink />
               </a>
             </dd>
           </>
@@ -622,32 +604,30 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
       </dl>
       {d.orders.length > 0 && (
         <>
-          <Heading level={3} className="prd-sub">
-            Последние заказы
-          </Heading>
+          <Heading level={3} className="prd-sub">{translate("Последние заказы")}</Heading>
           <div className="table-scroll">
             <table className="prd-orders">
               <thead>
                 <tr>
-                  <th>Дата</th>
-                  <th>Заказ</th>
-                  <th>Шт.</th>
-                  <th>Продано</th>
-                  <th>Сумма</th>
-                  <th>Статус</th>
+                  <th>{translate("Дата")}</th>
+                  <th>{translate("Заказ")}</th>
+                  <th>{translate("Шт.")}</th>
+                  <th>{translate("Продано")}</th>
+                  <th>{translate("Сумма")}</th>
+                  <th>{translate("Статус")}</th>
                 </tr>
               </thead>
               <tbody>
                 {d.orders.map((o, i) => (
                   <tr key={o.order_id + i}>
-                    <td>{o.day}</td>
-                    <td className="mono">{o.order_id}</td>
-                    <td>{num(o.ordered)}</td>
-                    <td>{num(o.sold)}</td>
-                    <td>{num(o.revenue)}</td>
+                    <td>{translate(o.day)}</td>
+                    <td className="mono">{translate(o.order_id)}</td>
+                    <td>{translate(num(o.ordered))}</td>
+                    <td>{translate(num(o.sold))}</td>
+                    <td>{translate(num(o.revenue))}</td>
                     <td>
                       <Badge tone={o.returned || o.cancelled ? "danger" : o.sold ? "success" : "neutral"}>
-                        {o.returned ? "Возврат" : o.cancelled ? "Отмена" : o.sold ? "Выкуплен" : "В пути"}
+                        {translate(o.returned ? "Возврат" : o.cancelled ? "Отмена" : o.sold ? "Выкуплен" : "В пути")}
                       </Badge>
                     </td>
                   </tr>
@@ -693,7 +673,7 @@ export function PublicCatalog({ pub }: { pub: ReturnType<typeof usePublicStore> 
   if (st.kind !== "ok" || changing)
     return (
       <Card as="section" className="prd-picker">
-        <Heading level={2}>{st.kind === "ok" ? "Сменить магазин" : "Ваш магазин на Uzum"}</Heading>
+        <Heading level={2}>{translate(st.kind === "ok" ? "Сменить магазин" : "Ваш магазин на Uzum")}</Heading>
         <StorePicker
           initial={pub.slug}
           onPick={async (v) => {
@@ -704,15 +684,13 @@ export function PublicCatalog({ pub }: { pub: ReturnType<typeof usePublicStore> 
         {st.kind === "pending" && (
           <div className="empty-state">
             <Store />
-            <Heading level={3}>Магазин {st.slug} изучается</Heading>
+            <Heading level={3}>{translate("Магазин ")}{translate(st.slug)}{translate(" изучается")}</Heading>
           </div>
         )}
-        {st.kind === "loading" && <p className="muted-cell">Загрузка…</p>}
-        {st.kind === "error" && <p className="form-error">{st.message}</p>}
+        {st.kind === "loading" && <p className="muted-cell">{translate("Загрузка…")}</p>}
+        {st.kind === "error" && <p className="form-error">{translate(st.message)}</p>}
         {changing && (
-          <Button className="outline" onClick={() => setChanging(false)}>
-            Отмена
-          </Button>
+          <Button className="outline" onClick={() => setChanging(false)}>{translate("Отмена")}</Button>
         )}
       </Card>
     );
@@ -757,7 +735,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
         className="sort-button"
         onClick={() => setSort((s) => ({ key, dir: s.key === key ? ((-s.dir) as 1 | -1) : key === "title" ? 1 : -1 }))}
       >
-        {label}
+        {translate(label)}
         {sort.key === key && (sort.dir === 1 ? <ArrowUp /> : <ArrowDown />)}
       </Button>
     </th>
@@ -768,51 +746,48 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
         <div className="prd-shop-name">
           <Store />
           <a className="prd-link" href={data.shop.url} target="_blank" rel="noreferrer">
-            {data.shop.title} <ExternalLink />
+            {translate(data.shop.title)} <ExternalLink />
           </a>
           {data.shop.rating != null && <Badge>★ {data.shop.rating}</Badge>}
-          <small className="muted-cell">
-            обновлено {data.shop.observed_at ? new Date(data.shop.observed_at).toLocaleString("ru-RU") : "—"}
+          <small className="muted-cell">{translate("обновлено ")}{translate(data.shop.observed_at ? new Date(data.shop.observed_at).toLocaleString(getLocale()) : "—")}
           </small>
         </div>
-        <Button className="outline" onClick={onChange}>
-          Сменить магазин
-        </Button>
+        <Button className="outline" onClick={onChange}>{translate("Сменить магазин")}</Button>
       </Card>
-      <section className="ui-metric-grid prd-metrics" aria-label="Итоги витрины">
-        <MetricCard
-          name="Товаров изучено"
+      <section className="ui-metric-grid prd-metrics" aria-label={translate("Итоги витрины")}>
+        <MetricCard icon={<Blocks />}
+          name={translate("Товаров изучено")}
           value={num(t.products_observed)}
-          note={t.products_total != null ? `из ${num(t.products_total)} на витрине` : "на витрине"}
+          note={translate(t.products_total != null ? formatMessage("из {0} на витрине", num(t.products_total)) : "на витрине")}
         />
-        <MetricCard
-          name="Остаток"
+        <MetricCard icon={<Package />}
+          name={translate("Остаток")}
           value={t.stock_units == null ? "—" : num(t.stock_units)}
-          unit={t.stock_units == null ? undefined : "шт."}
-          note={t.stock_value == null ? `нет данных · без остатка: ${num(t.out_of_stock)}` : `${compact(t.stock_value)} сум · без остатка: ${num(t.out_of_stock)}`}
+          unit={translate(t.stock_units == null ? undefined : "шт.")}
+          note={translate(t.stock_value == null ? formatMessage("нет данных · без остатка: {0}", num(t.out_of_stock)) : formatMessage("{0} сум · без остатка: {1}", compact(t.stock_value), num(t.out_of_stock)))}
         />
-        <MetricCard name="Средняя скидка" value={pct(t.avg_discount)} note={`со скидкой ${pct(t.discount_share)} товаров`} />
-        <MetricCard name="Без отзывов" value={num(t.zero_reviews)} note={`из ${num(t.products_observed)} товаров`} />
+        <MetricCard icon={<Tag />} name={translate("Средняя скидка")} value={pct(t.avg_discount)} note={translate(formatMessage("со скидкой {0} товаров", pct(t.discount_share)))} />
+        <MetricCard icon={<MessageSquare />} name={translate("Без отзывов")} value={num(t.zero_reviews)} note={translate(formatMessage("из {0} товаров", num(t.products_observed)))} />
       </section>
       <Card as="section" className="toolbar prd-filters">
         <label className="search-input prd-search">
           <Search />
           <Input
             type="search"
-            aria-label="Поиск по витрине"
-            placeholder="Название или ID"
+            aria-label={translate("Поиск по витрине")}
+            placeholder={translate("Название или ID")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
         <Select
-          label="Категория"
+          label={translate("Категория")}
           value={category}
           onChange={setCategory}
           options={[{ value: "all", label: "Все категории" }, ...cats.map((c) => ({ value: c, label: c }))]}
         />
         <Segments<PubStock>
-          label="Остаток"
+          label={translate("Остаток")}
           value={stock}
           onChange={setStock}
           items={[
@@ -823,7 +798,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
           ] as const}
         />
         <Segments<"all" | "yes" | "no">
-          label="Скидка"
+          label={translate("Скидка")}
           value={discount}
           onChange={setDiscount}
           items={[
@@ -862,41 +837,42 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
               {visible.map((r) => (
                 <tr key={r.id}>
                   <td className="product-cell prd-photo-cell">
+                    <div className="prd-product-content">
                     {r.photo ? <img src={r.photo} alt="" loading="lazy" className="prd-photo" /> : <span className="prd-photo" />}
                     <span>
                       <Button className="prd-title" variant="text" onClick={() => setOpen(r)}>
-                        <strong>{r.title}</strong>
+                        <strong>{translate(r.title)}</strong>
                       </Button>
                       <small>
-                        {r.category ?? "—"} ·{" "}
+                        {translate(r.category ?? "—")} ·{" "}
                         <a className="prd-link" href={pubUrl(r.id)} target="_blank" rel="noreferrer">
                           uzum.uz <ExternalLink />
                         </a>
                       </small>
                     </span>
+                    </div>
                   </td>
                   <td>
                     <span className="prd-price">
-                      {num(r.price)}
-                      {r.full_price != null && r.price != null && r.full_price > r.price && <s>{num(r.full_price)}</s>}
+                      {translate(num(r.price))}
+                      {r.full_price != null && r.price != null && r.full_price > r.price && <s>{translate(num(r.full_price))}</s>}
                     </span>
                   </td>
-                  <td>{r.discount ? <Badge tone="warning">−{pct(r.discount)}</Badge> : <span className="muted-cell">—</span>}</td>
-                  <td>{r.rating ?? "—"}</td>
-                  <td className={!r.reviews ? "muted-cell" : ""}>{num(r.reviews ?? 0)}</td>
-                  <td>{num(r.orders_counter)}</td>
+                  <td>{r.discount ? <Badge tone="warning">−{translate(pct(r.discount))}</Badge> : <span className="muted-cell">—</span>}</td>
+                  <td>{translate(r.rating ?? "—")}</td>
+                  <td className={!r.reviews ? "muted-cell" : ""}>{translate(num(r.reviews ?? 0))}</td>
+                  <td>{translate(num(r.orders_counter))}</td>
                   <td>
                     {r.stock == null ? (
                       <span className="muted-cell">—</span>
                     ) : (
                       <Badge tone={r.stock === 0 ? "danger" : r.days_of_stock != null && r.days_of_stock < LOW_DAYS ? "warning" : "success"}>
-                        {num(r.stock)} шт.
-                      </Badge>
+                        {translate(num(r.stock))}{translate(" шт.")}</Badge>
                     )}
                   </td>
-                  <td>{num(r.stock_value)}</td>
-                  <td>{num(r.est_monthly_revenue)}</td>
-                  <td className="muted-cell">{r.days_of_stock == null ? "—" : `${num(r.days_of_stock)} дн.`}</td>
+                  <td>{translate(num(r.stock_value))}</td>
+                  <td>{translate(num(r.est_monthly_revenue))}</td>
+                  <td className="muted-cell">{translate(r.days_of_stock == null ? "—" : formatMessage("{0} дн.", num(r.days_of_stock)))}</td>
                 </tr>
               ))}
             </tbody>
@@ -904,20 +880,20 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
           {!visible.length && (
             <div className="empty-state">
               <Package />
-              <Heading level={3}>Товары не найдены</Heading>
+              <Heading level={3}>{translate("Товары не найдены")}</Heading>
             </div>
           )}
         </div>
         <div className="table-bottom">
-          <span>{num(filtered.length)} товаров · суммы в UZS · Публичные данные Uzum</span>
-          <nav className="pagination" aria-label="Страницы таблицы">
-            <Button aria-label="Предыдущая страница" disabled={safe === 0} onClick={() => setPage(safe - 1)}>
+          <span>{translate(num(filtered.length))}{translate(" товаров · суммы в сум · Публичные данные Uzum")}</span>
+          <nav className="pagination" aria-label={translate("Страницы таблицы")}>
+            <Button aria-label={translate("Предыдущая страница")} disabled={safe === 0} onClick={() => setPage(safe - 1)}>
               <ChevronLeft />
             </Button>
             <span className="prd-page-label">
               {safe + 1} / {pages}
             </span>
-            <Button aria-label="Следующая страница" disabled={safe >= pages - 1} onClick={() => setPage(safe + 1)}>
+            <Button aria-label={translate("Следующая страница")} disabled={safe >= pages - 1} onClick={() => setPage(safe + 1)}>
               <ChevronRight />
             </Button>
           </nav>
@@ -932,39 +908,38 @@ function PublicDrawer({ row, onClose }: { row: PublicProduct; onClose: () => voi
   const [metric, setMetric] = useState<"sell_price" | "available" | "reviews">("sell_price");
   const series = row.history
     .filter((h) => h[metric] != null)
-    .map((h) => ({ ...h, label: new Date(h.observed_at).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) }));
+    .map((h) => ({ ...h, label: new Date(h.observed_at).toLocaleDateString(getLocale(), { day: "2-digit", month: "2-digit" }) }));
   const unit = metric === "sell_price" ? "сум" : metric === "available" ? "шт." : "";
   return (
-    <Modal open onClose={onClose} title={row.title} className="prd-modal prd-drawer">
+    <Modal open onClose={onClose} title={translate(row.title)} className="prd-modal prd-drawer">
       <div className="prd-drawer-top">
         {row.photo && <img src={row.photo} alt="" className="prd-drawer-photo" />}
         <div className="prd-facts">
           {(
             [
-              ["Цена", `${num(row.price)} сум`],
-              ["Без скидки", row.full_price == null ? "—" : `${num(row.full_price)} сум`],
+              ["Цена", formatMessage("{0} сум", num(row.price))],
+              ["Без скидки", row.full_price == null ? "—" : formatMessage("{0} сум", num(row.full_price))],
               ["Скидка", row.discount ? pct(row.discount) : "—"],
               ["Рейтинг", row.rating == null ? "—" : `★ ${row.rating}`],
               ["Отзывы", num(row.reviews ?? 0)],
               ["Заказы", num(row.orders_counter)],
-              ["Остаток", row.stock == null ? "—" : `${num(row.stock)} шт.`],
-              ["Выручка/мес · оценка", row.est_monthly_revenue == null ? "—" : `${num(row.est_monthly_revenue)} сум`],
+              ["Остаток", row.stock == null ? "—" : formatMessage("{0} шт.", num(row.stock))],
+              ["Выручка/мес · оценка", row.est_monthly_revenue == null ? "—" : formatMessage("{0} сум", num(row.est_monthly_revenue))],
             ] as const
           ).map(([k, v]) => (
             <div key={k}>
-              <span>{k}</span>
-              <b>{v}</b>
+              <span>{translate(k)}</span>
+              <b>{translate(v)}</b>
             </div>
           ))}
         </div>
       </div>
-      <a className="prd-link" href={pubUrl(row.id)} target="_blank" rel="noreferrer">
-        Открыть на uzum.uz <ExternalLink />
+      <a className="prd-link" href={pubUrl(row.id)} target="_blank" rel="noreferrer">{translate("Открыть на uzum.uz ")}<ExternalLink />
       </a>
       <div className="prd-chart-head">
-        <Heading level={3}>История</Heading>
+        <Heading level={3}>{translate("История")}</Heading>
         <Segments<"sell_price" | "available" | "reviews">
-          label="Показатель"
+          label={translate("Показатель")}
           value={metric}
           onChange={setMetric}
           items={[
@@ -975,7 +950,7 @@ function PublicDrawer({ row, onClose }: { row: PublicProduct; onClose: () => voi
         />
       </div>
       {series.length > 1 ? (
-        <ResponsiveContainer width="100%" height={220}>
+        <BirlaChart variant="line-multiple" width="100%" height={220}>
           <LineChart data={series} margin={{ left: 0, right: 8, top: 8 }}>
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 3" />
             <XAxis dataKey="label" tick={{ fill: "var(--color-muted)" }} tickLine={false} axisLine={false} minTickGap={24} />
@@ -992,10 +967,10 @@ function PublicDrawer({ row, onClose }: { row: PublicProduct; onClose: () => voi
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <ChartTooltip>
-                    <strong>{label}</strong>
+                    <strong>{translate(label)}</strong>
                     <span>
                       <b>
-                        {num(payload[0].value as number)} {unit}
+                        {translate(num(payload[0].value as number))} {translate(unit)}
                       </b>
                     </span>
                   </ChartTooltip>
@@ -1004,23 +979,23 @@ function PublicDrawer({ row, onClose }: { row: PublicProduct; onClose: () => voi
             />
             <Line type="monotone" dataKey={metric} stroke="var(--color-chart-1)" strokeWidth={2} dot={series.length < 20} />
           </LineChart>
-        </ResponsiveContainer>
+        </BirlaChart>
       ) : (
-        <p className="muted-cell">{series.length === 1 ? "Одно наблюдение" : "Нет истории"}</p>
+        <p className="muted-cell">{translate(series.length === 1 ? "Одно наблюдение" : "Нет истории")}</p>
       )}
       <dl className="prd-sku">
         <dt>ID</dt>
-        <dd className="mono">{row.id}</dd>
-        <dt>Категория</dt>
-        <dd>{row.category_path ?? row.category ?? "—"}</dd>
-        <dt>Тип остатка</dt>
-        <dd>{row.stock_type ?? "—"}</dd>
-        <dt>Хватит · оценка</dt>
-        <dd>{row.days_of_stock == null ? "—" : `${num(row.days_of_stock)} дн.`}</dd>
-        <dt>Наблюдение</dt>
-        <dd>{row.observed_at ? new Date(row.observed_at).toLocaleString("ru-RU") : "—"}</dd>
-        <dt>Источник</dt>
-        <dd>Публичные данные Uzum</dd>
+        <dd className="mono">{translate(row.id)}</dd>
+        <dt>{translate("Категория")}</dt>
+        <dd>{translate(row.category_path ?? row.category ?? "—")}</dd>
+        <dt>{translate("Тип остатка")}</dt>
+        <dd>{translate(row.stock_type ?? "—")}</dd>
+        <dt>{translate("Хватит · оценка")}</dt>
+        <dd>{translate(row.days_of_stock == null ? "—" : formatMessage("{0} дн.", num(row.days_of_stock)))}</dd>
+        <dt>{translate("Наблюдение")}</dt>
+        <dd>{translate(row.observed_at ? new Date(row.observed_at).toLocaleString(getLocale()) : "—")}</dd>
+        <dt>{translate("Источник")}</dt>
+        <dd>{translate("Публичные данные Uzum")}</dd>
       </dl>
     </Modal>
   );

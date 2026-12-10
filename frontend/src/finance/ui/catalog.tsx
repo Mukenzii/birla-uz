@@ -1,3 +1,4 @@
+import { t as translate } from "../i18n";
 import { useEffect, useState } from "react";
 import { Check, Download, Plus } from "@/icons";
 import * as Icons from "@/icons";
@@ -17,6 +18,10 @@ import { DatePicker, CustomCheckbox } from "./controls";
 import { Modal } from "./dialog";
 import { MetricCard } from "./metric-card";
 import "./catalog.css";
+import { ChartCatalog } from "./chart-catalog";
+import { getLocale } from "../locale";
+
+const compact = (v: number) => new Intl.NumberFormat(getLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(v);
 
 const colors = [
   ["brand", "Основной акцент"],
@@ -68,14 +73,12 @@ export default function UICatalog() {
           <Text size="label" tone="muted">
             BIRLA · DESIGN SYSTEM
           </Text>
-          <Heading level={1}>UI-кит</Heading>
-          <Text tone="muted">
-            Одни токены и компоненты для всех страниц прототипа.
-          </Text>
+          <Heading level={1}>{translate("UI-кит")}</Heading>
+          <Text tone="muted">{translate("Одни токены и компоненты для всех страниц прототипа.")}</Text>
         </div>
-        <Badge>Версия 1.0</Badge>
+        <Badge>{translate("Версия 1.0")}</Badge>
       </Card>
-      <nav className="ui-kit-links" aria-label="Разделы UI-кита">
+      <nav className="ui-kit-links" aria-label={translate("Разделы UI-кита")}>
         {[
           ["colors", "Цвета"],
           ["type", "Типографика"],
@@ -83,6 +86,7 @@ export default function UICatalog() {
           ["controls", "Компоненты"],
           ["icons", "Иконки"],
           ["metrics", "Показатели"],
+          ["charts", "Графики"],
         ].map(([id, name]) => (
           <Button
             key={id}
@@ -94,16 +98,13 @@ export default function UICatalog() {
                 ?.scrollIntoView({ behavior: "smooth" })
             }
           >
-            {name}
+            {translate(name)}
           </Button>
         ))}
       </nav>
       <Card id="kit-colors">
-        <Heading>Цвета по назначению</Heading>
-        <Text tone="muted">
-          Синий — для действий и данных. Активная навигация и переключатели —
-          белые, без тени.
-        </Text>
+        <Heading>{translate("Цвета по назначению")}</Heading>
+        <Text tone="muted">{translate("Синий — для действий и данных. Активная навигация и переключатели — белые, без тени.")}</Text>
         <div className="ui-kit-colors">
           {colors.map(([name, label]) => (
             <div className="ui-kit-swatch" key={name}>
@@ -112,10 +113,10 @@ export default function UICatalog() {
                 style={{ background: `var(--color-${name})` }}
               />
               <div>
-                <Text size="label">{label}</Text>
-                <code>--color-{name}</code>
+                <Text size="label">{translate(label)}</Text>
+                <code>--color-{translate(name)}</code>
                 <Text size="caption" tone="muted">
-                  {values[name]}
+                  {translate(values[name])}
                 </Text>
               </div>
             </div>
@@ -123,53 +124,43 @@ export default function UICatalog() {
         </div>
       </Card>
       <Card id="kit-type">
-        <Heading>Типографика · Onest</Heading>
-        <Text tone="muted">
-          Шрифт хранится в проекте. Крупные суммы набираются пропорциональными
-          цифрами, таблицы — табличными.
-        </Text>
+        <Heading>{translate("Типографика · Onest")}</Heading>
+        <Text tone="muted">{translate("Шрифт хранится в проекте. Крупные суммы набираются пропорциональными цифрами, таблицы — табличными.")}</Text>
         <div className="ui-kit-type">
           <div>
-            <code>title / 28 · 600</code>
-            <Text as="span" className="ui-kit-title-example">
-              Финансы магазина
-            </Text>
+            <code>title / 28 · 500</code>
+            <Text as="span" className="ui-kit-title-example">{translate("Финансы магазина")}</Text>
           </div>
           <div>
             <code>section / 20 · 550</code>
-            <Heading>Структура расходов</Heading>
+            <Heading>{translate("Структура расходов")}</Heading>
           </div>
           <div>
             <code>subsection / 16 · 500</code>
-            <Heading level={3}>Выплаты по дням</Heading>
+            <Heading level={3}>{translate("Выплаты по дням")}</Heading>
           </div>
           <div>
             <code>body / 16 · 400</code>
-            <Text>Продажи, комиссии и услуги — в одном месте.</Text>
+            <Text>{translate("Продажи, комиссии и услуги — в одном месте.")}</Text>
           </div>
           <div>
             <code>label / 14 · 400</code>
-            <Text size="label">Выберите магазин</Text>
+            <Text size="label">{translate("Выберите магазин")}</Text>
           </div>
           <div>
             <code>caption / 12 · 400</code>
-            <Text size="caption" tone="muted">
-              Демонстрационные данные
-            </Text>
+            <Text size="caption" tone="muted">{translate("Демонстрационные данные")}</Text>
           </div>
           <div>
             <code>number / 28 · 500</code>
-            <NumberValue unit="сум">5 332 536</NumberValue>
+            <NumberValue unit={translate("сум")}>5 332 536</NumberValue>
           </div>
         </div>
       </Card>
       <div className="ui-kit-columns">
         <Card id="kit-spacing">
-          <Heading>Отступы</Heading>
-          <Text tone="muted">
-            Базовый шаг — 4 px; 2 px — для точной настройки компактных
-            контролов.
-          </Text>
+          <Heading>{translate("Отступы")}</Heading>
+          <Text tone="muted">{translate("Базовый шаг — 4 px; 2 px — для точной настройки компактных контролов.")}</Text>
           <div className="ui-kit-space-list">
             {spacing.map((n) => (
               <div key={n}>
@@ -183,7 +174,7 @@ export default function UICatalog() {
           </div>
         </Card>
         <Card>
-          <Heading>Форма и состояния</Heading>
+          <Heading>{translate("Форма и состояния")}</Heading>
           <div className="ui-kit-radius-list">
             {[
               ["control", "Поля · 14"],
@@ -194,49 +185,31 @@ export default function UICatalog() {
                 key={token}
                 style={{ borderRadius: `var(--radius-${token})` }}
               >
-                <Text size="label">{label}</Text>
+                <Text size="label">{translate(label)}</Text>
               </div>
             ))}
           </div>
-          <Text size="label" tone="muted">
-            Фокус: синяя рамка 2 px с отступом 3 px. Тень используется у
-            всплывающих меню и подсказок. Карточки и активные переключатели —
-            без тени.
-          </Text>
+          <Text size="label" tone="muted">{translate("Фокус: синяя рамка 2 px с отступом 3 px. Тень используется у всплывающих меню и подсказок. Карточки и активные переключатели — без тени.")}</Text>
         </Card>
       </div>
       <Card id="kit-controls">
-        <Heading>Кнопки</Heading>
-        <Text tone="muted">
-          Наведите курсор или перейдите клавишей Tab, чтобы проверить состояния.
-        </Text>
+        <Heading>{translate("Кнопки")}</Heading>
+        <Text tone="muted">{translate("Наведите курсор или перейдите клавишей Tab, чтобы проверить состояния.")}</Text>
         <div className="ui-kit-row">
           <Button variant="primary">
-            <Plus />
-            Добавить
-          </Button>
-          <Button variant="secondary">Вторичная</Button>
+            <Plus />{translate("Добавить")}</Button>
+          <Button variant="secondary">{translate("Вторичная")}</Button>
           <Button variant="outline">
-            <Download />
-            Скачать
-          </Button>
-          <Button variant="ghost">Подробнее</Button>
-          <Button variant="text">Название товара</Button>
-          <Button variant="danger">Удалить</Button>
-          <Button variant="primary" disabled>
-            Недоступно
-          </Button>
+            <Download />{translate("Скачать")}</Button>
+          <Button variant="ghost">{translate("Подробнее")}</Button>
+          <Button variant="text">{translate("Название товара")}</Button>
+          <Button variant="danger">{translate("Удалить")}</Button>
+          <Button variant="primary" disabled>{translate("Недоступно")}</Button>
         </div>
         <div className="ui-kit-row">
-          <Button size="sm" variant="outline">
-            Компактная
-          </Button>
-          <Button size="md" variant="outline">
-            Обычная
-          </Button>
-          <Button size="lg" variant="outline">
-            Большая
-          </Button>
+          <Button size="sm" variant="outline">{translate("Компактная")}</Button>
+          <Button size="md" variant="outline">{translate("Обычная")}</Button>
+          <Button size="lg" variant="outline">{translate("Большая")}</Button>
           <Button
             variant="primary"
             loading={saving}
@@ -245,33 +218,33 @@ export default function UICatalog() {
               setSaving(true);
             }}
           >
-            {saving ? "Сохранение…" : "Проверить загрузку"}
+            {translate(saving ? "Сохранение…" : "Проверить загрузку")}
           </Button>
           {saved && (
             <span role="status">
-              <Badge tone="success">Сохранено</Badge>
+              <Badge tone="success">{translate("Сохранено")}</Badge>
             </span>
           )}
         </div>
       </Card>
       <Card>
-        <Heading>Поля и выбор</Heading>
+        <Heading>{translate("Поля и выбор")}</Heading>
         <div className="ui-kit-fields">
           <Field
-            label="Название магазина"
-            placeholder="Введите название"
+            label={translate("Название магазина")}
+            placeholder={translate("Введите название")}
             hint="Пояснение под полем"
           />
           <Field
-            label="Себестоимость"
+            label={translate("Себестоимость")}
             defaultValue="-10"
             error="Значение должно быть не меньше нуля"
           />
-          <Field label="Недоступное поле" value="Только для чтения" disabled />
+          <Field label={translate("Недоступное поле")} value="Только для чтения" disabled />
           <div className="ui-field">
-            <span>Магазин</span>
+            <span>{translate("Магазин")}</span>
             <Select
-              label="Магазин UI-кита"
+              label={translate("Магазин UI-кита")}
               value={shop}
               onChange={setShop}
               options={[
@@ -282,16 +255,14 @@ export default function UICatalog() {
             />
           </div>
           <div className="ui-field">
-            <span>Дата</span>
-            <DatePicker label="Дата UI-кита" value={date} onChange={setDate} />
+            <span>{translate("Дата")}</span>
+            <DatePicker label={translate("Дата UI-кита")} value={date} onChange={setDate} />
           </div>
         </div>
-        <CustomCheckbox checked={checked} onChange={setChecked}>
-          Учитывать возвраты
-        </CustomCheckbox>
+        <CustomCheckbox checked={checked} onChange={setChecked}>{translate("Учитывать возвраты")}</CustomCheckbox>
         <div className="ui-kit-row">
           <Segments
-            label="Пример переключателя"
+            label={translate("Пример переключателя")}
             value={segment}
             onChange={setSegment}
             items={[
@@ -299,81 +270,70 @@ export default function UICatalog() {
               ["services", "Оплата услуг"],
             ]}
           />
-          <Button variant="outline" onClick={() => setDialog(true)}>
-            Открыть диалог
-          </Button>
+          <Button variant="outline" onClick={() => setDialog(true)}>{translate("Открыть диалог")}</Button>
         </div>
       </Card>
       <Card>
-        <Heading>Статусы и подсказки</Heading>
+        <Heading>{translate("Статусы и подсказки")}</Heading>
         <div className="ui-kit-row">
-          <Badge>Не проверено</Badge>
-          <Badge tone="success">Подключено</Badge>
-          <Badge tone="warning">Нужна проверка</Badge>
-          <Badge tone="danger">Ошибка загрузки</Badge>
+          <Badge>{translate("Не проверено")}</Badge>
+          <Badge tone="success">{translate("Подключено")}</Badge>
+          <Badge tone="warning">{translate("Нужна проверка")}</Badge>
+          <Badge tone="danger">{translate("Ошибка загрузки")}</Badge>
         </div>
         <div className="ui-kit-tooltip">
           <ChartTooltip>
-            <b>Себестоимость</b>
-            <strong>3 601 495 сум</strong>
+            <b>{translate("Себестоимость")}</b>
+            <strong>{translate("3 601 495 сум")}</strong>
           </ChartTooltip>
         </div>
       </Card>
       <Card as="section" id="kit-icons">
-        <Heading>Иконотека · Jiggicons</Heading>
-        <Text tone="muted">Единый стиль Filled. Все иконки ниже используются в интерфейсе Birla.</Text>
+        <Heading>{translate("Иконотека · Jiggicons")}</Heading>
+        <Text tone="muted">{translate("Единый стиль Filled. Все иконки ниже используются в интерфейсе Birla.")}</Text>
         <div className="ui-kit-icon-grid">
           {Object.entries(Icons).filter(([name]) => !["CheckIcon", "ChevronDownIcon", "XIcon"].includes(name)).map(([name, Icon]) => (
-            <div className="ui-kit-icon" key={name}><Icon size={24} /><Text size="caption">{name}</Text></div>
+            <div className="ui-kit-icon" key={name}><Icon size={24} /><Text size="caption">{translate(name)}</Text></div>
           ))}
         </div>
       </Card>
       <section id="kit-metrics">
-        <Heading>Показатели с одинаковой сеткой</Heading>
-        <Text tone="muted">
-          Значение и сравнение остаются на одной высоте даже при переносе
-          пояснения.
-        </Text>
+        <Heading>{translate("Показатели с одинаковой сеткой")}</Heading>
+        <Text tone="muted">{translate("Значение и сравнение остаются на одной высоте даже при переносе пояснения.")}</Text>
         <div className="ui-kit-metrics">
           <MetricCard
-            name="Выручка"
-            value="7,4 млн"
-            unit="сум"
-            note="Только выкупленные товары"
+            name={translate("Выручка")}
+            value={compact(7_400_000)}
+            unit={translate("сум")}
+            note={translate("Только выкупленные товары")}
             change="−11%"
           />
           <MetricCard
-            name="Себестоимость"
-            value="3,6 млн"
-            unit="сум"
-            note="Стоимость выкупленных товаров за выбранный период"
+            name={translate("Себестоимость")}
+            value={compact(3_600_000)}
+            unit={translate("сум")}
+            note={translate("Стоимость выкупленных товаров за выбранный период")}
             change="−10,3%"
           />
           <MetricCard
-            name="Маржа"
+            name={translate("Маржа")}
             value="22,5%"
-            note="Прибыль / выручка"
+            note={translate("Прибыль / выручка")}
             change="−0,5 п.п."
           />
         </div>
       </section>
+      <ChartCatalog />
       <Modal
         open={dialog}
         onClose={() => setDialog(false)}
-        title="Общий диалог"
+        title={translate("Общий диалог")}
       >
-        <Text>
-          Этот же компонент используется в фильтрах и редакторе себестоимости.
-          Escape закрывает окно и возвращает фокус.
-        </Text>
+        <Text>{translate("Этот же компонент используется в фильтрах и редакторе себестоимости. Escape закрывает окно и возвращает фокус.")}</Text>
         <div className="ui-kit-row">
-          <Button variant="secondary" onClick={() => setDialog(false)}>
-            Отмена
-          </Button>
+          <Button variant="secondary" onClick={() => setDialog(false)}>{translate("Отмена")}</Button>
           <Button variant="primary" onClick={() => setDialog(false)}>
-            <Check />
-            Готово
-          </Button>
+            <Check />{translate("Готово")}</Button>
         </div>
       </Modal>
     </div>

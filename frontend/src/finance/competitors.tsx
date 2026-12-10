@@ -1,3 +1,8 @@
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { compact as compactNumber } from "./buyouts-data";
+import { t as translate } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
@@ -8,15 +13,13 @@ import {
   LineChart,
   Pie,
   PieChart,
-  ResponsiveContainer,
   Scatter,
   ScatterChart,
-  Tooltip,
   XAxis,
   YAxis,
   ZAxis,
 } from "recharts";
-import { ExternalLink, RefreshCw, Search, Store } from "@/icons";
+import { Blocks, ChartNoAxesCombined, ExternalLink, Layers, RefreshCw, Search, ShoppingBag, Star, Store, Swords, Tag, Wallet } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading, Input } from "./ui/primitives";
 import "./competitors.css";
@@ -98,63 +101,56 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const nf = { format: (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(value) };
 const num = (v: number | null | undefined) => (v == null ? "—" : nf.format(v).replace(/ /g, " "));
-function compact(v: number | null | undefined) {
-  if (v == null) return "—";
-  if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(1).replace(".", ",") + " млрд";
-  if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1).replace(".", ",") + " млн";
-  if (Math.abs(v) >= 1e4) return Math.round(v / 1e3) + " тыс.";
-  if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(1).replace(".", ",").replace(",0", "") + " тыс.";
-  return num(v);
-}
+const compact = (v: number | null | undefined) => (v == null ? "—" : Math.abs(v) >= 1e3 ? compactNumber(v) : num(v));
 const pct = (v: number | null | undefined, digits = 0) =>
   v == null ? "—" : (v * 100).toFixed(digits).replace(".", ",") + "%";
 const basisLabel = (r: Revenue) =>
-  r.basis === "growth" ? `по росту заказов, ${r.window_days ?? "?"} дн.` : r.basis === "lifetime" ? "среднее с регистрации" : "нет данных";
+  r.basis === "growth" ? formatMessage("по росту заказов, {0} дн.", r.window_days ?? "?") : r.basis === "lifetime" ? "среднее с регистрации" : "нет данных";
 const shopUrl = (slug: string) => `https://uzum.uz/uz/shop/${slug}`;
 const productUrl = (id: string) => `https://uzum.uz/uz/product/item-${id}`;
 
 const TIP_TITLES: Record<string, (t: Tip) => [string, string]> = {
   price_high: (t) => [
     "Цена выше конкурента",
-    `${num(t.seller_price as number)} против ${num(t.competitor_price as number)} сум · +${pct(t.diff as number)}`,
+    formatMessage("{0} против {1} сум · +{2}", num(t.seller_price as number), num(t.competitor_price as number), pct(t.diff as number)),
   ],
   price_low: (t) => [
     "Есть запас по цене",
-    `${num(t.seller_price as number)} против ${num(t.competitor_price as number)} сум · ${pct(t.diff as number)}`,
+    formatMessage("{0} против {1} сум · {2}", num(t.seller_price as number), num(t.competitor_price as number), pct(t.diff as number)),
   ],
   rating_gap: (t) => [
     "Рейтинг ниже конкурента",
-    `${t.seller_rating} против ${t.competitor_rating}` +
-      ((t.products as Product[]).length ? ` · слабые: ${(t.products as Product[]).map((p) => `${p.title} (${p.rating})`).join(", ")}` : ""),
+    formatMessage("{0} против {1}", t.seller_rating, t.competitor_rating) +
+      ((t.products as Product[]).length ? formatMessage(" · слабые: {0}", (t.products as Product[]).map((p) => `${p.title} (${p.rating})`).join(", ")) : ""),
   ],
   review_rate: (t) => [
     "Мало отзывов на заказ",
-    `${pct(t.seller_rate as number, 1)} против ${pct(t.competitor_rate as number, 1)} у конкурента`,
+    formatMessage("{0} против {1} у конкурента", pct(t.seller_rate as number, 1), pct(t.competitor_rate as number, 1)),
   ],
   assortment: (t) => [
     "Ассортимент меньше",
-    `${num(t.seller_products as number)} товаров против ${num(t.competitor_products as number)}`,
+    formatMessage("{0} товаров против {1}", num(t.seller_products as number), num(t.competitor_products as number)),
   ],
   category_gap: (t) => [
     "Категории, где продают конкуренты, а вы — нет",
     (t.categories as { title: string | null; shops: number; products: number }[])
-      .map((c) => `${c.title ?? "—"} (${c.shops} маг., ${c.products} тов.)`)
+      .map((c) => formatMessage("{0} ({1} маг., {2} тов.)", c.title ?? "—", c.shops, c.products))
       .join(", "),
   ],
   discount: (t) => [
     "Конкурент чаще даёт скидки",
-    `${pct(t.competitor_share as number)} товаров со скидкой (в среднем ${pct(t.competitor_discount as number)}) против ${pct(t.seller_share as number)}`,
+    formatMessage("{0} товаров со скидкой (в среднем {1}) против {2}", pct(t.competitor_share as number), pct(t.competitor_discount as number), pct(t.seller_share as number)),
   ],
   fbo: (t) => [
     "Конкурент быстрее доставляет (FBO)",
-    `FBO: ${pct(t.competitor_share as number)} против ${pct(t.seller_share as number)} у вас`,
+    formatMessage("FBO: {0} против {1} у вас", pct(t.competitor_share as number), pct(t.seller_share as number)),
   ],
-  zero_reviews: (t) => ["Товары без отзывов", `${num(t.count as number)} товаров · ${pct(t.share as number)} витрины`],
+  zero_reviews: (t) => ["Товары без отзывов", formatMessage("{0} товаров · {1} витрины", num(t.count as number), pct(t.share as number))],
   winning_products: (t) => [
     "Хиты конкурента, которых нет у вас",
-    (t.products as Product[]).map((p) => `${p.title} · ${num(p.min_price)} сум`).join("; "),
+    (t.products as Product[]).map((p) => formatMessage("{0} · {1} сум", p.title, num(p.min_price))).join("; "),
   ],
   official: () => ["У конкурента статус официального магазина", "Оформите бренд и официальный статус"],
 };
@@ -169,11 +165,10 @@ function Money({ active, payload }: { active?: boolean; payload?: { payload: { n
   const p = payload[0].payload;
   return (
     <ChartTooltip>
-      <strong>{p.name}</strong>
-      <span>
-        Выручка в месяц <b>{num(p.revenue)} сум</b>
+      <strong>{translate(p.name)}</strong>
+      <span>{translate("Выручка в месяц ")}<b>{translate(num(p.revenue))}{translate(" сум")}</b>
       </span>
-      <span>{p.basis}</span>
+      <span>{translate(p.basis)}</span>
     </ChartTooltip>
   );
 }
@@ -182,15 +177,12 @@ function Dot({ active, payload }: { active?: boolean; payload?: { payload: { nam
   const p = payload[0].payload;
   return (
     <ChartTooltip>
-      <strong>{p.name}</strong>
-      <span>
-        Средний чек <b>{num(p.price)} сум</b>
+      <strong>{translate(p.name)}</strong>
+      <span>{translate("Средний чек ")}<b>{translate(num(p.price))}{translate(" сум")}</b>
       </span>
-      <span>
-        Заказов в месяц <b>{num(p.orders)}</b>
+      <span>{translate("Заказов в месяц ")}<b>{translate(num(p.orders))}</b>
       </span>
-      <span>
-        Рейтинг <b>{p.rating ?? "—"}</b>
+      <span>{translate("Рейтинг ")}<b>{translate(p.rating ?? "—")}</b>
       </span>
     </ChartTooltip>
   );
@@ -298,18 +290,16 @@ export default function CompetitorsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Конкуренты</Heading>
-            <p>Uzum · публичные данные магазинов</p>
+            <Heading level={1}>{translate("Конкуренты")}</Heading>
+            <p>{translate("Uzum · публичные данные магазинов")}</p>
           </div>
           <div className="cmp-inline">
             <Badge tone={ok?.collection.snapshot?.status === "complete" ? "success" : "warning"}>
-              {ok?.collection.snapshot?.status === "complete" ? "Витрина загружена" : "Публичная витрина"}
+              {translate(ok?.collection.snapshot?.status === "complete" ? "Витрина загружена" : "Публичная витрина")}
             </Badge>
             {ok && (
               <Button className="outline" onClick={() => analyze(shop, true)} loading={loading}>
-                <RefreshCw />
-                Обновить
-              </Button>
+                <RefreshCw />{translate("Обновить")}</Button>
             )}
           </div>
         </div>
@@ -323,8 +313,8 @@ export default function CompetitorsPage() {
           <div className="cmp-search-field">
             <Search aria-hidden="true" />
             <Input
-              aria-label="Ваш магазин на Uzum"
-              placeholder="Название магазина или ссылка uzum.uz/uz/shop/…"
+              aria-label={translate("Ваш магазин на Uzum")}
+              placeholder={translate("Название магазина или ссылка uzum.uz/uz/shop/…")}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setChoices([]); }}
             />
@@ -333,28 +323,26 @@ export default function CompetitorsPage() {
                 {suggestions.map((s) => (
                   <Button key={s.slug} variant="ghost" role="option" onClick={() => analyze(s.slug)}>
                     <Store />
-                    <span>{s.title ?? s.slug}</span>
-                    <small>{s.observed ? "Есть сохранённые данные" : "Загрузить с Uzum"}</small>
+                    <span>{translate(s.title ?? s.slug)}</span>
+                    <small>{translate(s.observed ? "Есть сохранённые данные" : "Загрузить с Uzum")}</small>
                   </Button>
                 ))}
               </div>
             )}
           </div>
-          <Button className="primary" type="submit" loading={loading} disabled={!query.trim()}>
-            Анализировать
-          </Button>
+          <Button className="primary" type="submit" loading={loading} disabled={!query.trim()}>{translate("Анализировать")}</Button>
         </form>
-        {error && <p className="cmp-error">{error}</p>}
+        {error && <p className="cmp-error">{translate(error)}</p>}
       </Card>
 
-      {loading && <Card className="cmp-collection" role="status"><Heading level={2}>Загружаем магазин с Uzum</Heading><p className="cmp-muted">Ищем витрину и получаем первые товары. Полный ассортимент загрузится следом.</p></Card>}
+      {loading && <Card className="cmp-collection" role="status"><Heading level={2}>{translate("Загружаем магазин с Uzum")}</Heading><p className="cmp-muted">{translate("Ищем витрину и получаем первые товары. Полный ассортимент загрузится следом.")}</p></Card>}
       {choices.length > 0 && <Card className="cmp-collection">
-        <Heading level={2}>Выберите магазин</Heading><p className="cmp-muted">Подходящие магазины на Uzum. Проверьте название и адрес.</p>
+        <Heading level={2}>{translate("Выберите магазин")}</Heading><p className="cmp-muted">{translate("Подходящие магазины на Uzum. Проверьте название и адрес.")}</p>
         {choices.map(s => <Button key={s.slug} variant="ghost" className="cmp-choice" onClick={() => analyze(shopUrl(s.slug))}>
-          <Store /><span><strong>{s.title ?? s.slug}</strong><small>uzum.uz/uz/shop/{s.slug}</small></span>
+          <Store /><span><strong>{translate(s.title ?? s.slug)}</strong><small>uzum.uz/uz/shop/{translate(s.slug)}</small></span>
         </Button>)}
       </Card>}
-      {!data && !error && !loading && !choices.length && <Card className="cmp-empty">Введите название или ссылку на любой магазин Uzum</Card>}
+      {!data && !error && !loading && !choices.length && <Card className="cmp-empty">{translate("Введите название или ссылку на любой магазин Uzum")}</Card>}
       {data && <CollectionStatus collection={data.collection} />}
       {ok && (ok.collection.snapshot ? <PublicReport a={ok} onSelect={analyze} /> : <Report a={ok} marking={marking} onMark={markOwn} />)}
     </div>
@@ -371,20 +359,19 @@ const collectionLabels: Record<Collection["state"], string> = {
   scheduled: "Снимок сохранён. Следующее обновление запланировано.",
   loading: "Загрузка идёт сейчас. Первые товары уже доступны; остальные страницы добавляются автоматически.",
 };
-const dateTime = (v: string) => new Date(v).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
+const dateTime = (v: string) => new Date(v).toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" });
 function CollectionStatus({ collection: c }: { collection: Collection }) {
   const s = c.snapshot;
   return <Card as="section" className="cmp-collection" aria-live="polite">
     <div className="cmp-card-head">
-      <Heading level={2}>Загрузка витрины</Heading>
-      {s && <Badge tone={s.status === "complete" ? "success" : "warning"}>{s.status === "complete" ? "Полная" : "Частичная"}</Badge>}
+      <Heading level={2}>{translate("Загрузка витрины")}</Heading>
+      {s && <Badge tone={s.status === "complete" ? "success" : "warning"}>{translate(s.status === "complete" ? "Полная" : "Частичная")}</Badge>}
     </div>
-    {s && <p>{num(s.loaded)} из {num(s.expected)} позиций · {num(s.products)} карточек · {num(s.pages)} стр.
-      {s.scope.startsWith("category:") ? " · выбранная категория" : " · весь магазин"}</p>}
-    {s?.status === "partial" && c.state !== "loading" && <p className="cmp-muted">Витрина загружена не полностью. Доступные товары сохранены; нажмите «Обновить», чтобы повторить загрузку.</p>}
-    <p className="cmp-muted">{c.state === "loading" && !s ? "Получаем первую страницу с Uzum. Запрос уже выполняется." : collectionLabels[c.state]}</p>
-    <p className="cmp-muted">{s && `Снимок: ${dateTime(s.observed_at)}. `}
-      {c.state === "loading" ? "" : c.retry_at ? `Повтор после ${dateTime(c.retry_at)}.` : c.next_run ? `Следующая попытка: ${dateTime(c.next_run)}.` : ""}</p>
+    {s && <p>{translate(num(s.loaded))}{translate(" из ")}{translate(num(s.expected))}{translate(" позиций · ")}{translate(num(s.products))}{translate(" карточек · ")}{translate(num(s.pages))}{translate(" стр.")}{translate(s.scope.startsWith("category:") ? " · выбранная категория" : " · весь магазин")}</p>}
+    {s?.status === "partial" && c.state !== "loading" && <p className="cmp-muted">{translate("Витрина загружена не полностью. Доступные товары сохранены; нажмите «Обновить», чтобы повторить загрузку.")}</p>}
+    <p className="cmp-muted">{translate(c.state === "loading" && !s ? "Получаем первую страницу с Uzum. Запрос уже выполняется." : collectionLabels[c.state])}</p>
+    <p className="cmp-muted">{translate(s && formatMessage("Снимок: {0}. ", dateTime(s.observed_at)))}
+      {translate(c.state === "loading" ? "" : c.retry_at ? formatMessage("Повтор после {0}.", dateTime(c.retry_at)) : c.next_run ? formatMessage("Следующая попытка: {0}.", dateTime(c.next_run)) : "")}</p>
   </Card>;
 }
 
@@ -392,37 +379,37 @@ function PublicReport({ a, onSelect }: { a: Analysis; onSelect: (slug: string) =
   const s = a.collection.snapshot!;
   const prices = a.variants.map(v => v.sell_price).filter((v): v is number => v !== null);
   return <>
-    <section className="cmp-metrics" aria-label="Показатели публичной витрины">
-      <MetricCard name="Карточки товаров" value={num(s.products)} note={a.seller.title} />
-      <MetricCard name="Варианты в витрине" value={num(s.loaded)} note="SKU и группы вариантов сохранены отдельно" />
-      <MetricCard name="Цены в выборке" value={prices.length ? `${compact(Math.min(...prices))} – ${compact(Math.max(...prices))}` : "—"} unit="сум" note="Публичная цена без оплаты картой" />
-      <MetricCard name="Рейтинг магазина" value={a.seller.rating?.toString() ?? "—"} note={`${num(a.seller.reviews)} отзывов`} />
+    <section className="cmp-metrics" aria-label={translate("Показатели публичной витрины")}>
+      <MetricCard icon={<Blocks />} name={translate("Карточки товаров")} value={num(s.products)} note={translate(a.seller.title)} />
+      <MetricCard icon={<Layers />} name={translate("Варианты в витрине")} value={num(s.loaded)} note={translate("SKU и группы вариантов сохранены отдельно")} />
+      <MetricCard icon={<Tag />} name={translate("Цены в выборке")} value={prices.length ? `${compact(Math.min(...prices))} – ${compact(Math.max(...prices))}` : "—"} unit={translate("сум")} note={translate("Публичная цена без оплаты картой")} />
+      <MetricCard icon={<Star />} name={translate("Рейтинг магазина")} value={a.seller.rating?.toString() ?? "—"} note={translate(formatMessage("{0} отзывов", num(a.seller.reviews)))} />
     </section>
     <Card as="section" className="cmp-collection">
-      <Heading level={2}>Магазины для сравнения</Heading>
-      <p className="cmp-muted">Сходство ассортимента — предварительный подбор. Одинаковые названия ещё не подтверждают совпадение издания.</p>
+      <Heading level={2}>{translate("Магазины для сравнения")}</Heading>
+      <p className="cmp-muted">{translate("Сходство ассортимента — предварительный подбор. Одинаковые названия ещё не подтверждают совпадение издания.")}</p>
       <div className="table-wrap"><table className="cmp-table">
-        <thead><tr><th>Магазин</th><th>Карточек собрано</th><th>Рейтинг</th><th>Отзывы</th><th /></tr></thead>
+        <thead><tr><th>{translate("Магазин")}</th><th>{translate("Карточек собрано")}</th><th>{translate("Рейтинг")}</th><th>{translate("Отзывы")}</th><th /></tr></thead>
         <tbody>{[{ ...a.seller }, ...a.competitors].map(shop => <tr key={shop.slug}>
-          <td><a className="cmp-link" href={shopUrl(shop.slug)} target="_blank" rel="noreferrer">{shop.title} <ExternalLink /></a></td>
-          <td>{num(shop.listed)}</td><td>{shop.rating ?? "—"}</td><td>{num(shop.reviews)}</td>
-          <td>{shop.slug !== a.seller.slug && <Button variant="ghost" onClick={() => onSelect(shop.slug)}>Открыть</Button>}</td>
+          <td><a className="cmp-link" href={shopUrl(shop.slug)} target="_blank" rel="noreferrer">{translate(shop.title)} <ExternalLink /></a></td>
+          <td>{translate(num(shop.listed))}</td><td>{translate(shop.rating ?? "—")}</td><td>{translate(num(shop.reviews))}</td>
+          <td>{shop.slug !== a.seller.slug && <Button variant="ghost" onClick={() => onSelect(shop.slug)}>{translate("Открыть")}</Button>}</td>
         </tr>)}</tbody>
       </table></div>
     </Card>
     <Card as="section" className="cmp-collection">
-      <div className="cmp-card-head"><Heading level={2}>Товары и варианты</Heading><Badge>{num(s.loaded)} позиций</Badge></div>
-      <p className="cmp-muted">Одна карточка может содержать несколько SKU с разными ценами. Заказы вида «1000+» — нижняя граница; точные продажи и выручку по ней не рассчитываем.</p>
+      <div className="cmp-card-head"><Heading level={2}>{translate("Товары и варианты")}</Heading><Badge>{translate(num(s.loaded))}{translate(" позиций")}</Badge></div>
+      <p className="cmp-muted">{translate("Одна карточка может содержать несколько SKU с разными ценами. Заказы вида «1000+» — нижняя граница; точные продажи и выручку по ней не рассчитываем.")}</p>
       <div className="table-wrap"><table className="cmp-table">
-        <thead><tr><th>Товар</th><th>SKU / группа</th><th>Цена, сум</th><th>Рейтинг</th><th>Отзывы</th><th>Доступность</th></tr></thead>
+        <thead><tr><th>{translate("Товар")}</th><th>{translate("SKU / группа")}</th><th>{translate("Цена, сум")}</th><th>{translate("Рейтинг")}</th><th>{translate("Отзывы")}</th><th>{translate("Доступность")}</th></tr></thead>
         <tbody>{a.variants.map(v => <tr key={v.variant_key}>
-          <td><a className="cmp-link" href={`${productUrl(v.product_id)}${v.sku_id == null ? "" : `?skuId=${v.sku_id}`}`} target="_blank" rel="noreferrer">{v.title ?? v.product_id} <ExternalLink /></a></td>
-          <td>{v.sku_id ?? (v.sku_group_id == null ? "Не указан" : `Группа ${v.sku_group_id}`)}</td>
-          <td>{num(v.sell_price)}</td><td>{v.rating ?? "—"}</td><td>{num(v.reviews)}</td>
-          <td>{v.available == null ? "Неизвестно" : v.available ? "В наличии" : "Недоступен"}{v.stock_type ? ` · ${v.stock_type}` : ""}</td>
+          <td><a className="cmp-link" href={`${productUrl(v.product_id)}${v.sku_id == null ? "" : `?skuId=${v.sku_id}`}`} target="_blank" rel="noreferrer"><span className={v.title == null ? "mono" : undefined}>{translate(v.title ?? v.product_id)}</span> <ExternalLink /></a></td>
+          <td className={v.sku_id != null || v.sku_group_id != null ? "ui-sku" : undefined}>{translate(v.sku_id ?? (v.sku_group_id == null ? "Не указан" : formatMessage("Группа {0}", v.sku_group_id)))}</td>
+          <td>{translate(num(v.sell_price))}</td><td>{translate(v.rating ?? "—")}</td><td>{translate(num(v.reviews))}</td>
+          <td>{translate(v.available == null ? "Неизвестно" : v.available ? "В наличии" : "Недоступен")}{translate(v.stock_type ? ` · ${v.stock_type}` : "")}</td>
         </tr>)}</tbody>
       </table></div>
-      {s.loaded > a.variants.length && <p className="cmp-muted">Показаны первые {num(a.variants.length)} из {num(s.loaded)} сохранённых позиций.</p>}
+      {s.loaded > a.variants.length && <p className="cmp-muted">{translate("Показаны первые ")}{translate(num(a.variants.length))}{translate(" из ")}{translate(num(s.loaded))}{translate(" сохранённых позиций.")}</p>}
     </Card>
   </>;
 }
@@ -439,7 +426,7 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
   );
   const bars = [...group]
     .sort((x, y) => (y.revenue.monthly_revenue ?? 0) - (x.revenue.monthly_revenue ?? 0))
-    .map((s) => ({ name: s.you ? `${s.title} (вы)` : s.title, revenue: s.revenue.monthly_revenue ?? 0, you: s.you, basis: basisLabel(s.revenue) }));
+    .map((s) => ({ name: s.you ? formatMessage("{0} (вы)", s.title) : s.title, revenue: s.revenue.monthly_revenue ?? 0, you: s.you, basis: basisLabel(s.revenue) }));
   const dots = group
     .filter((s) => s.avg_price && s.revenue.monthly_orders)
     .map((s) => ({ name: s.title, price: s.avg_price!, orders: s.revenue.monthly_orders!, rating: s.rating, reviews: s.reviews ?? 0, you: s.you }));
@@ -450,24 +437,24 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
 
   return (
     <>
-      <section className="cmp-metrics" aria-label="Основные показатели">
-        <MetricCard
-          name="Ваша выручка в месяц"
+      <section className="cmp-metrics" aria-label={translate("Основные показатели")}>
+        <MetricCard icon={<Wallet />}
+          name={translate("Ваша выручка в месяц")}
           value={compact(a.seller.revenue.monthly_revenue)}
-          unit="сум"
-          note={`Оценка · ${basisLabel(a.seller.revenue)}`}
+          unit={translate("сум")}
+          note={translate(formatMessage("Оценка · {0}", basisLabel(a.seller.revenue)))}
         />
-        <MetricCard
-          name="Главный конкурент"
+        <MetricCard icon={<Swords />}
+          name={translate("Главный конкурент")}
           value={m ? compact(m.revenue.monthly_revenue) : "—"}
-          unit={m ? "сум/мес" : ""}
-          note={m ? m.title : "Не найден"}
+          unit={translate(m ? "сум/мес" : "")}
+          note={translate(m ? m.title : "Не найден")}
         />
-        <MetricCard name="Ваша доля в группе" value={pct(a.share.seller, 1)} note={`Вы и ${a.competitors.length} конкурентов`} />
-        <MetricCard
-          name="Заказов в месяц"
+        <MetricCard icon={<ChartNoAxesCombined />} name={translate("Ваша доля в группе")} value={pct(a.share.seller, 1)} note={translate(formatMessage("Вы и {0} конкурентов", a.competitors.length))} />
+        <MetricCard icon={<ShoppingBag />}
+          name={translate("Заказов в месяц")}
           value={num(a.seller.revenue.monthly_orders)}
-          note={m ? `У конкурента: ${num(m.revenue.monthly_orders)}` : "Оценка"}
+          note={translate(m ? formatMessage("У конкурента: {0}", num(m.revenue.monthly_orders)) : "Оценка")}
         />
       </section>
 
@@ -475,15 +462,15 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
         <Card as="section" className="cmp-main">
           <div className="cmp-card-head">
             <div>
-              <Heading level={2}>Главный конкурент: {m.title}</Heading>
+              <Heading level={2}>{translate("Главный конкурент: ")}{translate(m.title)}</Heading>
               <a className="cmp-link" href={shopUrl(m.slug)} target="_blank" rel="noreferrer">
-                uzum.uz/uz/shop/{m.slug} <ExternalLink />
+                uzum.uz/uz/shop/{translate(m.slug)} <ExternalLink />
               </a>
             </div>
-            <Badge tone="danger">Сходство {pct(m.similarity.total)}</Badge>
+            <Badge tone="danger">{translate("Сходство ")}{translate(pct(m.similarity.total))}</Badge>
           </div>
           <div className="cmp-main-grid">
-            <div className="cmp-sim" aria-label="Сходство">
+            <div className="cmp-sim" aria-label={translate("Сходство")}>
               {(
                 [
                   ["Категории", m.similarity.category],
@@ -492,11 +479,11 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                 ] as const
               ).map(([label, v]) => (
                 <div key={label} className="cmp-sim-row">
-                  <span>{label}</span>
+                  <span>{translate(label)}</span>
                   <div className="cmp-sim-bar">
                     <i style={{ width: `${Math.round(v * 100)}%` }} />
                   </div>
-                  <b>{pct(v)}</b>
+                  <b>{translate(pct(v))}</b>
                 </div>
               ))}
             </div>
@@ -504,9 +491,9 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
               <table className="cmp-table">
                 <thead>
                   <tr>
-                    <th>Показатель</th>
-                    <th>Вы</th>
-                    <th>{m.title}</th>
+                    <th>{translate("Показатель")}</th>
+                    <th>{translate("Вы")}</th>
+                    <th>{translate(m.title)}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -524,9 +511,9 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                     ] as const
                   ).map(([label, mine, theirs]) => (
                     <tr key={label}>
-                      <td>{label}</td>
-                      <td>{mine}</td>
-                      <td>{theirs}</td>
+                      <td>{translate(label)}</td>
+                      <td>{translate(mine)}</td>
+                      <td>{translate(theirs)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -537,9 +524,9 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
       )}
 
       <Card as="section" className="cmp-tips">
-        <Heading level={2}>Как обойти конкурентов</Heading>
+        <Heading level={2}>{translate("Как обойти конкурентов")}</Heading>
         {a.tips.length === 0 ? (
-          <p className="cmp-muted">Нет рекомендаций</p>
+          <p className="cmp-muted">{translate("Нет рекомендаций")}</p>
         ) : (
           <ol>
             {a.tips.map((t, i) => {
@@ -547,10 +534,10 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
               const [tone, label] = IMPACT[t.impact] ?? IMPACT[1];
               return (
                 <li key={t.code + i}>
-                  <Badge tone={tone}>{label}</Badge>
+                  <Badge tone={tone}>{translate(label)}</Badge>
                   <div>
-                    <strong>{title}</strong>
-                    <span>{detail}</span>
+                    <strong>{translate(title)}</strong>
+                    <span>{translate(detail)}</span>
                   </div>
                 </li>
               );
@@ -561,8 +548,8 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
 
       <div className="cmp-charts">
         <Card as="section" className="cmp-chart">
-          <Heading level={2}>Выручка в месяц, оценка</Heading>
-          <ResponsiveContainer width="100%" height={Math.max(220, bars.length * 34)}>
+          <Heading level={2}>{translate("Выручка в месяц, оценка")}</Heading>
+          <BirlaChart variant="bar-horizontal" width="100%" height={Math.max(220, bars.length * 34)}>
             <BarChart data={bars} layout="vertical" margin={{ left: 8, right: 24 }}>
               <CartesianGrid horizontal={false} stroke="var(--color-border)" strokeDasharray="3 3" />
               <XAxis type="number" tickFormatter={compact} tick={{ fill: "var(--color-muted)" }} axisLine={false} tickLine={false} />
@@ -574,11 +561,11 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                 ))}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </BirlaChart>
         </Card>
         <Card as="section" className="cmp-chart">
-          <Heading level={2}>Доля выручки в группе</Heading>
-          <ResponsiveContainer width="100%" height={260}>
+          <Heading level={2}>{translate("Доля выручки в группе")}</Heading>
+          <BirlaChart variant="donut" width="100%" height={260}>
             <PieChart>
               <Pie data={pie} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={1}>
                 {pie.map((p, i) => (
@@ -589,32 +576,32 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                 content={({ active, payload }) =>
                   active && payload?.length ? (
                     <ChartTooltip>
-                      <strong>{payload[0].name}</strong>
+                      <strong>{translate(payload[0].name)}</strong>
                       <span>
-                        {num(payload[0].value as number)} сум · {pct((payload[0].value as number) / (a.share.group_monthly_revenue || 1), 1)}
+                        {translate(num(payload[0].value as number))}{translate(" сум · ")}{translate(pct((payload[0].value as number) / (a.share.group_monthly_revenue || 1), 1))}
                       </span>
                     </ChartTooltip>
                   ) : null
                 }
               />
             </PieChart>
-          </ResponsiveContainer>
+          </BirlaChart>
           <ul className="cmp-legend">
             {pie.map((p, i) => (
               <li key={p.name}>
                 <i style={{ background: p.you ? "var(--color-chart-1)" : `var(--color-chart-${Math.min(i + 2, 7)})` }} />
-                {p.name}
+                {translate(p.name)}
               </li>
             ))}
           </ul>
         </Card>
         <Card as="section" className="cmp-chart">
-          <Heading level={2}>Цена и спрос</Heading>
-          <ResponsiveContainer width="100%" height={280}>
+          <Heading level={2}>{translate("Цена и спрос")}</Heading>
+          <BirlaChart variant="scatter" width="100%" height={280}>
             <ScatterChart margin={{ left: 8, right: 16, top: 8 }}>
               <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" />
-              <XAxis type="number" dataKey="price" name="Средний чек" tickFormatter={compact} tick={{ fill: "var(--color-muted)" }} />
-              <YAxis type="number" dataKey="orders" name="Заказов в месяц" tickFormatter={compact} tick={{ fill: "var(--color-muted)" }} />
+              <XAxis type="number" dataKey="price" name={translate("Средний чек")} tickFormatter={compact} tick={{ fill: "var(--color-muted)" }} />
+              <YAxis type="number" dataKey="orders" name={translate("Заказов в месяц")} tickFormatter={compact} tick={{ fill: "var(--color-muted)" }} />
               <ZAxis type="number" dataKey="reviews" range={[60, 600]} />
               <Tooltip content={<Dot />} />
               <Scatter data={dots}>
@@ -623,14 +610,14 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                 ))}
               </Scatter>
             </ScatterChart>
-          </ResponsiveContainer>
+          </BirlaChart>
         </Card>
         <Card as="section" className="cmp-chart">
-          <Heading level={2}>Заказы во времени</Heading>
+          <Heading level={2}>{translate("Заказы во времени")}</Heading>
           {timeline.length < 2 ? (
-            <p className="cmp-muted">Нужно минимум 2 наблюдения · следующее через 24 ч</p>
+            <p className="cmp-muted">{translate("Нужно минимум 2 наблюдения · следующее через 24 ч")}</p>
           ) : (
-            <ResponsiveContainer width="100%" height={280}>
+            <BirlaChart variant="line-multiple" width="100%" height={280}>
               <LineChart data={timeline} margin={{ left: 8, right: 16, top: 8 }}>
                 <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" />
                 <XAxis dataKey="label" tick={{ fill: "var(--color-muted)" }} />
@@ -639,39 +626,39 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                   content={({ active, payload, label }) =>
                     active && payload?.length ? (
                       <ChartTooltip>
-                        <strong>{label}</strong>
+                        <strong>{translate(label)}</strong>
                         {payload.map((p) => (
                           <span key={p.dataKey as string}>
-                            {p.name} <b>{num(p.value as number)}</b>
+                            {translate(p.name)} <b>{translate(num(p.value as number))}</b>
                           </span>
                         ))}
                       </ChartTooltip>
                     ) : null
                   }
                 />
-                <Line type="monotone" dataKey="you" name="Вы" stroke="var(--color-chart-1)" strokeWidth={2} connectNulls />
-                {m && <Line type="monotone" dataKey="them" name={m.title} stroke="var(--color-chart-previous)" strokeWidth={2} connectNulls />}
+                <Line type="monotone" dataKey="you" name={translate("Вы")} stroke="var(--color-chart-1)" strokeWidth={2} connectNulls />
+                {m && <Line type="monotone" dataKey="them" name={translate(m.title)} stroke="var(--color-chart-previous)" strokeWidth={2} connectNulls />}
               </LineChart>
-            </ResponsiveContainer>
+            </BirlaChart>
           )}
         </Card>
       </div>
 
       <Card as="section" className="cmp-list">
-        <Heading level={2}>Конкуренты</Heading>
+        <Heading level={2}>{translate("Конкуренты")}</Heading>
         <div className="table-wrap">
           <table className="cmp-table">
             <thead>
               <tr>
-                <th>Магазин</th>
-                <th>Сходство</th>
-                <th>Выручка/мес, сум</th>
-                <th>Заказов/мес</th>
-                <th>Средний чек</th>
-                <th>Рейтинг</th>
-                <th>Отзывы</th>
-                <th>Товаров</th>
-                <th>Основа оценки</th>
+                <th>{translate("Магазин")}</th>
+                <th>{translate("Сходство")}</th>
+                <th>{translate("Выручка/мес, сум")}</th>
+                <th>{translate("Заказов/мес")}</th>
+                <th>{translate("Средний чек")}</th>
+                <th>{translate("Рейтинг")}</th>
+                <th>{translate("Отзывы")}</th>
+                <th>{translate("Товаров")}</th>
+                <th>{translate("Основа оценки")}</th>
                 <th />
               </tr>
             </thead>
@@ -680,23 +667,21 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                 <tr key={c.slug}>
                   <td>
                     <a className="cmp-link" href={shopUrl(c.slug)} target="_blank" rel="noreferrer">
-                      {c.title}
+                      {translate(c.title)}
                     </a>
                   </td>
-                  <td>{pct(c.similarity.total)}</td>
-                  <td>{num(c.revenue.monthly_revenue)}</td>
-                  <td>{num(c.revenue.monthly_orders)}</td>
-                  <td>{num(c.avg_price)}</td>
-                  <td>{c.rating ?? "—"}</td>
-                  <td>{num(c.reviews)}</td>
-                  <td>{num(c.total_products)}</td>
+                  <td>{translate(pct(c.similarity.total))}</td>
+                  <td>{translate(num(c.revenue.monthly_revenue))}</td>
+                  <td>{translate(num(c.revenue.monthly_orders))}</td>
+                  <td>{translate(num(c.avg_price))}</td>
+                  <td>{translate(c.rating ?? "—")}</td>
+                  <td>{translate(num(c.reviews))}</td>
+                  <td>{translate(num(c.total_products))}</td>
                   <td>
-                    <Badge tone="warning">{basisLabel(c.revenue)}</Badge>
+                    <Badge tone="warning">{translate(basisLabel(c.revenue))}</Badge>
                   </td>
                   <td>
-                    <Button size="sm" variant="ghost" loading={marking === c.slug} onClick={() => markOwn(c.slug, true)}>
-                      Мой магазин
-                    </Button>
+                    <Button size="sm" variant="ghost" loading={marking === c.slug} onClick={() => markOwn(c.slug, true)}>{translate("Мой магазин")}</Button>
                   </td>
                 </tr>
               ))}
@@ -707,17 +692,17 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
 
       {a.own_shops && a.own_shops.length > 0 && (
         <Card as="section" className="cmp-list">
-          <Heading level={2}>Ваши магазины</Heading>
+          <Heading level={2}>{translate("Ваши магазины")}</Heading>
           <div className="table-wrap">
             <table className="cmp-table">
               <thead>
                 <tr>
-                  <th>Магазин</th>
-                  <th>Выручка/мес, сум</th>
-                  <th>Заказов/мес</th>
-                  <th>Рейтинг</th>
-                  <th>Товаров</th>
-                  <th>Признак</th>
+                  <th>{translate("Магазин")}</th>
+                  <th>{translate("Выручка/мес, сум")}</th>
+                  <th>{translate("Заказов/мес")}</th>
+                  <th>{translate("Рейтинг")}</th>
+                  <th>{translate("Товаров")}</th>
+                  <th>{translate("Признак")}</th>
                   <th />
                 </tr>
               </thead>
@@ -726,20 +711,18 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                   <tr key={o.slug}>
                     <td>
                       <a className="cmp-link" href={shopUrl(o.slug)} target="_blank" rel="noreferrer">
-                        {o.title}
+                        {translate(o.title)}
                       </a>
                     </td>
-                    <td>{num(o.revenue.monthly_revenue)}</td>
-                    <td>{num(o.revenue.monthly_orders)}</td>
-                    <td>{o.rating ?? "—"}</td>
-                    <td>{num(o.total_products)}</td>
+                    <td>{translate(num(o.revenue.monthly_revenue))}</td>
+                    <td>{translate(num(o.revenue.monthly_orders))}</td>
+                    <td>{translate(o.rating ?? "—")}</td>
+                    <td>{translate(num(o.total_products))}</td>
                     <td>
-                      <Badge tone="neutral">{o.reason === "marked" ? "Отмечен вами" : "Ваш бренд"}</Badge>
+                      <Badge tone="neutral">{translate(o.reason === "marked" ? "Отмечен вами" : "Ваш бренд")}</Badge>
                     </td>
                     <td>
-                      <Button size="sm" variant="ghost" loading={marking === o.slug} onClick={() => markOwn(o.slug, false)}>
-                        Это конкурент
-                      </Button>
+                      <Button size="sm" variant="ghost" loading={marking === o.slug} onClick={() => markOwn(o.slug, false)}>{translate("Это конкурент")}</Button>
                     </td>
                   </tr>
                 ))}
@@ -751,17 +734,17 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
 
       {m && m.top_products.length > 0 && (
         <Card as="section" className="cmp-list">
-          <Heading level={2}>Лучшие товары конкурента</Heading>
+          <Heading level={2}>{translate("Лучшие товары конкурента")}</Heading>
           <div className="table-wrap">
             <table className="cmp-table">
               <thead>
                 <tr>
-                  <th>Товар</th>
-                  <th>Цена, сум</th>
-                  <th>Без скидки</th>
-                  <th>Рейтинг</th>
-                  <th>Отзывы</th>
-                  <th>Заказов всего</th>
+                  <th>{translate("Товар")}</th>
+                  <th>{translate("Цена, сум")}</th>
+                  <th>{translate("Без скидки")}</th>
+                  <th>{translate("Рейтинг")}</th>
+                  <th>{translate("Отзывы")}</th>
+                  <th>{translate("Заказов всего")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -770,14 +753,14 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
                     <td className="cmp-product">
                       {p.photo && <img src={p.photo} alt="" loading="lazy" />}
                       <a className="cmp-link" href={productUrl(p.id)} target="_blank" rel="noreferrer">
-                        {p.title}
+                        {translate(p.title)}
                       </a>
                     </td>
-                    <td>{num(p.min_price)}</td>
-                    <td>{num(p.full_price)}</td>
-                    <td>{p.rating ?? "—"}</td>
-                    <td>{num(p.reviews)}</td>
-                    <td>{num(p.orders_counter)}</td>
+                    <td>{translate(num(p.min_price))}</td>
+                    <td>{translate(num(p.full_price))}</td>
+                    <td>{translate(p.rating ?? "—")}</td>
+                    <td>{translate(num(p.reviews))}</td>
+                    <td>{translate(num(p.orders_counter))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -786,9 +769,7 @@ function Report({ a, marking, onMark }: { a: Analysis; marking: string; onMark: 
         </Card>
       )}
 
-      <p className="cmp-coverage">
-        Изучено магазинов: {num(a.coverage.shops_observed)} из {num(a.coverage.shops_known)} · кандидатов: {num(a.coverage.candidates)} · выручка — оценка по публичным счётчикам Uzum
-      </p>
+      <p className="cmp-coverage">{translate("Изучено магазинов: ")}{translate(num(a.coverage.shops_observed))}{translate(" из ")}{translate(num(a.coverage.shops_known))}{translate(" · кандидатов: ")}{translate(num(a.coverage.candidates))}{translate(" · выручка — оценка по публичным счётчикам Uzum")}</p>
     </>
   );
 }

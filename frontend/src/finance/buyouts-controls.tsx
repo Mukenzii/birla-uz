@@ -1,3 +1,5 @@
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
 import { Button, Input } from "./ui/primitives";
 import { useState } from "react";
 import { DropdownMenu } from "radix-ui";
@@ -34,21 +36,18 @@ export function CostEditor({
     <Modal
       open
       onClose={onClose}
-      title="Себестоимость товаров"
+      title={translate("Себестоимость товаров")}
       className="buy-cost-modal"
     >
-      <p className="modal-intro">
-        Стоимость одной единицы в сумах. Изменения сохраняются только в этом
-        браузере. Пустое поле означает, что себестоимость неизвестна.
-      </p>
+      <p className="modal-intro">{translate("Стоимость одной единицы в сумах. Изменения сохраняются только в этом браузере. Пустое поле означает, что себестоимость неизвестна.")}</p>
       <label className="search-input">
         <Search />
         <Input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Поиск себестоимости"
-          placeholder="Название или SKU"
+          aria-label={translate("Поиск себестоимости")}
+          placeholder={translate("Название или SKU")}
         />
       </label>
       <div className="buy-cost-list">
@@ -57,13 +56,13 @@ export function CostEditor({
         ).map((v) => (
           <label className="buy-cost-row" key={v.id}>
             <span>
-              {v.title}
+              {translate(v.title)}
               <small>
-                {v.id} · {v.variant}
+                <span className="ui-sku">{translate(v.id)}</span> · <span className={v.variant.startsWith("SKU ") ? "ui-sku" : undefined}>{translate(v.variant)}</span>
               </small>
             </span>
             <Input
-              aria-label={`Себестоимость ${v.id}`}
+              aria-label={translate(formatMessage("Себестоимость {0}", v.id))}
               type="number"
               min="0"
               max="100000000"
@@ -76,13 +75,10 @@ export function CostEditor({
         ))}
       </div>
       {!valid && (
-        <p className="buy-warning" role="alert">
-          Введите стоимость от 0 до 100 000 000 сум, не более двух знаков после
-          запятой.
-        </p>
+        <p className="buy-warning" role="alert">{translate("Введите стоимость от 0 до 100 000 000 сум, не более двух знаков после запятой.")}</p>
       )}
       <div className="modal-actions">
-        <Button onClick={onClose}>Отмена</Button>
+        <Button onClick={onClose}>{translate("Отмена")}</Button>
         <Button
           className="primary"
           disabled={!valid}
@@ -96,9 +92,7 @@ export function CostEditor({
               ),
             )
           }
-        >
-          Сохранить
-        </Button>
+        >{translate("Сохранить")}</Button>
       </div>
     </Modal>
   );

@@ -1,3 +1,4 @@
+import { t as translate } from "../i18n";
 import { DropdownMenu } from "radix-ui";
 import { Check, ChevronDown } from "@/icons";
 import type { ReactNode } from "react";
@@ -11,6 +12,7 @@ export function Select({
   icon,
   className = "",
   disabled = false,
+  displayValue,
 }: {
   label: string;
   caption?: string;
@@ -20,6 +22,7 @@ export function Select({
   icon?: ReactNode;
   className?: string;
   disabled?: boolean;
+  displayValue?: string;
 }) {
   const selected = options.find((o) => o.value === value)?.label || label;
   return (
@@ -28,10 +31,10 @@ export function Select({
         <Button
           disabled={disabled}
           className={`store-trigger ${className}`}
-          aria-label={`${label}: ${selected}`}
+          aria-label={translate(`${label}: ${selected}`)}
         >
-          {icon}
-          <span>{selected}</span>
+          {translate(icon)}
+          <span>{translate(displayValue || selected)}</span>
           <ChevronDown className="trigger-chevron" />
         </Button>
       </DropdownMenu.Trigger>
@@ -43,7 +46,7 @@ export function Select({
         loop
       >
         <DropdownMenu.Label className="menu-caption">
-          {caption || label}
+          {translate(caption || label)}
         </DropdownMenu.Label>
         <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
           {options.map((o) => (
@@ -52,8 +55,8 @@ export function Select({
               value={o.value}
               key={o.value}
             >
-              {icon}
-              <span>{o.label}</span>
+              {translate(icon)}
+              <span>{translate(o.label)}</span>
               <DropdownMenu.ItemIndicator className="option-check">
                 <Check />
               </DropdownMenu.ItemIndicator>

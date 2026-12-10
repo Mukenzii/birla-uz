@@ -1,3 +1,6 @@
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { t as translate } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "@/icons";
 import { api, canSyncConnection, type SyncProgress } from "./api";
@@ -26,13 +29,13 @@ type Conn = {
 };
 type StoresData = { connections: Conn[]; detached: { id: string; name: string; products: number }[]; role: string };
 
-const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const nf = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
 const num = (v: number | null | undefined) => (v == null ? "—" : nf.format(v).replace(/ /g, " "));
 function when(v: string | number | null | undefined) {
   if (v == null || v === "") return "—";
   const d = typeof v === "number" ? new Date(v < 1e12 ? v * 1000 : v) : new Date(v);
   if (Number.isNaN(d.getTime()) || d.getFullYear() > 9999) return "—";
-  return new Intl.DateTimeFormat("ru-RU", {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -56,7 +59,7 @@ export default function StoresPage() {
     <div className="ui-page sto-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
-          <Heading level={1}>Магазины</Heading>
+          <Heading level={1}>{translate("Магазины")}</Heading>
           <DataStatus />
         </div>
       </Card>
@@ -74,9 +77,9 @@ function PublicStoreCard() {
   return (
     <Card as="section" className="sto-public">
       <div className="sto-section-head">
-        <Heading level={2}>Магазин на Uzum</Heading>
+        <Heading level={2}>{translate("Магазин на Uzum")}</Heading>
         <div className="sto-inline">
-          <Badge>Публичные данные Uzum</Badge>
+          <Badge>{translate("Публичные данные Uzum")}</Badge>
           <PublicStoreStatus state={st} />
         </div>
       </div>
@@ -85,34 +88,32 @@ function PublicStoreCard() {
           <div className="sto-public-name">
             <Store />
             <a className="sto-link" href={shop.url} target="_blank" rel="noreferrer">
-              {shop.title} <ExternalLink />
+              {translate(shop.title)} <ExternalLink />
             </a>
           </div>
           <dl className="sto-stats">
             <div>
-              <dt>Рейтинг</dt>
-              <dd>{shop.rating == null ? "—" : `★ ${shop.rating}`}</dd>
+              <dt>{translate("Рейтинг")}</dt>
+              <dd>{translate(shop.rating == null ? "—" : `★ ${shop.rating}`)}</dd>
             </div>
             <div>
-              <dt>Отзывы</dt>
-              <dd>{num(shop.reviews)}</dd>
+              <dt>{translate("Отзывы")}</dt>
+              <dd>{translate(num(shop.reviews))}</dd>
             </div>
             <div>
-              <dt>Заказы</dt>
-              <dd>{num(shop.orders)}</dd>
+              <dt>{translate("Заказы")}</dt>
+              <dd>{translate(num(shop.orders))}</dd>
             </div>
             <div>
-              <dt>Товары</dt>
-              <dd>{num(shop.total_products ?? (st.kind === "ok" ? st.data.totals.products_observed : null))}</dd>
+              <dt>{translate("Товары")}</dt>
+              <dd>{translate(num(shop.total_products ?? (st.kind === "ok" ? st.data.totals.products_observed : null)))}</dd>
             </div>
             <div>
-              <dt>Обновлено</dt>
-              <dd>{when(shop.observed_at)}</dd>
+              <dt>{translate("Обновлено")}</dt>
+              <dd>{translate(when(shop.observed_at))}</dd>
             </div>
           </dl>
-          <Button className="outline" onClick={() => setChanging(true)}>
-            Сменить магазин
-          </Button>
+          <Button className="outline" onClick={() => setChanging(true)}>{translate("Сменить магазин")}</Button>
         </div>
       ) : (
         <div className="sto-public-pick">
@@ -124,9 +125,7 @@ function PublicStoreCard() {
             }}
           />
           {changing && (
-            <Button className="outline" onClick={() => setChanging(false)}>
-              Отмена
-            </Button>
+            <Button className="outline" onClick={() => setChanging(false)}>{translate("Отмена")}</Button>
           )}
         </div>
       )}
@@ -138,19 +137,17 @@ function DemoConnections() {
   return (
     <Card as="section" className="sto-conns">
       <div className="sto-section-head">
-        <Heading level={2}>API-подключения</Heading>
+        <Heading level={2}>{translate("API-подключения")}</Heading>
         <span className="demo-badge">
-          <i />
-          Демо-данные
-        </span>
+          <i />{translate("Демо-данные")}</span>
       </div>
       <ul className="sto-list">
         {SHOPS.map((s) => (
           <li key={s} className="sto-conn">
             <div className="sto-conn-head">
               <Store />
-              <strong>{s}</strong>
-              <Badge tone="success">Подключено</Badge>
+              <strong>{translate(s)}</strong>
+              <Badge tone="success">{translate("Подключено")}</Badge>
             </div>
           </li>
         ))}
@@ -193,14 +190,14 @@ function Connections() {
     <>
       <Card as="section" className="sto-conns">
         <div className="sto-section-head">
-          <Heading level={2}>API-подключения</Heading>
-          <Badge>{num(data?.connections.length ?? 0)}</Badge>
+          <Heading level={2}>{translate("API-подключения")}</Heading>
+          <Badge>{translate(num(data?.connections.length ?? 0))}</Badge>
         </div>
-        {error && <p className="form-error">{error}</p>}
+        {error && <p className="form-error">{translate(error)}</p>}
         {data && data.connections.length === 0 && (
           <div className="empty-state">
             <KeyRound />
-            <Heading level={3}>Нет подключений</Heading>
+            <Heading level={3}>{translate("Нет подключений")}</Heading>
           </div>
         )}
         <ul className="sto-list">
@@ -218,13 +215,13 @@ function Connections() {
         </ul>
         {data && data.detached.length > 0 && (
           <div className="sto-detached">
-            <Heading level={3}>Без подключения</Heading>
+            <Heading level={3}>{translate("Без подключения")}</Heading>
             <ul>
               {data.detached.map((s) => (
                 <li key={s.id}>
                   <Store />
-                  {s.name}
-                  <small>{num(s.products)} товаров</small>
+                  {translate(s.name)}
+                  <small>{translate(num(s.products))}{translate(" товаров")}</small>
                 </li>
               ))}
             </ul>
@@ -296,41 +293,35 @@ function ConnectionRow({
           >
             <Input
               autoFocus
-              aria-label="Название подключения"
+              aria-label={translate("Название подключения")}
               value={name}
               maxLength={100}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
             />
-            <Button type="submit" className="primary" loading={busy === "name"}>
-              Сохранить
-            </Button>
-            <Button className="outline" onClick={() => setEditing(false)}>
-              Отмена
-            </Button>
+            <Button type="submit" className="primary" loading={busy === "name"}>{translate("Сохранить")}</Button>
+            <Button className="outline" onClick={() => setEditing(false)}>{translate("Отмена")}</Button>
           </form>
         ) : (
-          <strong>{c.name}</strong>
+          <strong>{translate(c.name)}</strong>
         )}
-        {isRunning ? <SyncMeter progress={c.progress} /> : <Badge tone={tone}>{label}</Badge>}
+        {isRunning ? <SyncMeter progress={c.progress} /> : <Badge tone={tone}>{translate(label)}</Badge>}
         <div className="sto-actions">
           {canEdit && c.enabled && !isRunning && (
             <Button
               className="outline"
               loading={busy === "sync"}
               disabled={!canSyncConnection(c)}
-              title={isWaiting ? `Повторная попытка: ${when(c.next_sync)}` : undefined}
+              title={translate(isWaiting ? formatMessage("Повторная попытка: {0}", when(c.next_sync)) : undefined)}
               onClick={() => run("sync", () => api(`/api/connections/${c.id}/sync`, { method: "POST" }))}
             >
-              <RefreshCw />
-              Синхронизировать
-            </Button>
+              <RefreshCw />{translate("Синхронизировать")}</Button>
           )}
           {canEdit && !editing && (
             <Button
               className="icon-button"
-              aria-label="Переименовать"
-              title="Переименовать"
+              aria-label={translate("Переименовать")}
+              title={translate("Переименовать")}
               onClick={() => {
                 setName(c.name);
                 setEditing(true);
@@ -342,8 +333,8 @@ function ConnectionRow({
           {canEdit && !isRunning && (
             <Button
               className="icon-button"
-              aria-label={c.enabled ? "Отключить" : "Включить"}
-              title={c.enabled ? "Отключить" : "Включить"}
+              aria-label={translate(c.enabled ? "Отключить" : "Включить")}
+              title={translate(c.enabled ? "Отключить" : "Включить")}
               loading={busy === "power"}
               onClick={() =>
                 run("power", () =>
@@ -355,7 +346,7 @@ function ConnectionRow({
             </Button>
           )}
           {isOwner && !isRunning && (
-            <Button className="icon-button sto-danger" aria-label="Удалить" title="Удалить" onClick={onRemove}>
+            <Button className="icon-button sto-danger" aria-label={translate("Удалить")} title={translate("Удалить")} onClick={onRemove}>
               <Trash2 />
             </Button>
           )}
@@ -363,39 +354,38 @@ function ConnectionRow({
       </div>
       <dl className="sto-stats">
         <div>
-          <dt>Последняя синхронизация</dt>
-          <dd>{when(c.last_success)}</dd>
+          <dt>{translate("Последняя синхронизация")}</dt>
+          <dd>{translate(when(c.last_success))}</dd>
         </div>
         <div>
-          <dt>{isWaiting ? "Повторная попытка" : "Следующая"}</dt>
-          <dd>{c.enabled ? when(c.next_sync) : "—"}</dd>
+          <dt>{translate(isWaiting ? "Повторная попытка" : "Следующая")}</dt>
+          <dd>{translate(c.enabled ? when(c.next_sync) : "—")}</dd>
         </div>
         <div>
-          <dt>Товары</dt>
-          <dd>{hasImported ? num(c.totals.products) : "—"}</dd>
+          <dt>{translate("Товары")}</dt>
+          <dd>{translate(hasImported ? num(c.totals.products) : "—")}</dd>
         </div>
         <div>
-          <dt>Заказы 30 дн.</dt>
-          <dd>{hasImported ? num(c.totals.orders_30) : "—"}</dd>
+          <dt>{translate("Заказы 30 дн.")}</dt>
+          <dd>{translate(hasImported ? num(c.totals.orders_30) : "—")}</dd>
         </div>
         <div>
-          <dt>Выручка 30 дн.</dt>
-          <dd>{hasImported ? `${num(c.totals.revenue_30)} сум` : "—"}</dd>
+          <dt>{translate("Выручка 30 дн.")}</dt>
+          <dd>{translate(hasImported ? formatMessage("{0} сум", num(c.totals.revenue_30)) : "—")}</dd>
         </div>
       </dl>
       {isWaiting ? (
-        <p className="sto-notice" role="status">
-          Uzum временно ограничил частоту запросов. Повторная попытка — {when(c.next_sync)}.
-          {hasImported ? " Показываем данные последней успешной синхронизации." : " Данные магазина ещё не загружены."}
+        <p className="sto-notice" role="status">{translate("Uzum временно ограничил частоту запросов. Повторная попытка — ")}{translate(when(c.next_sync))}.
+          {translate(hasImported ? " Показываем данные последней успешной синхронизации." : " Данные магазина ещё не загружены.")}
         </p>
       ) : c.error && (
         <p className="form-error" role="alert">
-          {c.error}
+          {translate(c.error)}
         </p>
       )}
       {!isWaiting && c.job?.message && c.job.message !== c.error && (
         <p className="sto-job">
-          {when(c.job.started_at)} · {c.job.message}
+          {translate(when(c.job.started_at))} · {translate(c.job.message)}
         </p>
       )}
       {c.stores.length > 0 && (
@@ -403,23 +393,23 @@ function ConnectionRow({
           <table>
             <thead>
               <tr>
-                <th>Магазин</th>
+                <th>{translate("Магазин")}</th>
                 <th>ID</th>
-                <th>Товары</th>
-                <th>Заказы 30 дн.</th>
-                <th>Шт. 30 дн.</th>
-                <th>Выручка 30 дн.</th>
+                <th>{translate("Товары")}</th>
+                <th>{translate("Заказы 30 дн.")}</th>
+                <th>{translate("Шт. 30 дн.")}</th>
+                <th>{translate("Выручка 30 дн.")}</th>
               </tr>
             </thead>
             <tbody>
               {c.stores.map((s) => (
                 <tr key={s.id}>
-                  <td>{s.name}</td>
-                  <td className="mono">{s.id}</td>
-                  <td>{num(s.products)}</td>
-                  <td>{num(s.orders_30)}</td>
-                  <td>{num(s.units_30)}</td>
-                  <td>{num(s.revenue_30)}</td>
+                  <td>{translate(s.name)}</td>
+                  <td className="mono">{translate(s.id)}</td>
+                  <td>{translate(num(s.products))}</td>
+                  <td>{translate(num(s.orders_30))}</td>
+                  <td>{translate(num(s.units_30))}</td>
+                  <td>{translate(num(s.revenue_30))}</td>
                 </tr>
               ))}
             </tbody>
@@ -438,8 +428,8 @@ function AddConnection({ isOwner, onAdded }: { isOwner: boolean; onAdded: () => 
   return (
     <Card as="section" className="sto-add">
       <div className="sto-section-head">
-        <Heading level={2}>Подключить API-ключ</Heading>
-        <Badge>Точные продажи и выплаты</Badge>
+        <Heading level={2}>{translate("Подключить API-ключ")}</Heading>
+        <Badge>{translate("Точные продажи и выплаты")}</Badge>
       </div>
       {isOwner ? (
         <form
@@ -459,9 +449,9 @@ function AddConnection({ isOwner, onAdded }: { isOwner: boolean; onAdded: () => 
             }
           }}
         >
-          <Field label="Название" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
+          <Field label={translate("Название")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
           <Field
-            label="API-ключ продавца Uzum"
+            label={translate("API-ключ продавца Uzum")}
             type="password"
             value={key}
             onChange={(e) => setKey(e.target.value)}
@@ -470,17 +460,15 @@ function AddConnection({ isOwner, onAdded }: { isOwner: boolean; onAdded: () => 
             autoComplete="off"
           />
           <Button type="submit" className="primary" loading={busy}>
-            <KeyRound />
-            Подключить
-          </Button>
+            <KeyRound />{translate("Подключить")}</Button>
           {error && (
             <p className="form-error" role="alert">
-              {error}
+              {translate(error)}
             </p>
           )}
         </form>
       ) : (
-        <Badge>Только владелец</Badge>
+        <Badge>{translate("Только владелец")}</Badge>
       )}
     </Card>
   );
@@ -493,32 +481,28 @@ function RemoveDialog({ conn, onClose, onDone }: { conn: Conn; onClose: () => vo
   const [error, setError] = useState("");
   const ok = !purge || confirm === conn.name;
   return (
-    <Modal open onClose={onClose} title={`Удалить «${conn.name}»`} className="sto-modal">
-      <div className="ui-segments tabs sto-purge" role="radiogroup" aria-label="Данные">
-        <Button className={!purge ? "active" : ""} aria-pressed={!purge} onClick={() => setPurge(false)}>
-          Сохранить данные
-        </Button>
-        <Button className={purge ? "active" : ""} aria-pressed={purge} onClick={() => setPurge(true)}>
-          Удалить данные
-        </Button>
+    <Modal open onClose={onClose} title={translate(formatMessage("Удалить «{0}»", conn.name))} className="sto-modal">
+      <div className="ui-segments tabs sto-purge" role="radiogroup" aria-label={translate("Данные")}>
+        <Button className={!purge ? "active" : ""} aria-pressed={!purge} onClick={() => setPurge(false)}>{translate("Сохранить данные")}</Button>
+        <Button className={purge ? "active" : ""} aria-pressed={purge} onClick={() => setPurge(true)}>{translate("Удалить данные")}</Button>
       </div>
       <dl className="sto-stats">
         <div>
-          <dt>Магазины</dt>
-          <dd>{num(conn.stores.length)}</dd>
+          <dt>{translate("Магазины")}</dt>
+          <dd>{translate(num(conn.stores.length))}</dd>
         </div>
         <div>
-          <dt>Товары</dt>
-          <dd>{num(conn.totals.products)}</dd>
+          <dt>{translate("Товары")}</dt>
+          <dd>{translate(num(conn.totals.products))}</dd>
         </div>
         <div>
-          <dt>Заказы 30 дн.</dt>
-          <dd>{num(conn.totals.orders_30)}</dd>
+          <dt>{translate("Заказы 30 дн.")}</dt>
+          <dd>{translate(num(conn.totals.orders_30))}</dd>
         </div>
       </dl>
       {purge && (
         <Field
-          label={`Введите «${conn.name}»`}
+          label={translate(formatMessage("Введите «{0}»", conn.name))}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           autoComplete="off"
@@ -526,13 +510,11 @@ function RemoveDialog({ conn, onClose, onDone }: { conn: Conn; onClose: () => vo
       )}
       {error && (
         <p className="form-error" role="alert">
-          {error}
+          {translate(error)}
         </p>
       )}
       <div className="modal-actions">
-        <Button className="outline" onClick={onClose}>
-          Отмена
-        </Button>
+        <Button className="outline" onClick={onClose}>{translate("Отмена")}</Button>
         <Button
           variant="danger"
           className="sto-danger-button"
@@ -552,7 +534,7 @@ function RemoveDialog({ conn, onClose, onDone }: { conn: Conn; onClose: () => vo
           }}
         >
           <Trash2 />
-          {purge ? "Удалить с данными" : "Удалить подключение"}
+          {translate(purge ? "Удалить с данными" : "Удалить подключение")}
         </Button>
       </div>
     </Modal>

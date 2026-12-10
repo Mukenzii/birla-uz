@@ -1,3 +1,5 @@
+import { getLocale } from "../locale";
+import { t as translate } from "../i18n";
 import { Button, Heading } from "./primitives";
 import {
   useId,
@@ -26,7 +28,7 @@ function moveMonth(month: string, offset: number) {
   return d.toISOString().slice(0, 10);
 }
 const formatDate = (date: string) =>
-  new Intl.DateTimeFormat("ru-RU", {
+  new Intl.DateTimeFormat(getLocale(), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -35,7 +37,7 @@ const formatDate = (date: string) =>
     .format(new Date(date + "T12:00:00Z"))
     .replace(" г.", "");
 const formatMonth = (date: string) =>
-  new Intl.DateTimeFormat("ru-RU", {
+  new Intl.DateTimeFormat(getLocale(), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -116,8 +118,8 @@ export function DatePicker({
       }}
     >
       <Popover.Trigger asChild>
-        <Button type="button" className="date-trigger" aria-label={label}>
-          <span>{value ? formatDate(value) : "Выберите дату"}</span>
+        <Button type="button" className="date-trigger" aria-label={translate(label)}>
+          <span>{translate(value ? formatDate(value) : "Выберите дату")}</span>
           <CalendarDays />
         </Button>
       </Popover.Trigger>
@@ -126,7 +128,7 @@ export function DatePicker({
         align="start"
         sideOffset={8}
         collisionPadding={12}
-        aria-label={label + " — календарь"}
+        aria-label={translate(label + " — календарь")}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           grid.current
@@ -145,7 +147,7 @@ export function DatePicker({
           <Button
             type="button"
             className="calendar-nav"
-            aria-label="Предыдущий месяц"
+            aria-label={translate("Предыдущий месяц")}
             disabled={!!min && addDays(month, -1) < min}
             onClick={() => {
               setMonth(prev);
@@ -155,12 +157,12 @@ export function DatePicker({
             <ChevronLeft />
           </Button>
           <Heading level={3} id={heading} aria-live="polite">
-            {formatMonth(month)}
+            {translate(formatMonth(month))}
           </Heading>
           <Button
             type="button"
             className="calendar-nav"
-            aria-label="Следующий месяц"
+            aria-label={translate("Следующий месяц")}
             disabled={!!max && next > max}
             onClick={() => {
               setMonth(next);
@@ -172,7 +174,7 @@ export function DatePicker({
         </div>
         <div className="calendar-week" aria-hidden="true">
           {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((d) => (
-            <span key={d}>{d}</span>
+            <span key={d}>{translate(d)}</span>
           ))}
         </div>
         <div
@@ -189,7 +191,7 @@ export function DatePicker({
                   role="gridcell"
                   data-date={d}
                   key={d}
-                  aria-label={formatDate(d)}
+                  aria-label={translate(formatDate(d))}
                   aria-selected={d === value}
                   aria-current={d === TODAY ? "date" : undefined}
                   tabIndex={d === cursor ? 0 : -1}
@@ -216,16 +218,12 @@ export function DatePicker({
             className="text-button"
             disabled={!allowed(TODAY)}
             onClick={() => choose(TODAY)}
-          >
-            Сегодня
-          </Button>
+          >{translate("Сегодня")}</Button>
           <Button
             type="button"
             className="calendar-done"
             onClick={() => setOpen(false)}
-          >
-            Закрыть
-          </Button>
+          >{translate("Закрыть")}</Button>
         </div>
       </Popover.Content>
     </Popover.Root>
@@ -251,7 +249,7 @@ export function CustomCheckbox({
       <span className="checkbox-box" aria-hidden="true">
         {checked && <Check />}
       </span>
-      <span>{children}</span>
+      <span>{translate(children)}</span>
     </Button>
   );
 }

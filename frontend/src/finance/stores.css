@@ -119,6 +119,9 @@
 .sto-danger.ui-button {
   color: var(--color-danger);
 }
+.sto-danger.ui-button > svg {
+  color: inherit;
+}
 .sto-danger.ui-button:hover {
   background: var(--color-danger-soft);
 }

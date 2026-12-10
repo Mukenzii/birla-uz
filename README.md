@@ -109,8 +109,8 @@ cd frontend && npm run build
 
 ## Deliberate limits
 
-This is a runnable first version, not full Sellerman parity or a public SaaS launch.
-- Public market coverage grows with collection time. At the default pace (1 request / 2 s, one worker) a full pass over ~35.7k shops takes ~20 h and ~1.6M products (49 sitemap shards, ~32k unique products each) takes weeks. There is no purchased historical dataset or Sellerman data access; history starts when collection starts. Estimates are not verified revenue or profit.
+This is a runnable first version, not a complete product or a public SaaS launch.
+- Public market coverage grows with collection time. At the default pace (1 request / 2 s, one worker) a full pass over ~35.7k shops takes ~20 h and ~1.6M products (49 sitemap shards, ~32k unique products each) takes weeks. There is no purchased historical dataset or third-party data access; history starts when collection starts. Estimates are not verified revenue or profit.
 - Own-store Uzum adapter is implemented against the public schema and tested with mocked responses. It has not been verified with a real API key in this separate project. No original credentials were copied.
 - Only Uzum is implemented. Ozon and Wildberries are future adapters.
 - Reviews cannot yet be fetched or posted through Uzum here. Drafts do not post anything.
