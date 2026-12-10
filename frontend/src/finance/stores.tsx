@@ -306,7 +306,7 @@ function ConnectionRow({
         ) : (
           <strong>{translate(c.name)}</strong>
         )}
-        {isRunning ? <SyncMeter progress={c.progress} /> : <Badge tone={tone}>{translate(label)}</Badge>}
+        {isRunning ? <SyncMeter progress={c.progress} lastSuccess={c.last_success} /> : <Badge tone={tone}>{translate(label)}</Badge>}
         <div className="sto-actions">
           {canEdit && c.enabled && !isRunning && (
             <Button

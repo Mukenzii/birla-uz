@@ -308,7 +308,8 @@ export function useDemoSyncProgress(enabled = true): SyncProgress | null {
 const SYNC_PREVIEW = import.meta.env.DEV && new URLSearchParams(location.search).has("sync-preview");
 
 /** A connection's first import (all history). Routine updates read only recent days and stay quiet. */
-const firstLoad = (p: SyncProgress | null | undefined) => !p?.mode || p.mode === "full";
+const firstLoad = (c: { last_success?: string | number | null; progress?: SyncProgress | null }) =>
+  c.progress?.mode ? c.progress.mode === "full" : !c.last_success;
 
 /** Shows the banner only while one of the workspace's connections runs its first, full import. */
 export function SyncBanner() {
@@ -316,14 +317,15 @@ export function SyncBanner() {
   const demo = useDemoSyncProgress(SYNC_PREVIEW);
   if (SYNC_PREVIEW) return <SyncBannerView progress={demo} />;
   if (s.mode === "demo") return null;
-  const running = s.connections.find((c) => c.state === "running" && firstLoad(c.progress));
+  const running = s.connections.find((c) => c.state === "running" && firstLoad(c));
   return running ? <SyncBannerView progress={running.progress} /> : null;
 }
 
-export function SyncMeter({ progress }: { progress: SyncProgress | null | undefined }) {
+/** `lastSuccess` tells a connection's first import (no earlier success) from a routine update before progress names it. */
+export function SyncMeter({ progress, lastSuccess = null }: { progress: SyncProgress | null | undefined; lastSuccess?: string | number | null }) {
   const pct = Math.max(1, Math.min(99, Math.round(progress?.percent ?? 0)));
   // Only a connection's first load is a big, orange event; routine updates stay quiet.
-  const first = firstLoad(progress);
+  const first = firstLoad({ progress, last_success: lastSuccess });
   return (
     <span className={first ? "sync-meter" : "sync-meter quiet"} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <span className="sync-meter-head">
@@ -347,11 +349,11 @@ export function DataStatus({ banner = false }: { banner?: boolean } = {}) {
         <i />{translate("Демо-данные")}</span>
     );
   const running = s.connections.find((c) => c.state === "running");
-  if (running && banner && firstLoad(running.progress)) return null;
+  if (running && banner && firstLoad(running)) return null;
   if (running)
     return (
       <span className="live-status">
-        <SyncMeter progress={running.progress} />
+        <SyncMeter progress={running.progress} lastSuccess={running.last_success} />
       </span>
     );
   return (

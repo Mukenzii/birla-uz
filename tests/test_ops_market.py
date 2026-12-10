@@ -48,6 +48,8 @@ def test_fbs_orders_keep_no_customer_data(monkeypatch):
         calls.append((path, params))
         assert params["size"] == 50 and params["dateFrom"] < 1e11  # seconds, not milliseconds
         page = params["page"]
+        if params["status"] != "CREATED":  # Uzum answers one status per request; the rest are empty here
+            return {"payload": {"orders": [], "totalAmount": 0}}
         orders = [{"id": page * 50 + k, "status": "CREATED", "scheme": "DBS", "dateCreated": 1796700000000, "price": 5000,
                    "acceptUntil": 1796710000000, "deliveryInfo": {"customerFullname": "Ism", "customerPhone": "+998",
                                                                   "deliveryAddress": "Manzil"},
@@ -57,7 +59,10 @@ def test_fbs_orders_keep_no_customer_data(monkeypatch):
     monkeypatch.setattr("backend.uzum.get", fake_get)
     start = datetime(2026, 12, 1, tzinfo=TZ)
     rows = fbs_orders(None, "7", start, start + timedelta(days=14))
-    assert len(rows) == 53 and len(calls) == 2
+    assert len(rows) == 53 and len(calls) == 2 + 10  # two pages of CREATED, one empty page per other status
+    from backend.uzum import FBS_STATUSES
+    assert [c[1]["status"] for c in calls if c[1]["page"] == 0] == list(FBS_STATUSES)
+    assert all(c[1]["shopIds"] == "7" for c in calls)
     text = json.dumps(rows, ensure_ascii=False)
     assert "Ism" not in text and "+998" not in text and "Manzil" not in text
     assert rows[0]["items"] == [{"title": "Kitob", "sku": "SKU-1", "amount": 2, "price": None}]
@@ -177,3 +182,19 @@ def test_shifted_order_list_is_read_again(monkeypatch):
     monkeypatch.setattr("backend.uzum.get", lambda c, p, params=None: {"orderItems": [{"id": 1}], "totalElements": 5})
     with pytest.raises(ImportFailure):
         pages(None, "/v1/finance/orders", {}, "orderItems", "totalElements")
+
+
+def test_fbs_orders_read_all_shops_in_one_request_per_status(monkeypatch):
+    calls = []
+    def fake_get(client, path, params=None):
+        calls.append(params)
+        if params["status"] == "PACKING":
+            return {"payload": {"orders": [{"id": 1, "shopId": 11, "status": "PACKING", "dateCreated": 1796700000000},
+                                           {"id": 2, "shopId": 22, "status": "PACKING", "dateCreated": 1796700000000},
+                                           {"id": 3, "shopId": 99, "status": "PACKING", "dateCreated": 1796700000000}], "totalAmount": 3}}
+        return {"payload": {"orders": [], "totalAmount": 0}}
+    monkeypatch.setattr("backend.uzum.get", fake_get)
+    start = datetime(2026, 12, 1, tzinfo=TZ)
+    rows = fbs_orders(None, ["11", "22"], start, start + timedelta(days=21))
+    assert {(r["store_id"], r["id"], r["status"]) for r in rows} == {("11", "fbs:11:1", "PACKING"), ("22", "fbs:22:2", "PACKING")}
+    assert len(calls) == 11 and all(c["shopIds"] == "11,22" for c in calls)  # a foreign shop's order is dropped

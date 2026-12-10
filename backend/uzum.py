@@ -171,6 +171,10 @@ def day(v):
 # Share of one shop's import taken by each step (orders are by far the most pages).
 STAGES={"products":(0.0,0.15),"orders":(0.15,0.85),"expenses":(0.85,0.95),"fbs":(0.95,1.0)}
 FBS_PAGE=50
+FBS_STATUSES=("CREATED","PACKING","PENDING_DELIVERY","DELIVERING","DELIVERED","ACCEPTED_AT_DP",
+              "DELIVERED_TO_CUSTOMER_DELIVERY_POINT","COMPLETED","CANCELED","PENDING_CANCELLATION","RETURNED")
+# Orders being packed or delivered can be weeks old: FBS is always read at least this far back.
+FBS_ACTIVE_DAYS=21
 
 def when(v):
     """Uzum dates arrive as ISO strings, seconds or milliseconds: local ISO time, or None."""
@@ -190,22 +194,28 @@ def group(v):
     if isinstance(v,dict):return v.get("group") or v.get("title")
     return v or None
 
-def fbs_orders(client,sid,start,end,report=None,shop=0):
-    """FBS/DBS orders created in the window. Customer name, phone and address are never kept."""
+def fbs_orders(client,shop_ids,start,end,report=None,shop=0):
+    """FBS/DBS orders created in the window, for one or more shops. Uzum answers one status per
+    request (without `status` it returns only CREATED), so every status is read; `shopIds` takes
+    all shops at once and each order names its shop. Customer name, phone and address are never kept."""
+    ids=[str(shop_ids)] if isinstance(shop_ids,(str,int)) else [str(x) for x in shop_ids]
     out=[];seen=set()
-    for page in range(400):
-        body=get(client,"/v2/fbs/orders",{"shopIds":sid,"dateFrom":int(start.timestamp()),"dateTo":int(end.timestamp())-1,"page":page,"size":FBS_PAGE})
+    for status in FBS_STATUSES:
+      for page in range(400):
+        body=get(client,"/v2/fbs/orders",{"shopIds":",".join(ids),"status":status,"dateFrom":int(start.timestamp()),
+                 "dateTo":int(end.timestamp())-1,"page":page,"size":FBS_PAGE})
         payload=body.get("payload") if isinstance(body,dict) else None
         items=payload.get("orders") if isinstance(payload,dict) else None
         total=payload.get("totalAmount") if isinstance(payload,dict) else None
         if not isinstance(items,list):raise ImportFailure("FBS javobi noto‘g‘ri.")
         for o in items:
             oid=str(o["id"]) if o.get("id") is not None else ""
-            if not oid or oid in seen:continue
-            seen.add(oid)
+            sid=str(o["shopId"]) if o.get("shopId") is not None else (ids[0] if len(ids)==1 else "")
+            if not oid or sid not in ids or (sid,oid) in seen:continue
+            seen.add((sid,oid))
             created=when(o.get("dateCreated"))
             out.append({"id":"fbs:"+sid+":"+oid,"order_id":oid,"store_id":sid,"day":(created or today().isoformat())[:10],
-              "created":created,"status":o.get("status") or "UNKNOWN","scheme":o.get("scheme") or "FBS","price":o.get("price") or 0,
+              "created":created,"status":o.get("status") or status,"scheme":o.get("scheme") or "FBS","price":o.get("price") or 0,
               "accept_until":when(o.get("acceptUntil")),"deliver_until":when(o.get("deliverUntil")),
               "delivered":when(o.get("deliveryDate") or o.get("deliveredToDeliveryPointDate")),"completed":when(o.get("completedDate")),
               "cancelled":when(o.get("dateCancelled")),"returned":when(o.get("returnDate")),"cancel_reason":o.get("cancelReason"),
@@ -213,8 +223,8 @@ def fbs_orders(client,sid,start,end,report=None,shop=0):
               "items":[{"title":i.get("productTitle") or i.get("title") or i.get("skuTitle") or "—","sku":i.get("skuTitle") or i.get("sellerSkuCode"),
                         "amount":i.get("amount") or 1,"price":i.get("sellerPrice") or i.get("price")} for i in (o.get("orderItems") or []) if isinstance(i,dict)],
               "source":"uzum"})
-        if report:report("fbs",shop,len(out),total if type(total)==int else None)
-        if not items or (type(total)==int and len(out)>=total) or len(items)<FBS_PAGE:return out
+        if report:report("fbs",shop,len(out),None)
+        if not items or (type(total)==int and (page+1)*FBS_PAGE>=total) or len(items)<FBS_PAGE:break
     return out
 
 class Progress:
@@ -303,9 +313,13 @@ def collect(secret,report=None,days=FULL_DAYS,known=None):
                 if r.get("type")=="INCOME" or r["status"]=="REFUNDED":amount=-amount
                 expenses.append({"id":"uzum:"+sid+":"+str(r["id"]),"store_id":sid,"day":day(r.get("dateService") or r["dateCreated"]),
                  "amount":amount,"category":r.get("source") or "Uzum","note":r.get("name",""),"source":"uzum"})
-            try:fbs["rows"].extend(fbs_orders(client,sid,start,end,report,i));fbs["shops"].append(sid)
+        if shops:
+            ids=[str(x["id"]) for x in shops];span=max(FBS_ACTIVE_DAYS,*windows.values())
+            since=datetime.combine(today()-timedelta(days=span-1),datetime.min.time(),TZ)
+            until=datetime.combine(today()+timedelta(days=1),datetime.min.time(),TZ)
+            try:fbs["rows"]=fbs_orders(client,ids,since,until,report,len(shops)-1);fbs["shops"]=ids;fbs["days"]=span
             except RateLimited:raise
-            except ImportFailure as e:log.warning("Uzum FBS orders skipped for shop %s: %s",sid,e)
+            except ImportFailure as e:log.warning("Uzum FBS orders skipped: %s",e)
         if LAST_LIMITS:log.info("Uzum sync finished · %s days · limits=%s",days,dict(LAST_LIMITS))
         return shops,products,orders,expenses,fbs,windows
 
@@ -368,7 +382,9 @@ def run_sync(connection_id):
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='product' AND store_id=?",(tenant,sid))
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='order' AND store_id=? AND day>=?",(tenant,sid,since))
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='expense' AND store_id=? AND id LIKE 'uzum:%' AND day>=?",(tenant,sid,since))
-                if sid in fbs["shops"]:c.execute("DELETE FROM records WHERE tenant_id=? AND kind='fbs' AND store_id=? AND day>=?",(tenant,sid,since))
+                if sid in fbs["shops"]:
+                    fbs_since=(today()-timedelta(days=fbs.get("days",windows.get(sid,days))-1)).isoformat()
+                    c.execute("DELETE FROM records WHERE tenant_id=? AND kind='fbs' AND store_id=? AND day>=?",(tenant,sid,fbs_since))
             for kind,items in [("product",products),("order",orders),("expense",expenses),("fbs",fbs["rows"])]:
                 for row in items:
                     rid=row.get("id",row.get("sku"))
