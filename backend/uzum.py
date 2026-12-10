@@ -15,18 +15,22 @@ RATE_LIMIT_MESSAGE = "Uzum временно ограничил частоту з
 DEFAULT_RATE_LIMIT_DELAY = 15 * 60
 # Uzum rate-limits each key with a token bucket: X-RateLimit-Replenish-Rate
 # tokens per second, X-RateLimit-Burst-Capacity at most (2 and 2 as of Dec 2026).
-# Space requests to stay under it, and fetch the full 90 days only once a day;
-# between full refreshes only recent days are re-read.
+# Space requests to stay under it. The full 90 days are read once, on a
+# connection's first sync (and for a shop that joins it later). After that a
+# sync reads only the days since the last success plus an overlap, and once a
+# day the last two weeks are re-read for late returns and cancellations.
 DEFAULT_RATE = 2.0
 RATE_MARGIN = 1.25
 BURST_RETRIES = 3
+NETWORK_RETRIES = 3
 FULL_DAYS = 90
 RECENT_DAYS = 14
+OVERLAP_DAYS = 2
 # /v1/finance/expenses has no total and repeats rows after 2 000 (page 20), so
 # it is read in date windows small enough to stay under that.
 EXPENSE_WINDOW_DAYS = 10
-FULL_EVERY = 24 * 3600
-# Between syncs. A recent-days sync is ~40 requests, so this stays far under the
+FULL_EVERY = 24 * 3600  # how often the 14-day re-check runs (column: last_full)
+# Between syncs. A quick sync is ~20 requests, so this stays far under the
 # daily budget while keeping Telegram order alerts close to real time.
 SYNC_EVERY = int(os.getenv("BIRLA_SYNC_MINUTES", "30")) * 60
 log = logging.getLogger("uvicorn.error")
@@ -80,7 +84,14 @@ def get(client,path,params=None):
     bursts=0
     for attempt in range(4+BURST_RETRIES):
         pace(client)
-        r=client.get(BASE+path,params=params)
+        try:r=client.get(BASE+path,params=params)
+        except httpx.TransportError as e:
+            # A dropped connection or a slow answer: retry a few times before failing the sync.
+            network=getattr(client,"_birla_network",0)+1;client._birla_network=network
+            if network>NETWORK_RETRIES:raise
+            log.warning("Uzum %s on %s · retry %s/%s",type(e).__name__,path,network,NETWORK_RETRIES)
+            time.sleep(2**network);continue
+        client._birla_network=0
         limits=limit_headers(r.headers)
         if limits:LAST_LIMITS.clear();LAST_LIMITS.update(limits)
         rate=header_rate(r.headers)
@@ -209,7 +220,7 @@ def fbs_orders(client,sid,start,end,report=None,shop=0):
 class Progress:
     """Writes the running import's stage and percent to connections.progress, at most once a second."""
     def __init__(self,connection_id):
-        self.cid=connection_id;self.last=0.0;self.shops=1
+        self.cid=connection_id;self.last=0.0;self.shops=1;self.mode="full"
     def __call__(self,stage,shop=0,done=0,total=None,force=False):
         if stage in STAGES:
             lo,hi=STAGES[stage]
@@ -219,19 +230,22 @@ class Progress:
         now=time.monotonic()
         if not force and now-self.last<1:return
         self.last=now
-        state={"stage":stage,"shop":shop+1,"shops":self.shops,"done":done,"total":total,"percent":round(percent,1),"at":stamp()}
+        state={"stage":stage,"shop":shop+1,"shops":self.shops,"done":done,"total":total,"percent":round(percent,1),"mode":self.mode,"at":stamp()}
         with db() as c:c.execute("UPDATE connections SET progress=? WHERE id=?",(json.dumps(state),self.cid))
 
-def collect(secret,report=None,days=FULL_DAYS):
+def collect(secret,report=None,days=FULL_DAYS,known=None):
+    """Shops, products and the last `days` of orders, expenses and FBS orders. A shop missing
+    from `known` (ids already synced on this connection) gets the full history instead."""
     report=report or (lambda *a,**k:None)
     with httpx.Client(headers={"Authorization":secret,"Accept":"application/json"},timeout=30,follow_redirects=False) as client:
         shops=get(client,"/v1/shops")
         if not isinstance(shops,list):raise ImportFailure("Do‘konlar javobi noto‘g‘ri.")
         if hasattr(report,"shops"):report.shops=max(1,len(shops))
         report("shops",force=True)
-        products=[];orders=[];expenses=[];fbs={"rows":[],"shops":[]}
+        products=[];orders=[];expenses=[];fbs={"rows":[],"shops":[]};windows={}
         for i,shop in enumerate(shops):
             sid=str(shop["id"]);aliases=defaultdict(set);by_product=defaultdict(set)
+            windows[sid]=span=days if known is None or sid in known else FULL_DAYS
             for p in pages(client,f"/v1/product/shop/{sid}",{"filter":"ALL","sortBy":"ID","order":"ASC"},"productList","totalProductsAmount",
                      on_page=lambda d,t:report("products",i,d,t)):
                 for s in p.get("skuList",[]):
@@ -254,7 +268,7 @@ def collect(secret,report=None,days=FULL_DAYS):
                       "paid_price":s.get("paidStoragePriceItem"),"paid_amount":s.get("paidStorageAmount"),
                       "purchase_price":s.get("purchasePrice"),"commission":s.get("commission") if s.get("commission") is not None else p.get("commission"),
                       "avg_sales":s.get("avgdsales")})
-            start=datetime.combine(today()-timedelta(days=days-1),datetime.min.time(),TZ)
+            start=datetime.combine(today()-timedelta(days=span-1),datetime.min.time(),TZ)
             end=datetime.combine(today()+timedelta(days=1),datetime.min.time(),TZ)
             params={"shopIds":sid,"dateFrom":int(start.timestamp()*1000),"dateTo":int(end.timestamp()*1000)-1}
             for r in pages(client,"/v1/finance/orders",{**params,"group":"false"},"orderItems","totalElements",
@@ -293,7 +307,16 @@ def collect(secret,report=None,days=FULL_DAYS):
             except RateLimited:raise
             except ImportFailure as e:log.warning("Uzum FBS orders skipped for shop %s: %s",sid,e)
         if LAST_LIMITS:log.info("Uzum sync finished · %s days · limits=%s",days,dict(LAST_LIMITS))
-        return shops,products,orders,expenses,fbs
+        return shops,products,orders,expenses,fbs,windows
+
+def sync_window(conn,now=None):
+    """(mode, days) for the next sync of a connection row."""
+    now=time.time() if now is None else now
+    if not conn["last_success"]:return "full",FULL_DAYS
+    if now-(conn["last_full"] or 0)>=FULL_EVERY:return "recheck",RECENT_DAYS
+    try:last=datetime.fromisoformat(conn["last_success"]).astimezone(TZ).date()
+    except ValueError:return "recheck",RECENT_DAYS
+    return "quick",max(OVERLAP_DAYS,min(FULL_DAYS,(today()-last).days+OVERLAP_DAYS))
 
 def dim_changes(c,tenant,store_ids,products):
     """Record dimensional-group changes against the previous sync (first sight is not a change)."""
@@ -323,11 +346,13 @@ def run_sync(connection_id):
     tenant=conn["tenant_id"];was_failing=conn["state"]=="error"
     try:
         report=Progress(connection_id)
-        full=not conn["last_success"] or time.time()-(conn["last_full"] or 0)>=FULL_EVERY
-        days=FULL_DAYS if full else RECENT_DAYS
-        result=collect(cipher().decrypt(conn["secret"].encode()).decode(),report,days)
+        mode,days=sync_window(conn)
+        report.mode=mode
+        with db() as c:known={r[0] for r in c.execute("SELECT id FROM stores WHERE tenant_id=? AND connection_id=?",(conn["tenant_id"],connection_id))}
+        result=collect(cipher().decrypt(conn["secret"].encode()).decode(),report,days,known=known if mode!="full" else None)
         shops,products,orders,expenses=result[:4]
         fbs=result[4] if len(result)>4 else {"rows":[],"shops":[]}
+        windows=result[5] if len(result)>5 else {}
         report("saving",len(shops)-1,len(orders),len(orders),force=True)
         with db() as c:
             before=telegram_bot.snapshot(c,tenant)
@@ -339,18 +364,21 @@ def run_sync(connection_id):
             oldids=[r[0] for r in c.execute("SELECT id FROM stores WHERE tenant_id=? AND connection_id=?",(tenant,connection_id))]
             dim_changes(c,tenant,oldids,products)
             for sid in oldids:
+                since=(today()-timedelta(days=windows.get(sid,days)-1)).isoformat()
                 c.execute("DELETE FROM records WHERE tenant_id=? AND kind='product' AND store_id=?",(tenant,sid))
-                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='order' AND store_id=? AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
-                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='expense' AND store_id=? AND id LIKE 'uzum:%' AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
-                if sid in fbs["shops"]:c.execute("DELETE FROM records WHERE tenant_id=? AND kind='fbs' AND store_id=? AND day>=?",(tenant,sid,(today()-timedelta(days=days-1)).isoformat()))
+                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='order' AND store_id=? AND day>=?",(tenant,sid,since))
+                c.execute("DELETE FROM records WHERE tenant_id=? AND kind='expense' AND store_id=? AND id LIKE 'uzum:%' AND day>=?",(tenant,sid,since))
+                if sid in fbs["shops"]:c.execute("DELETE FROM records WHERE tenant_id=? AND kind='fbs' AND store_id=? AND day>=?",(tenant,sid,since))
             for kind,items in [("product",products),("order",orders),("expense",expenses),("fbs",fbs["rows"])]:
                 for row in items:
                     rid=row.get("id",row.get("sku"))
                     c.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?)",(tenant,kind,rid,row["store_id"],row.get("day",today().isoformat()),json.dumps(row)))
             c.execute("UPDATE connections SET state='ready',last_success=?,error=NULL,progress=NULL,retry_until=0 WHERE id=?",(stamp(),connection_id))
-            if full:c.execute("UPDATE connections SET last_full=? WHERE id=?",(time.time(),connection_id))
+            if mode!="quick":c.execute("UPDATE connections SET last_full=? WHERE id=?",(time.time(),connection_id))
             c.execute("UPDATE jobs SET state='done',finished_at=?,message=? WHERE id=?",(stamp(),f"{len(products)} SKU · {len(orders)} buyurtma satri · {days} kun",jid))
-        telegram_bot.run_safely(telegram_bot.sync_alerts,tenant,before,orders)
+        # A shop's first import is history, not new orders: keep it out of the Telegram alerts.
+        fresh=[o for o in orders if mode=="full" or o.get("store_id") in known]
+        telegram_bot.run_safely(telegram_bot.sync_alerts,tenant,before,fresh)
         telegram_bot.run_safely(telegram_bot.sync_state,tenant,False,was_failing=was_failing)
     except RateLimited as e:
         with db() as c:

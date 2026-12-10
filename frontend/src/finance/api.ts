@@ -64,6 +64,8 @@ export type SyncProgress = {
   done: number;
   total: number | null;
   percent: number;
+  /** full: first load of a connection; recheck: daily two-week pass; quick: days since the last sync. */
+  mode?: "full" | "recheck" | "quick";
   at: string;
 };
 

@@ -257,10 +257,12 @@ export function syncDetail(p: SyncProgress) {
 
 export function SyncMeter({ progress }: { progress: SyncProgress | null | undefined }) {
   const pct = Math.max(1, Math.min(99, Math.round(progress?.percent ?? 0)));
+  // Only a connection's first load is a big, orange event; routine updates stay quiet.
+  const first = !progress?.mode || progress.mode === "full";
   return (
-    <span className="sync-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+    <span className={first ? "sync-meter" : "sync-meter quiet"} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <span className="sync-meter-head">
-        <b>{translate("Синхронизация ")}{translate(progress ? `${pct}%` : "…")}</b>
+        <b>{translate(first ? "Первая загрузка " : "Обновление ")}{translate(progress ? `${pct}%` : "…")}</b>
         {progress && <small>{translate(syncDetail(progress))}</small>}
       </span>
       <span className="sync-meter-track">

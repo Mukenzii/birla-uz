@@ -78,6 +78,13 @@
   background: var(--color-warning-soft);
   color: var(--color-warning);
 }
+.sync-meter.quiet {
+  background: var(--color-surface-subtle);
+  color: var(--color-muted);
+}
+.sync-meter.quiet .sync-meter-track i {
+  background: var(--color-brand);
+}
 .sync-meter-head {
   display: flex;
   flex-direction: column;

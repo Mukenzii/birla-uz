@@ -131,10 +131,10 @@ def test_run_sync_sends_new_orders_after_saving(client, owner, bot, monkeypatch)
     with db() as c:
         c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES('c',?,'T',?)", (t, cipher().encrypt(b"x").decode()))
     shop = [{"id": "1", "name": "Falaq_Nashr"}]
-    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90: (shop, [], [order(1)], []))
+    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90, **_k: (shop, [], [order(1)], []))
     run_sync("c")
     assert not texts(bot)  # first import
-    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90: (shop, [], [order(1), order(2)], []))
+    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90, **_k: (shop, [], [order(1), order(2)], []))
     run_sync("c")
     assert any("Новые заказы: 1" in x and "Kitob 2" in x for x in texts(bot))
 

@@ -1,6 +1,6 @@
 import json
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from email.utils import format_datetime
 import httpx
 import pytest
@@ -64,7 +64,7 @@ def test_cooldown_survives_restart_and_toggle_then_success(client, owner, monkey
         c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)",
                   (tenant, "product", "old", "shop", "2026-12-01", json.dumps({"sku": "old", "stock": 5})))
     calls = []
-    def collect(_, report=None, days=90):
+    def collect(_, report=None, days=90, **_k):
         calls.append(1)
         if report:
             report("shops", force=True)
@@ -97,7 +97,7 @@ def test_cooldown_survives_restart_and_toggle_then_success(client, owner, monkey
     with db() as c:
         assert c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 1
     clock[0] = until + 1
-    monkeypatch.setattr("backend.uzum.collect", lambda _, report=None, days=90: ([], [], [], []))
+    monkeypatch.setattr("backend.uzum.collect", lambda _, report=None, days=90, **_k: ([], [], [], []))
     assert client.post("/api/connections/limited/sync").status_code == 200
     with db() as c:
         row = c.execute("SELECT * FROM connections WHERE id='limited'").fetchone()
@@ -123,7 +123,7 @@ def test_failed_import_preserves_data(client,owner,monkeypatch):
     with db() as c:
         c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES(?,?,?,?)",("c",t,"Test",cipher().encrypt(b"not-real").decode()))
         c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)",(t,"product","s","shop","2026-12-01",json.dumps({"sku":"s","title":"Existing","store_id":"shop","stock":5})))
-    def fail(s,report=None,days=90):raise ImportFailure("incomplete pages")
+    def fail(s,report=None,days=90,**_k):raise ImportFailure("incomplete pages")
     monkeypatch.setattr("backend.uzum.collect",fail)
     run_sync("c")
     with db() as c:
@@ -137,7 +137,7 @@ def test_successful_sync_adopts_csv_store_and_keeps_each_sku(client,owner,monkey
         c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES(?,?,?,?)",("c",t,"Test",cipher().encrypt(b"not-real").decode()))
         c.execute("INSERT INTO stores VALUES(?,?,?,?)",("shop",t,None,"Imported"))
     items=[{"sku":f"shop:{i}","title":"Same book","store_id":"shop","stock":i} for i in (1,2,3)]
-    monkeypatch.setattr("backend.uzum.collect",lambda s,report=None,days=90:([{"id":"shop","name":"Live"}],items,[],[]))
+    monkeypatch.setattr("backend.uzum.collect",lambda s,report=None,days=90,**_k:([{"id":"shop","name":"Live"}],items,[],[]))
     run_sync("c")
     with db() as c:
         assert c.execute("SELECT connection_id FROM stores").fetchone()[0]=="c"
@@ -220,21 +220,69 @@ def test_per_second_429_retries_in_place_instead_of_waiting_15_minutes(monkeypat
     with httpx.Client(transport=httpx.MockTransport(always)) as c:
         with pytest.raises(RateLimited):get(c, "/x")
 
-def test_recent_window_between_full_refreshes(client, owner, monkeypatch):
+def test_full_history_only_on_first_sync_then_quick_and_daily_recheck(client, owner, monkeypatch):
     t = owner["tenant_id"]
     with db() as c:
         c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES('c',?,'T',?)", (t, cipher().encrypt(b"x").decode()))
     asked = []
-    def collect(_, report=None, days=90):
-        asked.append(days);return [], [], [], []
+    def collect(_, report=None, days=90, known=None):
+        asked.append((days, known, report.mode));return [{"id": "s1", "name": "S"}], [], [], []
     monkeypatch.setattr("backend.uzum.collect", collect)
-    run_sync("c")  # first sync: full
-    run_sync("c")  # right after: recent days only
+    run_sync("c")  # first sync: the whole history
+    run_sync("c")  # right after: today and the overlap only
     with db() as c:c.execute("UPDATE connections SET last_full=?", (time.time() - 25 * 3600,))
-    run_sync("c")  # a day later: full again
-    assert asked == [90, 14, 90]
+    run_sync("c")  # a day later: the two-week re-check, never 90 days again
+    run_sync("c")
+    assert asked == [(90, None, "full"), (2, {"s1"}, "quick"), (14, {"s1"}, "recheck"), (2, {"s1"}, "quick")]
     with db() as c:
-        assert [r[0] for r in c.execute("SELECT message FROM jobs ORDER BY started_at")][-1].endswith("90 kun")
+        assert [r[0] for r in c.execute("SELECT message FROM jobs ORDER BY started_at")][-2].endswith("14 kun")
+
+def test_quick_window_covers_days_since_last_success(client, owner, monkeypatch):
+    from backend.uzum import sync_window, today
+    old = (datetime.combine(today() - timedelta(days=5), datetime.min.time())).isoformat() + "+05:00"
+    assert sync_window({"last_success": None, "last_full": 0}) == ("full", 90)
+    assert sync_window({"last_success": old, "last_full": time.time()}) == ("quick", 7)
+    assert sync_window({"last_success": old, "last_full": time.time() - 25 * 3600}) == ("recheck", 14)
+
+def test_new_shop_gets_full_history_and_no_alerts(client, owner, monkeypatch):
+    t = owner["tenant_id"]
+    with db() as c:
+        c.execute("INSERT INTO connections(id,tenant_id,name,secret,last_success,last_full) VALUES('c',?,'T',?,?,?)",
+                  (t, cipher().encrypt(b"x").decode(), datetime.now().astimezone().isoformat(), time.time()))
+        c.execute("INSERT INTO stores VALUES('s1',?,'c','Old')", (t,))
+        from backend.uzum import today
+        old_day = (today() - timedelta(days=30)).isoformat()
+        for sid in ("s1", "s2"):
+            c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)", (t, "order", sid + ":old", sid, old_day, json.dumps({"id": sid + ":old", "store_id": sid})))
+    seen = {}
+    def collect(_, report=None, days=90, known=None):
+        seen.update(days=days, known=known)
+        return [{"id": "s1", "name": "Old"}, {"id": "s2", "name": "New"}], [], [], [], {"rows": [], "shops": []}, {"s1": days, "s2": 90}
+    alerted = []
+    monkeypatch.setattr("backend.uzum.collect", collect)
+    def alerts(tenant, before, orders):alerted.append(orders)
+    monkeypatch.setattr("backend.telegram_bot.sync_alerts", alerts)
+    monkeypatch.setattr("backend.telegram_bot.run_safely", lambda fn, *a, **k: fn(*a, **k) if fn is alerts else None)
+    run_sync("c")
+    assert seen == {"days": 2, "known": {"s1"}}
+    with db() as c:
+        left = {r[0] for r in c.execute("SELECT id FROM records WHERE kind='order'")}
+    assert left == {"s1:old"}  # outside s1's 2-day window it stays; s2's 90-day window replaced it
+    assert alerted == [[]]
+
+def test_network_errors_are_retried(monkeypatch):
+    from backend.uzum import get
+    monkeypatch.setattr("backend.uzum.time.sleep", lambda s: None)
+    calls = []
+    def flaky(request):
+        calls.append(1)
+        if len(calls) < 3:raise httpx.ReadTimeout("slow", request=request)
+        return httpx.Response(200, json={"ok": True})
+    with httpx.Client(transport=httpx.MockTransport(flaky)) as c:
+        assert get(c, "/x") == {"ok": True}
+    def down(request):raise httpx.ConnectError("down", request=request)
+    with httpx.Client(transport=httpx.MockTransport(down)) as c:
+        with pytest.raises(httpx.ConnectError):get(c, "/x")
 
 def test_expenses_are_read_in_windows_under_uzum_page_cap(monkeypatch):
     from backend.uzum import collect
