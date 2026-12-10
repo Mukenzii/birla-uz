@@ -83,6 +83,13 @@ button.outline:hover {
   min-height: 0;
   overflow-y: auto;
 }
+/* The menu scrolls with the wheel, touchpad and keyboard; its scrollbar is hidden. */
+.sidebar-content {
+  scrollbar-width: none;
+}
+.sidebar-content::-webkit-scrollbar {
+  display: none;
+}
 .sidebar-toggle {
   display: none;
 }

@@ -1,7 +1,7 @@
 import { t as translate, formatMessage, useLanguage } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, XAxis, YAxis } from "recharts";
-import { AlertCircle, Lightbulb, RefreshCw } from "@/icons";
+import { AlertCircle, RefreshCw, Wand } from "@/icons";
 import { api, ApiError } from "./api";
 import { compact, delta, percent } from "./buyouts-data";
 import { dateCell, money, shortDate } from "./data";
@@ -199,7 +199,7 @@ export default function ForecastPage() {
 
             <Card as="section" className="fc-card">
               <div className="fc-card-head">
-                <Heading level={2}><Lightbulb aria-hidden="true" className="fc-head-icon" />{translate("Совет от ChatGPT")}</Heading>
+                <Heading level={2}><Wand aria-hidden="true" className="fc-head-icon" />{translate("Совет от ChatGPT")}</Heading>
                 {!data.ai.configured && <Badge>{translate("Не подключён")}</Badge>}
               </div>
               {aiBusy && (
