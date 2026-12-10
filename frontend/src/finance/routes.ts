@@ -39,7 +39,7 @@ export const ROUTES: Route[] = [
   { page: "team", path: "/team", title: "Команда", nav: true },
   { page: "settings", path: "/settings", title: "Настройки", nav: true },
   { page: "help", path: "/help", title: "Помощь", nav: true },
-  { page: "ui-kit", path: "/ui-kit", title: "UI-кит", nav: true },
+  { page: "ui-kit", path: "/ui-kit", title: "UI-кит", nav: false },
 ];
 
 export const pathFor = (page: Page) => ROUTES.find((r) => r.page === page)!.path;

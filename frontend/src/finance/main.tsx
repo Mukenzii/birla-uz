@@ -416,7 +416,9 @@ function App() {
           >
             <Menu />
           </Button>
-          <span className="breadcrumb">{translate("Рабочее пространство ")}<ChevronRight /> <b>{translate(pageTitles[page])}</b>
+          <span className="breadcrumb">
+            <a href={pathFor("overview")} onClick={(e) => { e.preventDefault(); navigate("overview"); }}>{translate("Рабочее пространство")}</a>
+            <ChevronRight /> <b>{translate(pageTitles[page])}</b>
           </span>
           <div className="account">
             <LanguageSelect />
