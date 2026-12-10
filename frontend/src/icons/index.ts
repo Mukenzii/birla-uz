@@ -63,7 +63,9 @@ import { Tag as VendorTag } from "../components/jiggicons/tag";
 import { Delete as VendorDelete } from "../components/jiggicons/delete";
 import { ArrowTrending as VendorArrowTrending } from "../components/jiggicons/arrow-trending";
 import { VehicleTruck as VendorVehicleTruck } from "../components/jiggicons/vehicle-truck";
-import { ArrowUndo as VendorArrowUndo } from "../components/jiggicons/arrow-undo";
+import { BoxDismiss as VendorBoxDismiss } from "../components/jiggicons/box-dismiss";
+import { SplitVertical as VendorSplitVertical } from "../components/jiggicons/split-vertical";
+import { Wand as VendorWand } from "../components/jiggicons/wand";
 import { Upload as VendorUpload } from "../components/jiggicons/upload";
 import { PersonSubtract as VendorPersonSubtract } from "../components/jiggicons/person-subtract";
 import { People as VendorPeople } from "../components/jiggicons/people";
@@ -78,6 +80,8 @@ export const ArrowDownRight = filled(VendorArrowDownRight);
 export const ArrowRight = filled(VendorArrowRight);
 export const ArrowUp = filled(VendorArrowUp);
 export const ArrowUpDown = filled(VendorArrowBidirectionalUpDown);
+/** Product comparison: two halves side by side. */
+export const Compare = filled(VendorSplitVertical);
 export const ArrowUpRight = filled(VendorArrowUpRight);
 export const Blocks = filled(VendorShapes);
 export const BookOpen = filled(VendorBookOpen);
@@ -131,8 +135,11 @@ export const Tag = filled(VendorTag);
 export const Trash2 = filled(VendorDelete);
 export const TrendingUp = filled(VendorArrowTrending);
 export const Lightbulb = filled(VendorLightbulb);
+/** AI forecast and advice. */
+export const Wand = filled(VendorWand);
 export const Truck = filled(VendorVehicleTruck);
-export const Undo2 = filled(VendorArrowUndo);
+/** Returns: a box with a cross. */
+export const Undo2 = filled(VendorBoxDismiss);
 export const Upload = filled(VendorUpload);
 export const UserMinus = filled(VendorPersonSubtract);
 export const Users = filled(VendorPeople);
