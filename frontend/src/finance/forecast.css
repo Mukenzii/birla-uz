@@ -134,3 +134,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.fc-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+}

@@ -1,5 +1,5 @@
 import { t as translate, formatMessage, useLanguage } from "./i18n";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, XAxis, YAxis } from "recharts";
 import { AlertCircle, Lightbulb, RefreshCw } from "@/icons";
 import { api, ApiError } from "./api";
@@ -48,28 +48,50 @@ export default function ForecastPage() {
   const [ai, setAi] = useState<AiResult | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
+  const freshAi = useRef(false);   // the Refresh button also asks ChatGPT again
+  const aiRun = useRef(0);         // only the latest request may update the card
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError("");
     api<Forecast>(`/api/birla/forecast?lang=${lang}`)
-      .then((d) => { if (alive) { setData(d); setAi(d.ai.result); setAiError(""); } })
+      .then((d) => {
+        if (!alive) return;
+        setData(d); setAi(d.ai.result); setAiError("");
+        const fresh = freshAi.current;
+        freshAi.current = false;
+        if (d.ready && d.ai.configured && (fresh || !d.ai.result)) void askAi(fresh);
+      })
       .catch((e: unknown) => alive && setError(e instanceof ApiError ? e.message : "Не удалось загрузить данные"))
       .finally(() => alive && setLoading(false));
-    return () => { alive = false; };
+    return () => { alive = false; aiRun.current++; };
   }, [tick, lang]);
 
+  // Runs on its own after the forecast loads. If the same advice is already being prepared
+  // (another tab, a quick reload) the server answers 409, so wait and ask again for the cached result.
   async function askAi(fresh: boolean) {
+    const run = ++aiRun.current;
     setAiBusy(true);
     setAiError("");
-    try {
-      setAi(await api<AiResult>("/api/birla/forecast/ai", { method: "POST", body: { lang, fresh } }));
-    } catch (e: unknown) {
-      setAiError(e instanceof ApiError ? e.message : "ChatGPT не ответил. Попробуйте позже.");
-    } finally {
-      setAiBusy(false);
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try {
+        const result = await api<AiResult>("/api/birla/forecast/ai", { method: "POST", body: { lang, fresh: fresh && attempt === 0 } });
+        if (run === aiRun.current) { setAi(result); setAiBusy(false); }
+        return;
+      } catch (e: unknown) {
+        if (run !== aiRun.current) return;
+        if (e instanceof ApiError && e.status === 409 && e.message === "Совет уже готовится.") {
+          await new Promise((r) => setTimeout(r, 3000));
+          if (run !== aiRun.current) return;
+          continue;
+        }
+        setAiError(e instanceof ApiError ? e.message : "ChatGPT не ответил. Попробуйте позже.");
+        setAiBusy(false);
+        return;
+      }
     }
+    if (run === aiRun.current) { setAiError("ChatGPT не ответил. Попробуйте позже."); setAiBusy(false); }
   }
 
   const rows = useMemo<Row[]>(() => {
@@ -94,7 +116,7 @@ export default function ForecastPage() {
             <Heading level={1}>{translate("Прогноз и советы")}</Heading>
             {range && <p>{range}</p>}
           </div>
-          <Button variant="outline" loading={loading} onClick={() => setTick((n) => n + 1)}>
+          <Button variant="outline" loading={loading} onClick={() => { freshAi.current = true; setTick((n) => n + 1); }}>
             {!loading && <RefreshCw aria-hidden="true" />}
             {translate("Обновить")}
           </Button>
@@ -178,20 +200,12 @@ export default function ForecastPage() {
             <Card as="section" className="fc-card">
               <div className="fc-card-head">
                 <Heading level={2}><Lightbulb aria-hidden="true" className="fc-head-icon" />{translate("Совет от ChatGPT")}</Heading>
-                {!data.ai.configured ? (
-                  <Badge>{translate("Не подключён")}</Badge>
-                ) : ai ? (
-                  <Button variant="outline" size="sm" loading={aiBusy} onClick={() => askAi(true)}>
-                    {!aiBusy && <RefreshCw aria-hidden="true" />}{translate("Обновить совет")}
-                  </Button>
-                ) : null}
+                {!data.ai.configured && <Badge>{translate("Не подключён")}</Badge>}
               </div>
-              {data.ai.configured && !ai && (
-                <Button loading={aiBusy} onClick={() => askAi(false)}>
-                  {!aiBusy && <Lightbulb aria-hidden="true" />}{translate("Получить совет")}
-                </Button>
+              {aiBusy && (
+                <p className="fc-muted fc-busy" role="status"><span className="ui-spinner" aria-hidden="true" />{translate("ChatGPT готовит совет…")}</p>
               )}
-              {aiError && <p className="fc-error">{translate(aiError)}</p>}
+              {aiError && !aiBusy && <p className="fc-error">{translate(aiError)}</p>}
               {ai && (
                 <>
                   <ul className="fc-advice">
@@ -202,7 +216,7 @@ export default function ForecastPage() {
                       </li>
                     ))}
                   </ul>
-                  <p className="fc-muted">{formatMessage("Обновлено в {0}", time(ai.generated_at))}</p>
+                  {!aiBusy && <p className="fc-muted">{formatMessage("Обновлено в {0}", time(ai.generated_at))}</p>}
                 </>
               )}
             </Card>
