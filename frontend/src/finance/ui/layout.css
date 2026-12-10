@@ -39,3 +39,25 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.transactions.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+.transactions > .ui-segments.tabs {
+  align-self: flex-start;
+  margin: 0;
+}
+.transactions > [role="tabpanel"] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+}
+.transactions .table-heading p { margin-top: var(--space-8); }
+.transactions .filter-chips,
+.transactions .search-row { margin: 0; }
+.page-heading > .ui-segments.tabs {
+  justify-self: start;
+  align-self: start;
+}

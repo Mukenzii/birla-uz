@@ -125,7 +125,8 @@ button.outline:hover {
   .finance-app[data-menu="compact"] .sidebar nav button {
     padding-right: 0;
   }
-  .finance-app[data-menu="compact"] .sidebar .nav-label {
+  .finance-app[data-menu="compact"] .sidebar .nav-label,
+  .finance-app[data-menu="compact"] .sidebar .nav-badge {
     display: none;
   }
   .finance-app[data-menu="compact"] .sidebar .nav-section {
@@ -165,6 +166,9 @@ button.icon-button {
   min-width: 42px;
   min-height: 42px;
 }
+button.icon-button > svg {
+  color: var(--color-icon-secondary);
+}
 h1,
 h2,
 h3,
@@ -175,7 +179,7 @@ h1 {
   font-size: var(--text-title);
   letter-spacing: var(--tracking-number);
   line-height: var(--leading-tight);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 h2 {
   font-size: var(--text-section);
@@ -268,11 +272,25 @@ input::placeholder {
   flex-shrink: 0;
   min-width: 0;
 }
+.sidebar nav button:has(.nav-badge) {
+  padding-right: var(--space-12);
+}
 .sidebar .nav-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.nav-badge {
+  flex: none;
+  margin-left: calc(var(--space-8) - var(--space-16));
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--radius-pill);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
 }
 .sidebar nav button:hover,
 .mobile-navigation nav button:hover {
@@ -575,9 +593,17 @@ main {
   justify-content: space-between;
   color: var(--muted);
 }
+.chart-tooltip b,
 .chart-tooltip strong {
   color: var(--text);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-regular);
+}
+.chart-tooltip > span b,
+.chart-tooltip > span strong,
+.chart-tooltip > div b,
+.chart-tooltip > div strong {
+  color: var(--text);
+  font-weight: var(--weight-regular);
 }
 .chart-tooltip > div {
   border-top: var(--stroke) solid var(--border);
@@ -850,6 +876,7 @@ table {
   border-collapse: collapse;
   text-align: left;
   font-size: var(--text-label);
+  letter-spacing: var(--tracking-normal);
   white-space: nowrap;
   min-width: 1140px;
 }
@@ -920,9 +947,19 @@ tbody tr:hover {
 .muted-cell {
   color: var(--muted);
 }
-.mono {
-  font-size: var(--text-caption);
-  font-variant-numeric: var(--number-width-table);
+.table-date {
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-normal);
+  font-variant-numeric: var(--number-width-display);
+}
+.mono,
+.transaction-id {
+  font-family: var(--font-code);
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-normal);
 }
 .return-badge {
   display: inline-flex;
@@ -1346,7 +1383,7 @@ tbody tr:hover {
   }
   h1 {
     font-size: var(--text-title);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-number);
     line-height: var(--leading-tight);
   }
@@ -2023,9 +2060,12 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 
-/* Charts retain keyboard navigation without a mouse-click focus frame. */
+/* Pointer focus never outlines chart artwork. Recharts also creates focusable
+   SVG z-index groups (tabindex=-1), including the layer containing axis labels.
+   Keep the root surface's keyboard ring and interactive controls intact. */
 .recharts-wrapper:focus:not(:focus-visible),
-.recharts-surface:focus:not(:focus-visible) {
+.recharts-wrapper :focus:not(:focus-visible),
+.recharts-wrapper svg [tabindex="-1"]:focus {
   outline: none;
   box-shadow: none;
 }

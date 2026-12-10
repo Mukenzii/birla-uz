@@ -1,3 +1,5 @@
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
 // Public Uzum data for the seller's own store (no API key). Shared by every page.
 import { useCallback, useEffect, useState } from "react";
 import { Search, Store } from "@/icons";
@@ -144,22 +146,20 @@ export function StorePicker({ onPick, initial = "" }: { onPick: (slug: string) =
     >
       <div className="pub-picker-field">
         <Search aria-hidden="true" />
-        <Input aria-label="Ваш магазин на Uzum" placeholder="Ваш магазин на Uzum: ссылка или название" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input aria-label={translate("Ваш магазин на Uzum")} placeholder={translate("Ваш магазин на Uzum: ссылка или название")} value={q} onChange={(e) => setQ(e.target.value)} />
         {rows.length > 0 && (
           <div className="pub-suggest" role="listbox">
             {rows.map((s) => (
               <Button key={s.slug} variant="ghost" role="option" onClick={() => { setRows([]); setQ(s.slug); onPick(s.slug); }}>
                 <Store />
-                <span>{s.title ?? s.slug}</span>
-                <small>{s.observed ? `${s.orders ?? "—"} заказов` : "ещё не изучен"}</small>
+                <span>{translate(s.title ?? s.slug)}</span>
+                <small>{translate(s.observed ? formatMessage("{0} заказов", s.orders ?? "—") : "ещё не изучен")}</small>
               </Button>
             ))}
           </div>
         )}
       </div>
-      <Button className="primary" type="submit" disabled={!q.trim()}>
-        Выбрать
-      </Button>
+      <Button className="primary" type="submit" disabled={!q.trim()}>{translate("Выбрать")}</Button>
     </form>
   );
 }
@@ -167,7 +167,7 @@ export function StorePicker({ onPick, initial = "" }: { onPick: (slug: string) =
 /** Status line for non-ok states; returns null when data is ready. */
 export function PublicStoreStatus({ state }: { state: ReturnType<typeof usePublicStore>["state"] }) {
   if (state.kind === "ok" || state.kind === "none") return null;
-  if (state.kind === "loading") return <Badge>Загрузка</Badge>;
-  if (state.kind === "pending") return <Badge tone="warning">Магазин {state.slug} в очереди на изучение</Badge>;
-  return <Badge tone="danger">{state.message}</Badge>;
+  if (state.kind === "loading") return <Badge>{translate("Загрузка")}</Badge>;
+  if (state.kind === "pending") return <Badge tone="warning">{translate("Магазин ")}{translate(state.slug)}{translate(" в очереди на изучение")}</Badge>;
+  return <Badge tone="danger">{translate(state.message)}</Badge>;
 }

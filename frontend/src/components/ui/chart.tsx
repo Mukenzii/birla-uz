@@ -42,9 +42,11 @@ function ChartContainer({
   children,
   config,
   initialDimension = INITIAL_DIMENSION,
+  variant = "default",
   ...props
 }: React.ComponentProps<"div"> & {
   config: ChartConfig
+  variant?: "default" | "birla"
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"]
@@ -62,6 +64,7 @@ function ChartContainer({
         data-slot="chart"
         data-chart={chartId}
         className={cn(
+          variant === "birla" ? "birla-chart" :
           "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className
         )}
@@ -112,6 +115,17 @@ ${colorConfig
 }
 
 const ChartTooltip = RechartsPrimitive.Tooltip
+
+// Shared shadcn tooltip surface. Birla keeps domain-specific rows (estimates,
+// missing costs and comparison periods) while using its own design tokens.
+function ChartTooltipFrame({ variant = "default", className, ...props }:
+  React.ComponentProps<"div"> & { variant?: "default" | "birla" }) {
+  return <div {...props} data-slot="chart-tooltip" className={cn(
+    variant === "birla" ? "chart-tooltip" :
+      "grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
+    className
+  )} />
+}
 
 function ChartTooltipContent({
   active,
@@ -186,12 +200,7 @@ function ChartTooltipContent({
   const nestLabel = payload.length === 1 && indicator !== "dot"
 
   return (
-    <div
-      className={cn(
-        "grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
-        className
-      )}
-    >
+    <ChartTooltipFrame className={className}>
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
         {payload
@@ -263,7 +272,7 @@ function ChartTooltipContent({
             )
           })}
       </div>
-    </div>
+    </ChartTooltipFrame>
   )
 }
 
@@ -275,9 +284,13 @@ function ChartLegendContent({
   payload,
   verticalAlign = "bottom",
   nameKey,
+  variant = "default",
+  onSelect,
 }: React.ComponentProps<"div"> & {
   hideIcon?: boolean
   nameKey?: string
+  variant?: "default" | "birla"
+  onSelect?: (item: RechartsPrimitive.DefaultLegendContentProps["payload"][number]) => void
 } & RechartsPrimitive.DefaultLegendContentProps) {
   const { config } = useChart()
 
@@ -288,6 +301,7 @@ function ChartLegendContent({
   return (
     <div
       className={cn(
+        variant === "birla" ? "birla-chart-legend" :
         "flex items-center justify-center gap-4",
         verticalAlign === "top" ? "pb-3" : "pt-3",
         className
@@ -298,6 +312,14 @@ function ChartLegendContent({
         .map((item, index) => {
           const key = `${nameKey ?? item.dataKey ?? "value"}`
           const itemConfig = getPayloadConfigFromPayload(config, item, key)
+
+          if (variant === "birla") {
+            const content = <><i aria-hidden="true" style={{ background: item.color }} />
+              <span>{itemConfig?.label ?? item.value}</span></>
+            return onSelect ? <button key={key} type="button" aria-pressed={!item.inactive}
+              className="birla-chart-legend-item" onClick={() => onSelect(item)}>{content}</button>
+              : <span key={key} className="birla-chart-legend-item">{content}</span>
+          }
 
           return (
             <div
@@ -364,6 +386,7 @@ export {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
+  ChartTooltipFrame,
   ChartLegend,
   ChartLegendContent,
   ChartStyle,

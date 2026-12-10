@@ -19,7 +19,7 @@ export type Page =
   | "help"
   | "ui-kit";
 
-export type Route = { page: Page; path: string; title: string; nav: boolean; dividerBefore?: boolean; section?: string };
+export type Route = { page: Page; path: string; title: string; nav: boolean; dividerBefore?: boolean; section?: string; badge?: string };
 
 export const ROUTES: Route[] = [
   { page: "overview", path: "/overview", title: "Обзор", nav: true, section: "Мой магазин" },
@@ -27,7 +27,7 @@ export const ROUTES: Route[] = [
   { page: "finance", path: "/finance", title: "Финансы", nav: true },
   { page: "buyouts", path: "/buyouts", title: "Выкупы и прибыль", nav: true },
   { page: "products", path: "/products", title: "Товары", nav: true },
-  { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true },
+  { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true, badge: "New" },
   { page: "fbs", path: "/fbs", title: "FBS/DBS заказы", nav: true, section: "Склад и логистика" },
   { page: "returns", path: "/returns", title: "Возвраты", nav: true },
   { page: "warehouse", path: "/warehouse", title: "ВГХ и хранение", nav: true },

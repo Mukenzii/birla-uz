@@ -1,414 +1,428 @@
-// Calculators: unit economics per product and Uzum logistics/storage by package volume.
-// Pure arithmetic in the browser; rows and tariffs persist in localStorage. Product prefill uses the catalog API.
-import { useEffect, useMemo, useState } from "react";
-import { Calculator, Copy, Plus, Trash2 } from "@/icons";
-import { Badge, Button, Card, Field, Heading, NumberValue } from "./ui/primitives";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Calculator, ChartNoAxesCombined, Package, TrendingUp, Truck, Wallet } from "@/icons";
+import { api } from "./api";
+import { formatMessage, t as translate, useLanguage } from "./i18n";
+import { getLocale } from "./locale";
+import { demoRows, type ProductRow } from "./products";
+import { useSession } from "./session";
+import { MetricCard } from "./ui/metric-card";
+import { Badge, Button, Card, Field, Heading, Input, Text } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
-import { api } from "./api";
-import { money } from "./data";
-import { useSession } from "./session";
+import {
+  UZUM_TARIFFS, dimensionCheck, factsFromCatalog, logisticsByVolume, sensitivity, storageEstimate,
+  unitEconomics, volumeLiters, type Category, type StockStatus, type UnitInput,
+} from "./unit-economics";
 import "./calculator.css";
 
-type Row = {
-  id: string;
-  name: string;
-  price: number;
-  qty: number;
-  cost: number;
-  commission: number;
-  tax: number;
-  logistics: number;
-  other: number;
+type Mode = "new" | "own";
+type LogisticsSource = "volume" | "fact" | "manual";
+type Form = {
+  mode: Mode; sku: string; name: string;
+  price: string; cost: string; commissionPct: string; taxPct: string; adsPct: string;
+  logisticsSource: LogisticsSource; logistics: string; factLogistics: number | null;
+  length: string; width: string; height: string; category: Category; status: StockStatus; turnover: string;
+  buyoutPct: string; returnCost: string; other: string; quantity: string; targetMarginPct: string; measured: string;
+  filled: string[];
 };
-type CatalogRow = {
-  sku: string;
-  title: string;
-  store: string;
-  price: number | null;
-  cost: number | null;
-  sold_90: number;
-  revenue_90: number;
-  commission_90: number;
-  logistics_90: number;
-};
-type Tariffs = { base: number; perLiter: number; freeDays: number; t1: number; t2: number; t3: number; cap: number };
 
-const ROWS_KEY = "birla.calc.rows";
-const TARIFF_KEY = "birla.calc.tariffs";
-const DIMS_KEY = "birla.calc.dims";
-const DEFAULT_TARIFFS: Tariffs = { base: 5250, perLiter: 250, freeDays: 60, t1: 12, t2: 14, t3: 18, cap: 3000 };
-const blank = (): Row => ({
-  id: Math.random().toString(36).slice(2),
-  name: "",
-  price: 0,
-  qty: 1,
-  cost: 0,
-  commission: 0,
-  tax: 4,
-  logistics: 0,
-  other: 0,
-});
-const read = <T,>(key: string, fallback: T): T => {
+const STORAGE_KEY = "birla.calculator.v1";
+const EMPTY: Form = {
+  mode: "new", sku: "", name: "",
+  price: "", cost: "", commissionPct: "", taxPct: "4", adsPct: "",
+  logisticsSource: "volume", logistics: "", factLogistics: null,
+  length: "", width: "", height: "", category: "standard", status: "new", turnover: "30",
+  buyoutPct: "100", returnCost: "", other: "", quantity: "100", targetMarginPct: "20", measured: "",
+  filled: [],
+};
+/** Illustrative values for the empty form; never presented as anyone's real product. */
+const EXAMPLE: Partial<Form> = {
+  name: "Пример: книга в твёрдой обложке",
+  price: "89000", cost: "32000", commissionPct: "20", taxPct: "4", adsPct: "5",
+  logisticsSource: "volume", length: "220", width: "150", height: "30", category: "standard", status: "new", turnover: "45",
+  buyoutPct: "90", returnCost: "5250", other: "1500", quantity: "100", targetMarginPct: "20", measured: "",
+};
+const BUYOUT_ROWS = [100, 90, 80, 70];
+const PRICE_COLUMNS = [-0.1, -0.05, 0, 0.05, 0.1];
+
+function loadForm(): Form {
   try {
-    const v = JSON.parse(localStorage.getItem(key) || "null");
-    return v ?? fallback;
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    return saved && typeof saved === "object" ? { ...EMPTY, ...saved } : EMPTY;
   } catch {
-    return fallback;
+    return EMPTY;
   }
-};
-const num = (v: string) => {
+}
+const parse = (v: string) => {
   const n = Number(v.replace(/\s/g, "").replace(",", "."));
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+  return v.trim() === "" || !Number.isFinite(n) ? null : n;
 };
-const pct = (v: number | null) => (v === null || !Number.isFinite(v) ? "—" : `${v.toFixed(1).replace(".", ",")}%`);
+const decimals = (v: number, digits = 1) => String(Math.round(v * 10 ** digits) / 10 ** digits);
 
-export function unit(r: Row) {
-  const revenue = r.price * r.qty;
-  const commission = (revenue * r.commission) / 100;
-  const logistics = r.logistics * r.qty;
-  const tax = (revenue * r.tax) / 100;
-  const payout = revenue - commission - logistics;
-  const profit = payout - r.cost * r.qty - tax - r.other * r.qty;
-  const invested = (r.cost + r.logistics + r.other) * r.qty;
-  const share = 1 - (r.commission + r.tax) / 100;
-  return {
-    revenue,
-    commission,
-    logistics,
-    tax,
-    payout,
-    profit,
-    perUnit: r.qty ? profit / r.qty : 0,
-    margin: revenue ? (profit / revenue) * 100 : null,
-    roi: invested ? (profit / invested) * 100 : null,
-    breakeven: share > 0 ? (r.cost + r.logistics + r.other) / share : null,
-  };
-}
+export default function CalculatorPage() {
+  useLanguage();
+  const session = useSession();
+  const live = session.mode === "live";
+  const [form, setForm] = useState<Form>(loadForm);
+  const [rows, setRows] = useState<ProductRow[] | null>(null);
+  const [rowsError, setRowsError] = useState("");
+  const [query, setQuery] = useState("");
+  const update = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch, filled: patch.filled ?? f.filled.filter((k) => !(k in patch)) }));
 
-export function volume(l: number, w: number, h: number, days: number, t: Tariffs) {
-  const exact = (l * w * h) / 1_000_000;
-  const liters = Math.max(1, Math.ceil(exact - 1e-9));
-  const logistics = t.base + t.perLiter * (liters - 1);
-  const rate = (d: number) => (d <= t.freeDays ? 0 : d <= 180 ? t.t1 : d <= 360 ? t.t2 : t.t3);
-  const perDay = (d: number) => Math.min(t.cap, liters * rate(d));
-  let storage = 0;
-  for (let d = 1; d <= days; d++) storage += perDay(d);
-  return { exact, liters, logistics, today: perDay(days), storage, total: logistics + storage };
-}
-
-function UnitTab({ live }: { live: boolean }) {
-  const [rows, setRows] = useState<Row[]>(() => {
-    const saved = read<Row[]>(ROWS_KEY, []);
-    return saved.length ? saved : [blank()];
-  });
-  const [active, setActive] = useState(rows[0].id);
-  const [catalog, setCatalog] = useState<CatalogRow[]>([]);
-  useEffect(() => localStorage.setItem(ROWS_KEY, JSON.stringify(rows)), [rows]);
   useEffect(() => {
-    if (!live) return;
-    api<{ rows: CatalogRow[] }>("/api/birla/catalog/products")
-      .then((r) => setCatalog(r.rows))
-      .catch(() => setCatalog([]));
-  }, [live]);
-  const row = rows.find((r) => r.id === active) || rows[0];
-  const res = unit(row);
-  const set = (patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === row.id ? { ...r, ...patch } : r)));
-  const fill = (sku: string) => {
-    const p = catalog.find((c) => c.sku === sku);
-    if (!p) return;
-    set({
-      name: p.title,
-      price: p.price || 0,
-      cost: p.cost || 0,
-      commission: p.revenue_90 ? Math.round((p.commission_90 / p.revenue_90) * 1000) / 10 : row.commission,
-      logistics: p.sold_90 ? Math.round(p.logistics_90 / p.sold_90) : row.logistics,
-    });
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(form)); } catch { /* private mode: keep in memory */ }
+  }, [form]);
+  useEffect(() => {
+    if (form.mode !== "own") return;
+    if (!live) { setRows(demoRows()); return; }
+    let cancelled = false;
+    api<{ rows: ProductRow[] }>("/api/birla/catalog/products")
+      .then((d) => { if (!cancelled) { setRows(d.rows); setRowsError(""); } })
+      .catch((e) => { if (!cancelled) setRowsError(e instanceof Error ? e.message : "Ошибка"); });
+    return () => { cancelled = true; };
+  }, [form.mode, live, session.generatedAt]);
+
+  const nf = useMemo(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }), [getLocale()]);
+  const liters = useMemo(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }), [getLocale()]);
+  const sum = (v: number | null | undefined) => (v == null ? "—" : `${nf.format(Math.round(v)).replace(/\s/g, " ")} ${translate("сум")}`);
+  const pct = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${(v * 100).toFixed(digits).replace(".", getLocale() === "ru-RU" ? "," : ".")}%`);
+
+  const volume = volumeLiters(parse(form.length), parse(form.width), parse(form.height));
+  const volumeFee = logisticsByVolume(volume?.billed ?? null);
+  const turnover = parse(form.turnover);
+  const storage = storageEstimate(volume?.billed ?? null, form.category, form.status, turnover);
+  const logistics = form.logisticsSource === "volume" ? volumeFee
+    : form.logisticsSource === "fact" ? form.factLogistics : parse(form.logistics);
+  const input: UnitInput = {
+    price: parse(form.price), cost: parse(form.cost), commissionPct: parse(form.commissionPct),
+    taxPct: parse(form.taxPct), adsPct: parse(form.adsPct), logistics, storage: storage?.perUnit ?? null,
+    buyoutPct: parse(form.buyoutPct), returnCost: parse(form.returnCost), other: parse(form.other),
+    quantity: parse(form.quantity), targetMarginPct: parse(form.targetMarginPct),
   };
-  const field = (label: string, key: keyof Row, unitLabel?: string) => (
-    <Field
-      label={unitLabel ? `${label}, ${unitLabel}` : label}
-      inputMode="decimal"
-      value={row[key] === 0 ? "" : String(row[key])}
-      placeholder="0"
-      onChange={(e) => set({ [key]: num(e.target.value) } as Partial<Row>)}
-    />
+  const r = unitEconomics(input);
+  const target = (input.targetMarginPct ?? 0) / 100;
+  const grid = r ? sensitivity(input, [...new Set([input.buyoutPct ?? 100, ...BUYOUT_ROWS])].sort((a, b) => b - a), PRICE_COLUMNS) : [];
+  const check = dimensionCheck(volume?.exact ?? null, parse(form.measured));
+  const tone = (margin: number | null) => margin == null ? "neutral" : margin < 0 ? "loss" : margin < target ? "below" : "target";
+
+  const products = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (rows ?? [])
+      .filter((p) => !q || p.title.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+      .sort((a, b) => b.revenue_90 - a.revenue_90)
+      .slice(0, 50);
+  }, [rows, query]);
+  const selected = rows?.find((p) => p.sku === form.sku) ?? null;
+
+  function pickProduct(sku: string) {
+    const row = rows?.find((p) => p.sku === sku);
+    if (!row) return;
+    const f = factsFromCatalog(row);
+    const patch: Partial<Form> = { sku, name: row.title, factLogistics: f.logistics, length: "", width: "", height: "", measured: "" };
+    const filled: string[] = [];
+    if (f.price != null) { patch.price = String(f.price); filled.push("price"); }
+    patch.cost = f.cost == null ? "" : String(f.cost);
+    if (f.cost != null) filled.push("cost");
+    if (f.commissionPct != null) { patch.commissionPct = decimals(f.commissionPct); filled.push("commissionPct"); }
+    if (f.logistics != null) { patch.logisticsSource = "fact"; filled.push("logistics"); }
+    else if (form.logisticsSource === "fact") patch.logisticsSource = "volume";
+    if (f.buyoutPct != null) { patch.buyoutPct = decimals(f.buyoutPct); filled.push("buyoutPct"); }
+    if (f.turnoverDays != null) { patch.turnover = String(f.turnoverDays); patch.status = "old"; filled.push("turnover"); }
+    update({ ...patch, filled });
+  }
+  const fromData = (key: string) => form.filled.includes(key) ? "Из ваших заказов за 90 дней" : undefined;
+
+  const field = (key: keyof Form, label: string, hint?: string, placeholder = "0") => (
+    <Field label={label} hint={hint ?? fromData(key)} inputMode="decimal" placeholder={placeholder}
+      value={String(form[key] ?? "")} onChange={(e) => update({ [key]: e.target.value } as Partial<Form>)} />
   );
-  const totals = rows.reduce(
-    (a, r) => {
-      const u = unit(r);
-      return { revenue: a.revenue + u.revenue, payout: a.payout + u.payout, profit: a.profit + u.profit };
-    },
-    { revenue: 0, payout: 0, profit: 0 },
-  );
-  const tone = res.margin === null ? "neutral" : res.margin < 0 ? "danger" : res.margin < 15 ? "warning" : "success";
+
+  const breakdown = r ? [
+    { key: "cost", label: "Себестоимость", value: r.cost },
+    { key: "commission", label: "Комиссия Uzum", value: r.commission },
+    { key: "logistics", label: "Логистика", value: r.logistics },
+    { key: "storage", label: "Хранение", value: r.storage },
+    { key: "returns", label: "Возвраты", value: r.returns },
+    { key: "ads", label: "Реклама", value: r.ads },
+    { key: "tax", label: "Налог", value: r.tax },
+    { key: "other", label: "Прочие расходы", value: r.other },
+  ].filter((x) => x.value == null || x.value > 0) : [];
+  const status = r?.margin == null ? null : r.margin < 0 ? ["danger", "Убыток"] as const
+    : r.margin < target ? ["warning", "Ниже целевой маржи"] as const : ["success", "Целевая маржа достигнута"] as const;
+
   return (
-    <>
-      <div className="ui-card-grid uc-grid">
-        <Card as="section" className="uc-form">
-          <div className="uc-head">
-            <Heading level={2}>Расчёт</Heading>
-            {catalog.length > 0 && (
-              <Select
-                label="Заполнить из товара"
-                value=""
-                onChange={fill}
-                options={catalog.map((c) => ({ value: c.sku, label: `${c.title} · ${c.store}` }))}
-              />
-            )}
+    <div className="ui-page calc-page">
+      <Card as="section" className="page-heading">
+        <div className="heading-row">
+          <div>
+            <Heading level={1}>{translate("Калькулятор")}</Heading>
+            <p>{translate("Юнит-экономика товара на Uzum · расчёт на 1 выкупленную единицу")}</p>
           </div>
-          <Field label="Название товара" value={row.name} onChange={(e) => set({ name: e.target.value })} />
-          <div className="uc-fields">
-            {field("Цена продажи", "price", "сум")}
-            {field("Количество", "qty", "шт.")}
-            {field("Себестоимость", "cost", "сум")}
-            {field("Комиссия", "commission", "%")}
-            {field("Налог", "tax", "%")}
-            {field("Логистика за 1 шт.", "logistics", "сум")}
-            {field("Прочие расходы за 1 шт.", "other", "сум")}
+          <div className="calc-heading-actions">
+            <Segments<Mode> label={translate("Режим")} value={form.mode}
+              items={[["new", "Новый товар"], ["own", "Мой товар"]]}
+              onChange={(mode) => mode !== form.mode && setForm({
+                ...EMPTY, mode,
+                taxPct: form.taxPct, adsPct: form.adsPct, returnCost: form.returnCost, other: form.other,
+                quantity: form.quantity, targetMarginPct: form.targetMarginPct,
+              })} />
+            {form.mode === "new" && <Button variant="secondary" size="md" className="calc-head-button" onClick={() => update({ ...EMPTY, ...EXAMPLE, filled: [] })}>{translate("Пример")}</Button>}
+            <Button variant="secondary" size="md" className="calc-head-button" onClick={() => setForm({ ...EMPTY, mode: form.mode })}>{translate("Сбросить")}</Button>
           </div>
-          <div className="uc-actions">
-            <Button variant="outline" size="sm" onClick={() => {
-              const copy = { ...row, id: blank().id, name: row.name ? row.name + " (копия)" : "" };
-              setRows((all) => [...all, copy]);
-              setActive(copy.id);
-            }}>
-              <Copy /> Дублировать
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => set({ ...blank(), id: row.id })}>
-              Очистить
-            </Button>
-          </div>
-        </Card>
-        <Card as="section" className="uc-result" aria-live="polite">
-          <Heading level={2}>Результат</Heading>
-          <div className="uc-metrics">
-            <div><span>К выводу</span><NumberValue unit="сум" size="md">{money(Math.round(res.payout))}</NumberValue></div>
-            <div><span>Чистая прибыль</span><NumberValue unit="сум" size="md">{money(Math.round(res.profit))}</NumberValue></div>
-            <div><span>Комиссия</span><NumberValue unit="сум" size="sm">{money(Math.round(res.commission))}</NumberValue></div>
-            <div><span>Логистика</span><NumberValue unit="сум" size="sm">{money(Math.round(res.logistics))}</NumberValue></div>
-            <div><span>Налог</span><NumberValue unit="сум" size="sm">{money(Math.round(res.tax))}</NumberValue></div>
-            <div><span>Прибыль за 1 шт.</span><NumberValue unit="сум" size="sm">{money(Math.round(res.perUnit))}</NumberValue></div>
-          </div>
-          <div className="uc-badges">
-            <Badge tone={tone}>Маржа {pct(res.margin)}</Badge>
-            <Badge tone={res.roi !== null && res.roi < 0 ? "danger" : "neutral"}>ROI {pct(res.roi)}</Badge>
-            <Badge tone="neutral">
-              Безубыточная цена {res.breakeven === null ? "—" : `${money(Math.ceil(res.breakeven))} сум`}
-            </Badge>
-          </div>
-        </Card>
-      </div>
-      <Card as="section">
-        <div className="uc-head">
-          <Heading level={2}>Мои расчёты</Heading>
-          <Button variant="primary" size="sm" onClick={() => {
-            const r = blank();
-            setRows((all) => [...all, r]);
-            setActive(r.id);
-          }}>
-            <Plus /> Добавить товар
-          </Button>
         </div>
-        <div className="uc-table-wrap">
-          <table className="uc-table">
-            <thead>
-              <tr>
-                <th>Товар</th>
-                <th>Цена</th>
-                <th>Шт.</th>
-                <th>Выручка</th>
-                <th>К выводу</th>
-                <th>Прибыль</th>
-                <th>Маржа</th>
-                <th>ROI</th>
-                <th aria-label="Действия" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const u = unit(r);
+      </Card>
+
+      <section className="ui-metric-grid" aria-label={translate("Итоги на 1 шт.")}>
+        <MetricCard icon={<Wallet />} name={translate("На вывод с 1 шт.")} value={r ? nf.format(Math.round(r.payout)) : "—"} unit={translate(r ? "сум" : "")}
+          note={translate("После комиссии, логистики, хранения и возвратов")} />
+        <MetricCard icon={<TrendingUp />} name={translate("Прибыль с 1 шт.")} value={r?.profit == null ? "—" : nf.format(Math.round(r.profit))} unit={translate(r?.profit == null ? "" : "сум")}
+          note={translate(r && r.cost == null ? "Укажите себестоимость" : "После всех расходов и налога")} />
+        <MetricCard icon={<ChartNoAxesCombined />} name={translate("Маржа")} value={pct(r?.margin ?? null)}
+          note={translate(formatMessage("Цель: {0}%", form.targetMarginPct || "0"))} />
+        <MetricCard icon={<Calculator />} name="ROI" value={pct(r?.roi ?? null, 0)} note={translate("Прибыль к себестоимости")} />
+      </section>
+
+      <div className="calc-layout">
+        <Card as="section" className="calc-form">
+          <Heading level={2}>{translate("Параметры")}</Heading>
+
+          {form.mode === "own" && (
+            <Group title="Товар">
+              {rowsError && <Text tone="muted" size="label">{translate(rowsError)}</Text>}
+              {!rows && !rowsError && <Text tone="muted" size="label">{translate("Загружаем ваши товары…")}</Text>}
+              {rows && rows.length === 0 && <Text tone="muted" size="label">{translate("Товаров пока нет. Подключите магазин или используйте режим «Новый товар».")}</Text>}
+              {rows && rows.length > 0 && <>
+                <Input type="search" placeholder={translate("Поиск по названию или SKU")} aria-label={translate("Поиск товара")}
+                  value={query} onChange={(e) => setQuery(e.target.value)} />
+                <Select label={translate("Товар")} value={form.sku} onChange={pickProduct} className="calc-product-select"
+                  options={products.map((p) => ({ value: p.sku, label: `${p.title} · ${p.sku}` }))}
+                  displayValue={selected ? selected.title : translate("Выберите товар")} icon={<Package />} />
+                {selected && <Text tone="muted" size="caption">
+                  {translate(formatMessage("Данные за 90 дней: продано {0} шт., выкуп {1}.", nf.format(selected.sold_90), pct(selected.buyout, 0)))}
+                  {selected.cost == null && ` ${translate("Себестоимость не указана — введите её ниже или на странице «Товары».")}`}
+                </Text>}
+              </>}
+            </Group>
+          )}
+          {form.mode === "new" && (
+            <Group title="Товар">
+              <Field label="Название" placeholder={translate("Например: книга в твёрдой обложке")} value={form.name}
+                onChange={(e) => update({ name: e.target.value })} />
+            </Group>
+          )}
+
+          <Group title="Цена и закупка">
+            <div className="calc-fields">
+              {field("price", "Цена продажи, сум")}
+              {field("cost", "Себестоимость, сум", fromData("cost") ?? "Закупка и доставка до склада за 1 шт.")}
+            </div>
+          </Group>
+
+          <Group title="Комиссия, налог и реклама">
+            <div className="calc-fields calc-fields-3">
+              {field("commissionPct", "Комиссия, %")}
+              {field("taxPct", "Налог, %", "От цены продажи")}
+              {field("adsPct", "Реклама, %", "Доля от цены")}
+            </div>
+          </Group>
+
+          <Group title="Логистика и хранение">
+            <Segments<LogisticsSource> label={translate("Логистика")} value={form.logisticsSource} className="calc-segments"
+              items={[["volume", "По габаритам"], ...(form.factLogistics != null ? [["fact", "Факт за 90 дней"] as const] : []), ["manual", "Вручную"]]}
+              onChange={(logisticsSource) => update({ logisticsSource })} />
+            {form.logisticsSource === "manual" && field("logistics", "Логистика за 1 доставку, сум")}
+            {form.logisticsSource === "fact" && <Text tone="muted" size="label">
+              {translate(formatMessage("Средняя логистика по вашим заказам: {0} за 1 шт.", sum(form.factLogistics)))}
+            </Text>}
+            <div className="calc-fields calc-fields-3">
+              {field("length", "Длина, мм")}
+              {field("width", "Ширина, мм")}
+              {field("height", "Высота, мм")}
+            </div>
+            <div className="calc-fields">
+              <div className="ui-field">
+                <span className="calc-label">{translate("Категория")}</span>
+                <Select label={translate("Категория")} value={form.category} onChange={(v) => update({ category: v as Category })}
+                  options={[{ value: "standard", label: "Стандартная" }, { value: "fashion", label: "Одежда и обувь" }]} />
+              </div>
+              {field("turnover", "Оборачиваемость, дней", fromData("turnover") ?? "Сколько дней товар лежит на складе")}
+            </div>
+            <Segments<StockStatus> label={translate("Статус товара")} value={form.status} className="calc-segments"
+              items={[["new", "Новый сток"], ["old", "Уже на складе"]]} onChange={(status) => update({ status })} />
+            {!volume && <Text tone="muted" size="caption">{translate("Укажите габариты упаковки, чтобы учесть хранение и логистику по объёму.")}</Text>}
+          </Group>
+
+          <Group title="Возвраты и прочее">
+            <div className="calc-fields calc-fields-3">
+              {field("buyoutPct", "Выкуп, %", fromData("buyoutPct") ?? "Доля выкупленных из выданных")}
+              {field("returnCost", "Расход на 1 возврат, сум", "Логистика возврата и др.")}
+              {field("other", "Прочие расходы, сум", "Упаковка, маркировка за 1 шт.")}
+            </div>
+          </Group>
+
+          <Group title="Партия и цель">
+            <div className="calc-fields">
+              {field("quantity", "Партия, шт.")}
+              {field("targetMarginPct", "Целевая маржа, %")}
+            </div>
+          </Group>
+        </Card>
+
+        <div className="calc-results">
+          <Card as="section">
+            <div className="calc-card-head">
+              <Heading level={2}>{translate("Из чего складывается цена")}</Heading>
+              {status && <Badge tone={status[0]}>{translate(status[1])}</Badge>}
+            </div>
+            {!r ? <Text tone="muted" size="label">{translate("Введите цену продажи, чтобы увидеть расчёт.")}</Text> : <>
+              <div className="calc-stack" role="img" aria-label={translate("Доли расходов и прибыли в цене")}>
+                {breakdown.filter((b) => b.value).map((b) => (
+                  <span key={b.key} className={`calc-seg calc-seg-${b.key}`} style={{ flexGrow: Math.max(0, b.value!) }} title={translate(b.label)} />
+                ))}
+                {r.profit != null && r.profit > 0 && <span className="calc-seg calc-seg-profit" style={{ flexGrow: r.profit }} title={translate("Прибыль")} />}
+              </div>
+              <dl className="calc-rows">
+                <Row label="Цена продажи" value={sum(r.price)} share="100%" strong />
+                {breakdown.map((b) => (
+                  <Row key={b.key} label={b.label} dot={b.key} value={b.value == null ? translate("не указана") : `− ${sum(b.value)}`}
+                    share={b.value == null ? "" : pct(b.value / r.price)} />
+                ))}
+                <Row label={r.profit != null && r.profit < 0 ? "Убыток" : "Прибыль"} dot={r.profit != null && r.profit < 0 ? "loss" : "profit"}
+                  value={sum(r.profit)} share={pct(r.margin)} strong />
+              </dl>
+            </>}
+          </Card>
+
+          <Card as="section">
+            <Heading level={2}>{translate("Ориентиры цены")}</Heading>
+            <dl className="calc-rows">
+              <Row label="Цена безубыточности" value={sum(r?.breakEvenPrice)} note={translate("Прибыль = 0 при текущих расходах")} />
+              <Row label={formatMessage("Цена для маржи {0}%", form.targetMarginPct || "0")} value={sum(r?.targetPrice)} />
+              <Row label={formatMessage("Максимальная себестоимость для маржи {0}%", form.targetMarginPct || "0")} value={sum(r?.maxCost)}
+                note={translate("При текущей цене продажи")} />
+            </dl>
+          </Card>
+
+          {r?.batch && (
+            <Card as="section">
+              <Heading level={2}>{translate(formatMessage("Партия {0} шт.", nf.format(r.batch.quantity)))}</Heading>
+              <dl className="calc-rows">
+                <Row label="Выручка" value={sum(r.batch.revenue)} />
+                <Row label="На вывод" value={sum(r.batch.payout)} />
+                <Row label="Вложения в закупку" value={sum(r.batch.investment)} />
+                <Row label="Прибыль" value={sum(r.batch.profit)} strong />
+              </dl>
+              <Text tone="muted" size="caption">{translate("Если все единицы партии будут выкуплены по текущим условиям.")}</Text>
+            </Card>
+          )}
+
+          {r && (
+            <Card as="section">
+              <div className="calc-card-head">
+                <div className="calc-card-title">
+                  <Heading level={2}>{translate("Чувствительность маржи")}</Heading>
+                  <Text tone="muted" size="caption">{translate("Как меняется маржа при другом выкупе и цене. Остальные параметры прежние.")}</Text>
+                </div>
+              </div>
+              <div className="table-scroll calc-sens-scroll">
+                <table className="calc-sens">
+                  <thead>
+                    <tr>
+                      <th scope="col">{translate("Выкуп \\ цена")}</th>
+                      {PRICE_COLUMNS.map((c) => <th scope="col" key={c}>{c === 0 ? translate("Текущая") : `${c > 0 ? "+" : "−"}${Math.abs(c * 100)}%`}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grid.map((row) => (
+                      <tr key={row.buyoutPct} className={row.buyoutPct === (input.buyoutPct ?? 100) ? "current" : ""}>
+                        <th scope="row">{decimals(row.buyoutPct)}%</th>
+                        {row.cells.map((c) => <td key={c.change} className={`calc-tone-${tone(c.margin)}`}>{pct(c.margin)}</td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+
+          <Card as="section">
+            <div className="calc-card-head">
+              <Heading level={2}>{translate("Логистика и хранение")}</Heading>
+              <Truck className="calc-head-icon" aria-hidden="true" />
+            </div>
+            <dl className="calc-rows">
+              <Row label="Объём упаковки"
+                value={volume ? `${liters.format(volume.exact)} ${translate("л")} → ${volume.billed} ${translate("л")}` : "—"}
+                note={translate("Округляется вверх до целого литра")} />
+              <Row label="Логистика за 1 доставку" value={sum(volumeFee)}
+                note={volume ? `${nf.format(UZUM_TARIFFS.logistics.base)} + ${volume.billed - 1} × ${UZUM_TARIFFS.logistics.perExtraLiter}` : undefined} />
+              <Row label="Хранение в день" value={sum(storage?.perDay)}
+                note={!storage ? undefined : storage.capped ? translate("Достигнут дневной максимум")
+                  : storage.tier.rate ? formatMessage("{0} сум × {1} л", storage.tier.rate, volume?.billed ?? 0)
+                  : translate("Оборачиваемость до 60 дней — без оплаты")} />
+              <Row label="Хранение на 1 шт." value={sum(storage?.perUnit)}
+                note={!storage || !storage.perDay ? undefined : storage.freeDays
+                  ? formatMessage("{0} платных дней из {1}: первые {2} дней бесплатно", storage.chargeableDays, nf.format(turnover ?? 0), storage.freeDays)
+                  : formatMessage("{0} дней на складе", storage.chargeableDays)} />
+            </dl>
+            <div className="calc-tiers" aria-label={translate("Тарифная сетка хранения")}>
+              {UZUM_TARIFFS.storage[form.category].tiers.map((tier) => {
+                const active = storage?.tier === tier;
                 return (
-                  <tr key={r.id} className={r.id === row.id ? "active" : ""}>
-                    <td>
-                      <Button variant="text" onClick={() => setActive(r.id)}>
-                        {r.name || "Без названия"}
-                      </Button>
-                    </td>
-                    <td>{money(r.price)}</td>
-                    <td>{money(r.qty)}</td>
-                    <td>{money(Math.round(u.revenue))}</td>
-                    <td>{money(Math.round(u.payout))}</td>
-                    <td className={u.profit < 0 ? "uc-neg" : ""}>{money(Math.round(u.profit))}</td>
-                    <td>{pct(u.margin)}</td>
-                    <td>{pct(u.roi)}</td>
-                    <td>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label="Удалить расчёт"
-                        disabled={rows.length === 1}
-                        onClick={() => {
-                          const rest = rows.filter((x) => x.id !== r.id);
-                          setRows(rest);
-                          if (r.id === row.id) setActive(rest[0].id);
-                        }}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </td>
-                  </tr>
+                  <div key={tier.from} className={active ? "calc-tier active" : "calc-tier"}>
+                    <span>{tier.to == null ? formatMessage("{0}+ дней", tier.from) : formatMessage("{0}–{1} дней", tier.from, tier.to)}</span>
+                    <span>{tier.rate ? formatMessage("{0} сум/л в день", tier.rate) : translate("Бесплатно")}</span>
+                  </div>
                 );
               })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td>Итого</td>
-                <td />
-                <td />
-                <td>{money(Math.round(totals.revenue))}</td>
-                <td>{money(Math.round(totals.payout))}</td>
-                <td className={totals.profit < 0 ? "uc-neg" : ""}>{money(Math.round(totals.profit))}</td>
-                <td>{pct(totals.revenue ? (totals.profit / totals.revenue) * 100 : null)}</td>
-                <td />
-                <td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </Card>
-    </>
-  );
-}
+              <Text tone="muted" size="caption">
+                {translate(formatMessage("Максимум {0} в день за товар. Новый сток: первые {1} дней бесплатно.",
+                  sum(UZUM_TARIFFS.storage[form.category].capPerDay), UZUM_TARIFFS.storage[form.category].freeDaysNew))}
+              </Text>
+            </div>
+            <div className="calc-vgh">
+              {field("measured", "Объём по замеру склада, л", "Проверка штрафа за несоответствие габаритов")}
+              {check && (
+                <Text size="label" className={check.penalty ? "calc-text-danger" : "calc-text-success"}>
+                  {check.penalty
+                    ? translate(formatMessage("Разница {0} — больше 30%. Возможен штраф {1}. Исправьте габариты в карточке.", pct(check.difference, 0), sum(check.penalty)))
+                    : translate(formatMessage("Разница {0} — в пределах 30%, штрафа нет.", pct(check.difference, 0)))}
+                </Text>
+              )}
+              {!volume && form.measured && <Text tone="muted" size="caption">{translate("Сначала укажите габариты упаковки.")}</Text>}
+            </div>
+          </Card>
 
-function VolumeTab() {
-  const [dims, setDims] = useState(() => read(DIMS_KEY, { l: 310, w: 200, h: 130, days: 90 }));
-  const [t, setT] = useState<Tariffs>(() => ({ ...DEFAULT_TARIFFS, ...read<Partial<Tariffs>>(TARIFF_KEY, {}) }));
-  useEffect(() => localStorage.setItem(DIMS_KEY, JSON.stringify(dims)), [dims]);
-  useEffect(() => localStorage.setItem(TARIFF_KEY, JSON.stringify(t)), [t]);
-  const r = useMemo(() => volume(dims.l, dims.w, dims.h, dims.days, t), [dims, t]);
-  const tiers = [
-    { label: `0–${t.freeDays} дн.`, rate: 0 },
-    { label: `${t.freeDays + 1}–180 дн.`, rate: t.t1 },
-    { label: "181–360 дн.", rate: t.t2 },
-    { label: "361+ дн.", rate: t.t3 },
-  ];
-  const tierNow = dims.days <= t.freeDays ? 0 : dims.days <= 180 ? 1 : dims.days <= 360 ? 2 : 3;
-  const dim = (label: string, key: "l" | "w" | "h" | "days") => (
-    <Field
-      label={label}
-      inputMode="numeric"
-      value={dims[key] ? String(dims[key]) : ""}
-      placeholder="0"
-      onChange={(e) => setDims({ ...dims, [key]: Math.min(key === "days" ? 1000 : 5000, num(e.target.value)) })}
-    />
-  );
-  const tariff = (label: string, key: keyof Tariffs) => (
-    <Field
-      label={label}
-      inputMode="numeric"
-      value={String(t[key])}
-      onChange={(e) => setT({ ...t, [key]: num(e.target.value) })}
-    />
-  );
-  return (
-    <div className="ui-card-grid uc-grid">
-      <div className="ui-page">
-        <Card as="section">
-          <Heading level={2}>Размеры упаковки</Heading>
-          <div className="uc-fields uc-fields-3">
-            {dim("Длина, мм", "l")}
-            {dim("Ширина, мм", "w")}
-            {dim("Высота, мм", "h")}
-          </div>
-          <div className="uc-volume">
-            <span>Объём</span>
-            <NumberValue unit="л" size="md">
-              {r.exact.toFixed(2).replace(".", ",")} → {r.liters}
-            </NumberValue>
-          </div>
-          <div className="uc-fields">{dim("Срок хранения (оборачиваемость), дней", "days")}</div>
-        </Card>
-        <Card as="section">
-          <Heading level={2}>Тарифы</Heading>
-          <div className="uc-fields uc-fields-3">
-            {tariff("Логистика за 1 л, сум", "base")}
-            {tariff("Каждый следующий литр, сум", "perLiter")}
-            {tariff("Бесплатно, дней", "freeDays")}
-            {tariff(`${t.freeDays + 1}–180 дн., сум/л/день`, "t1")}
-            {tariff("181–360 дн., сум/л/день", "t2")}
-            {tariff("361+ дн., сум/л/день", "t3")}
-            {tariff("Максимум в день, сум/шт.", "cap")}
-          </div>
-          <div className="uc-actions">
-            <Button variant="outline" size="sm" onClick={() => setT(DEFAULT_TARIFFS)}>
-              Сбросить тарифы
-            </Button>
-          </div>
-        </Card>
-      </div>
-      <Card as="section" className="uc-result" aria-live="polite">
-        <Heading level={2}>Результат за 1 шт.</Heading>
-        <div className="uc-metrics">
-          <div><span>Логистика за доставку</span><NumberValue unit="сум" size="md">{money(r.logistics)}</NumberValue></div>
-          <div><span>Хранение в день</span><NumberValue unit="сум" size="md">{money(r.today)}</NumberValue></div>
-          <div><span>Хранение за {dims.days} дн.</span><NumberValue unit="сум" size="sm">{money(r.storage)}</NumberValue></div>
-          <div><span>Итого</span><NumberValue unit="сум" size="sm">{money(r.total)}</NumberValue></div>
+          <Text tone="muted" size="caption" className="calc-note">
+            {translate(formatMessage("Тарифы Uzum с {0} не сверены с официальными условиями, поэтому логистика по габаритам и хранение — оценка.",
+              new Intl.DateTimeFormat(getLocale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(UZUM_TARIFFS.effective + "T12:00:00Z"))))}
+          </Text>
         </div>
-        <table className="uc-table uc-tiers">
-          <thead>
-            <tr>
-              <th>Срок</th>
-              <th>Сум/л/день</th>
-              <th>За 1 шт./день</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tiers.map((x, i) => (
-              <tr key={x.label} className={i === tierNow ? "active" : ""}>
-                <td>
-                  {x.label} {i === tierNow && <Badge tone="warning">Вы здесь</Badge>}
-                </td>
-                <td>{x.rate ? money(x.rate) : "бесплатно"}</td>
-                <td>{money(Math.min(t.cap, x.rate * r.liters))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+      </div>
     </div>
   );
 }
 
-export default function CalculatorPage() {
-  const session = useSession();
-  const [tab, setTab] = useState<"unit" | "volume">("unit");
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="ui-page">
-      <Card as="section" className="page-heading">
-        <div className="heading-row">
-          <div>
-            <Heading level={1}>
-              <Calculator aria-hidden="true" className="uc-title-icon" /> Калькулятор
-            </Heading>
-            <p>Юнит-экономика и логистика</p>
-          </div>
-          <Segments<"unit" | "volume">
-            label="Калькулятор"
-            tabs
-            panelId="calc-panel"
-            value={tab}
-            onChange={setTab}
-            items={[
-              ["unit", "Юнит-экономика"],
-              ["volume", "Литраж и хранение"],
-            ]}
-          />
-        </div>
-      </Card>
-      <div id="calc-panel" role="tabpanel" aria-labelledby={`${tab}-tab`} className="ui-page">
-        {tab === "unit" ? <UnitTab live={session.mode === "live"} /> : <VolumeTab />}
-      </div>
+    <fieldset className="calc-group">
+      <legend>{translate(title)}</legend>
+      {children}
+    </fieldset>
+  );
+}
+
+function Row({ label, value, share, note, dot, strong }: { label: string; value: string; share?: string; note?: string; dot?: string; strong?: boolean }) {
+  return (
+    <div className={strong ? "calc-row strong" : "calc-row"}>
+      <dt>
+        {dot && <span className={`calc-dot calc-seg-${dot}`} aria-hidden="true" />}
+        <span>{translate(label)}{note && <small>{translate(note)}</small>}</span>
+      </dt>
+      <dd>
+        <span>{translate(value)}</span>
+        {share !== undefined && <small>{translate(share)}</small>}
+      </dd>
     </div>
   );
 }

@@ -1,3 +1,6 @@
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { t as translate } from "./i18n";
 import {
   createContext,
   useCallback,
@@ -124,38 +127,22 @@ export function SessionRoot({
     return (
       <div className="auth-shell">
         <Card className="auth-card" aria-busy="true">
-          <span className="ui-spinner" aria-hidden="true" />
-          Загрузка…
-        </Card>
+          <span className="ui-spinner" aria-hidden="true" />{translate("Загрузка…")}</Card>
       </div>
     );
   if (phase === "auth")
     return (
-      <AuthScreen
-        serverError={error}
-        onDone={load}
-        onDemo={() => {
-          sessionStorage.setItem(DEMO_KEY, "demo");
-          load();
-        }}
-      />
+      <AuthScreen serverError={error} onDone={load} />
     );
   return (
     <SessionContext.Provider value={session}>
-      {children(version)}
+      {translate(children(version))}
     </SessionContext.Provider>
   );
 }
 
-function AuthScreen({
-  serverError,
-  onDone,
-  onDemo,
-}: {
-  serverError: string;
-  onDone: () => void;
-  onDemo: () => void;
-}) {
+/* The demo-mode button is hidden until the demo is ready. */
+function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () => void }) {
   const [login, setLogin] = useState<{ nonce: string; bot_url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -211,33 +198,28 @@ function AuthScreen({
     <div className="auth-shell">
       <Card className="auth-card">
         <img className="auth-logo" src="/brand/birla-black.svg" alt="Birla" width="365" height="144" />
-        <Heading level={1}>Вход</Heading>
+        <Heading level={1}>{translate("Вход")}</Heading>
         {login ? (
           <>
             <p className="auth-wait" role="status">
               <RefreshCw />
-              Ожидаем подтверждение в Telegram
+              {translate("Ожидаем подтверждение в Telegram")}
             </p>
             <Button variant="primary" className="primary" onClick={() => window.open(login.bot_url, "_blank", "noopener")}>
-              Открыть Telegram
+              {translate("Открыть Telegram")}
             </Button>
             <Button variant="ghost" onClick={() => setLogin(null)}>
-              Отмена
+              {translate("Отмена")}
             </Button>
           </>
         ) : (
-          <>
-            <Button variant="primary" className="primary" onClick={start} loading={busy}>
-              Войти через Telegram
-            </Button>
-            <Button variant="ghost" className="outline" onClick={onDemo}>
-              Демо-режим
-            </Button>
-          </>
+          <Button variant="primary" className="primary" onClick={start} loading={busy}>
+            {translate("Войти через Telegram")}
+          </Button>
         )}
         {(error || serverError) && (
           <p className="form-error" role="alert">
-            {error || serverError}
+            {translate(error || serverError)}
           </p>
         )}
       </Card>
@@ -264,12 +246,12 @@ const STAGE_LABEL: Record<SyncProgress["stage"], string> = {
   fbs: "FBS-заказы",
   saving: "Сохранение",
 };
-const count = (n: number) => new Intl.NumberFormat("ru-RU").format(n);
+const count = (n: number) => new Intl.NumberFormat(getLocale()).format(n);
 
 /** "Заказы 5 200 из 12 230 · магазин 1 из 2" */
 export function syncDetail(p: SyncProgress) {
-  const amount = p.total ? `${count(p.done)} из ${count(p.total)}` : p.done ? count(p.done) : "";
-  const shop = p.shops > 1 && p.stage !== "saving" ? ` · магазин ${p.shop} из ${p.shops}` : "";
+  const amount = p.total ? formatMessage("{0} из {1}", count(p.done), count(p.total)) : p.done ? count(p.done) : "";
+  const shop = p.shops > 1 && p.stage !== "saving" ? formatMessage(" · магазин {0} из {1}", p.shop, p.shops) : "";
   return `${STAGE_LABEL[p.stage]}${amount ? " " + amount : ""}${shop}`;
 }
 
@@ -278,8 +260,8 @@ export function SyncMeter({ progress }: { progress: SyncProgress | null | undefi
   return (
     <span className="sync-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <span className="sync-meter-head">
-        <b>Синхронизация {progress ? `${pct}%` : "…"}</b>
-        {progress && <small>{syncDetail(progress)}</small>}
+        <b>{translate("Синхронизация ")}{translate(progress ? `${pct}%` : "…")}</b>
+        {progress && <small>{translate(syncDetail(progress))}</small>}
       </span>
       <span className="sync-meter-track">
         <i style={{ width: `${progress ? pct : 4}%` }} />
@@ -294,9 +276,7 @@ export function DataStatus() {
   if (s.mode === "demo")
     return (
       <span className="demo-badge">
-        <i />
-        Демо-данные
-      </span>
+        <i />{translate("Демо-данные")}</span>
     );
   const running = s.connections.find((c) => c.state === "running");
   if (running)
@@ -307,23 +287,23 @@ export function DataStatus() {
     );
   return (
     <span className="live-status">
-      <Badge tone={waiting ? "warning" : s.hasData ? "success" : "neutral"}>
-        {waiting ? "Uzum · ожидает повтора" : s.generatedAt
+      <Badge tone={waiting ? "warning" : s.hasData ? "info" : "neutral"}>
+        {translate(waiting ? "Uzum · ожидает повтора" : s.generatedAt
             ? "Uzum · " +
-              new Intl.DateTimeFormat("ru-RU", {
+              new Intl.DateTimeFormat(getLocale(), {
                 day: "numeric",
                 month: "short",
                 hour: "2-digit",
                 minute: "2-digit",
                 timeZone: "Asia/Tashkent",
               }).format(new Date(s.generatedAt))
-            : "Uzum"}
+            : "Uzum")}
       </Badge>
       {s.connections.length > 0 && (
         <Button
           className="icon-button"
-          aria-label="Синхронизировать"
-          title="Синхронизировать"
+          aria-label={translate("Синхронизировать")}
+          title={translate("Синхронизировать")}
           disabled={s.syncing || !s.connections.some(canSyncConnection)}
           onClick={() => s.syncAll()}
         >
@@ -359,7 +339,7 @@ export function ConnectPanel() {
       <div className="empty-state">
         <PlugZap />
         <Heading level={3}>
-          {s.connections.length ? "Нет данных магазина" : "Подключите магазин Uzum"}
+          {translate(s.connections.length ? "Нет данных магазина" : "Подключите магазин Uzum")}
         </Heading>
       </div>
       {s.connections.length > 0 && (
@@ -367,7 +347,7 @@ export function ConnectPanel() {
           {s.connections.map((c) => (
             <li key={c.id}>
               <Store />
-              <strong>{c.name}</strong>
+              <strong>{translate(c.name)}</strong>
               <Badge
                 tone={
                   c.state === "error"
@@ -379,7 +359,7 @@ export function ConnectPanel() {
                         : "neutral"
                 }
               >
-                {stateLabel(c)}
+                {translate(stateLabel(c))}
               </Badge>
               {c.state !== "running" && c.state !== "disabled" && (
                 <Button
@@ -392,18 +372,16 @@ export function ConnectPanel() {
                     s.reload();
                   }}
                 >
-                  <RefreshCw />
-                  Повторить
-                </Button>
+                  <RefreshCw />{translate("Повторить")}</Button>
               )}
             </li>
           ))}
         </ul>
       )}
       <form className="connect-form" onSubmit={connect}>
-        <Field label="Название" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
+        <Field label={translate("Название")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         <Field
-          label="API-ключ продавца Uzum"
+          label={translate("API-ключ продавца Uzum")}
           type="password"
           value={key}
           onChange={(e) => setKey(e.target.value)}
@@ -413,12 +391,10 @@ export function ConnectPanel() {
         />
         {error && (
           <p className="form-error" role="alert">
-            {error}
+            {translate(error)}
           </p>
         )}
-        <Button type="submit" variant="primary" className="primary" loading={busy}>
-          Подключить
-        </Button>
+        <Button type="submit" variant="primary" className="primary" loading={busy}>{translate("Подключить")}</Button>
       </form>
     </Card>
   );

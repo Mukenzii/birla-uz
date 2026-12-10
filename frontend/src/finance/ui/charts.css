@@ -1,0 +1,55 @@
+/* shadcn chart components, themed exclusively with Birla UI-kit tokens. */
+.birla-chart-host { min-width: 0; }
+.birla-chart-category {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right;
+  color: var(--color-muted); font: inherit;
+}
+.birla-chart-empty {
+  display: flex; align-items: center; justify-content: center;
+  min-height: calc(var(--space-80) * 2); padding: var(--space-24);
+  color: var(--color-muted); font-size: var(--text-label); text-align: center;
+}
+.birla-chart {
+  width: 100%; height: 100%; min-width: 0;
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.birla-chart text {
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+  letter-spacing: var(--tracking-normal);
+}
+.birla-chart .recharts-cartesian-axis-tick text { fill: var(--color-muted); }
+.birla-chart .recharts-tooltip-wrapper { pointer-events: none; }
+.birla-chart .chart-tooltip { max-width: 100%; overflow-wrap: anywhere; }
+.birla-chart .recharts-wrapper:focus:not(:focus-visible),
+.birla-chart .recharts-wrapper :focus:not(:focus-visible),
+.birla-chart svg [tabindex="-1"]:focus { outline: none; box-shadow: none; }
+.birla-chart .recharts-surface:focus-visible {
+  outline: var(--focus-ring); outline-offset: var(--focus-offset);
+}
+.birla-chart-legend {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: var(--space-8) var(--space-20); padding-top: var(--space-12);
+  font-size: var(--text-caption); color: var(--color-muted);
+}
+.birla-chart-legend .birla-chart-legend-item {
+  display: inline-flex; align-items: center; gap: var(--space-6);
+  font: inherit; color: inherit; background: transparent;
+  padding: var(--space-4); min-height: var(--control-sm);
+  white-space: normal; text-align: left;
+}
+.birla-chart-legend .birla-chart-legend-item[aria-pressed="false"] {
+  opacity: var(--opacity-disabled); text-decoration: line-through;
+}
+.birla-chart-legend i {
+  display: inline-block; flex-shrink: 0; width: var(--space-8); height: var(--space-8);
+  border-radius: var(--radius-4);
+}
+.birla-chart-legend button:hover { background: var(--color-canvas); }
+.birla-chart-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 900px) {
+  .birla-chart-examples { grid-template-columns: minmax(0, 1fr); }
+}

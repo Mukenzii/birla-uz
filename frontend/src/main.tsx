@@ -958,7 +958,7 @@ function App() {
                 <div className="chart-layout">
                   <Panel
                     title="Savdo dinamikasi"
-                    description="Tanlangan davr bo‘yicha tushum · UZS"
+                    description="Tanlangan davr bo‘yicha tushum · sum"
                     action={
                       <Badge variant="secondary">
                         {demo ? "Namuna" : "Sotuvchi ma’lumoti"}
@@ -1107,7 +1107,7 @@ function App() {
                           <Input name="sku" id="sku" required />
                         </Field>
                         <Field>
-                          <FieldLabel htmlFor="cost">Tannarx, UZS</FieldLabel>
+                          <FieldLabel htmlFor="cost">Tannarx, sum</FieldLabel>
                           <Input
                             name="cost"
                             id="cost"
@@ -1253,7 +1253,7 @@ function App() {
                         <Input id="eday" name="day" type="date" required />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="amount">Summa, UZS</FieldLabel>
+                        <FieldLabel htmlFor="amount">Summa, sum</FieldLabel>
                         <Input
                           id="amount"
                           name="amount"
@@ -1294,12 +1294,12 @@ function App() {
                 >
                   <FieldGroup>
                     {Object.entries({
-                      price: "Sotuv narxi, UZS",
-                      cost: "Tannarx, UZS",
+                      price: "Sotuv narxi, sum",
+                      cost: "Tannarx, sum",
                       commission: "Komissiya, %",
                       tax: "Soliq, %",
-                      logistics: "Logistika, UZS",
-                      other: "Boshqa xarajat, UZS",
+                      logistics: "Logistika, sum",
+                      other: "Boshqa xarajat, sum",
                     }).map(([k, l]) => (
                       <Field key={k}>
                         <FieldLabel htmlFor={"calc-" + k}>{l}</FieldLabel>
@@ -1747,7 +1747,7 @@ function App() {
                     </Field>
                   </FieldGroup>
                   <p>
-                    Hisobot vaqti: Asia/Tashkent · Valyuta: UZS · UI: O‘zbekcha
+                    Hisobot vaqti: Asia/Tashkent · Valyuta: sum · UI: O‘zbekcha
                   </p>
                 </Panel>
                 <Panel

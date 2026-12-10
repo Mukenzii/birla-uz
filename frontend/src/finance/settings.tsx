@@ -1,3 +1,5 @@
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { LogOut } from "@/icons";
 import { Badge, Button, Card, Field, Heading } from "./ui/primitives";
@@ -56,7 +58,7 @@ function Status({ value }: { value: { ok: boolean; text: string } | null }) {
   if (!value) return null;
   return (
     <span className={value.ok ? "acct-status ok" : "acct-status error"} role={value.ok ? "status" : "alert"}>
-      {value.text}
+      {translate(value.text)}
     </span>
   );
 }
@@ -64,10 +66,10 @@ function Section({ title, badge, children }: { title: string; badge?: ReactNode;
   return (
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
-        <Heading level={2}>{title}</Heading>
-        {badge}
+        <Heading level={2}>{translate(title)}</Heading>
+        {translate(badge)}
       </div>
-      {children}
+      {translate(children)}
     </Card>
   );
 }
@@ -96,27 +98,25 @@ export default function SettingsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Настройки</Heading>
-            <p>{demo ? "Демо-режим" : account ? `${account.user.phone ?? account.user.email} · ${account.workspace.name}` : "Аккаунт"}</p>
+            <Heading level={1}>{translate("Настройки")}</Heading>
+            <p>{translate(demo ? "Демо-режим" : account ? `${account.user.phone ?? account.user.email} · ${account.workspace.name}` : "Аккаунт")}</p>
           </div>
           {demo ? (
-            <Badge tone="warning">Только просмотр</Badge>
+            <Badge tone="warning">{translate("Только просмотр")}</Badge>
           ) : (
-            account && <Badge tone="success">{ROLE_LABEL[account.workspace.role] ?? account.workspace.role}</Badge>
+            account && <Badge tone="success">{translate(ROLE_LABEL[account.workspace.role] ?? account.workspace.role)}</Badge>
           )}
         </div>
       </Card>
 
       {demo && (
-        <Section title="Демо-режим" badge={<Badge tone="warning">Демо</Badge>}>
+        <Section title={translate("Демо-режим")} badge={<Badge tone="warning">{translate("Демо")}</Badge>}>
           <div className="acct-actions">
-            <Button variant="primary" onClick={() => session.logout()}>
-              Войти или зарегистрироваться
-            </Button>
+            <Button variant="primary" onClick={() => session.logout()}>{translate("Войти или зарегистрироваться")}</Button>
           </div>
         </Section>
       )}
-      {loadError && <Card className="acct-section acct-status error">{loadError}</Card>}
+      {loadError && <Card className="acct-section acct-status error">{translate(loadError)}</Card>}
       {account && !demo && (
         <>
           <ProfileForm account={account} onSaved={load} />
@@ -148,14 +148,12 @@ function ProfileForm({ account, onSaved }: { account: Account; onSaved: () => vo
     }
   }
   return (
-    <Section title="Профиль">
+    <Section title={translate("Профиль")}>
       <form className="acct-form" onSubmit={submit}>
-        <Field label="Имя" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
-        <Field label="Телефон" value={account.user.phone ?? "—"} disabled readOnly />
+        <Field label={translate("Имя")} value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
+        <Field label={translate("Телефон")} value={account.user.phone ?? "—"} disabled readOnly />
         <div className="acct-actions">
-          <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.user.name}>
-            Сохранить
-          </Button>
+          <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.user.name}>{translate("Сохранить")}</Button>
           <Status value={status} />
         </div>
       </form>
@@ -190,10 +188,10 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
     }
   }
   return (
-    <Section title="Рабочее пространство" badge={<Badge>{`Участников: ${account.workspace.members}`}</Badge>}>
+    <Section title={translate("Рабочее пространство")} badge={<Badge>{translate(formatMessage("Участников: {0}", account.workspace.members))}</Badge>}>
       <form className="acct-form" onSubmit={submit}>
         <Field
-          label="Название"
+          label={translate("Название")}
           value={name}
           maxLength={100}
           required
@@ -203,27 +201,23 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
         />
         {owner && (
           <div className="acct-actions">
-            <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.workspace.name}>
-              Сохранить
-            </Button>
+            <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.workspace.name}>{translate("Сохранить")}</Button>
             <Status value={status} />
           </div>
         )}
       </form>
       {account.workspaces.length > 1 && (
-        <ul className="acct-list" aria-label="Мои пространства">
+        <ul className="acct-list" aria-label={translate("Мои пространства")}>
           {account.workspaces.map((w) => (
             <li key={w.id}>
               <div>
-                <strong>{w.name}</strong>
-                <span>{ROLE_LABEL[w.role] ?? w.role}</span>
+                <strong>{translate(w.name)}</strong>
+                <span>{translate(ROLE_LABEL[w.role] ?? w.role)}</span>
               </div>
               {w.id === account.workspace.id ? (
-                <Badge tone="success">Текущее</Badge>
+                <Badge tone="success">{translate("Текущее")}</Badge>
               ) : (
-                <Button variant="outline" onClick={() => switchTo(w.id)}>
-                  Перейти
-                </Button>
+                <Button variant="outline" onClick={() => switchTo(w.id)}>{translate("Перейти")}</Button>
               )}
             </li>
           ))}
@@ -264,7 +258,7 @@ function SessionsList({ onLogout }: { onLogout: () => void }) {
     setBusy("others");
     try {
       const r = await api<{ ended_sessions: number }>("/api/birla/account/sessions/revoke-others", { method: "POST", body: {} });
-      setStatus({ ok: true, text: `Завершено: ${r.ended_sessions}` });
+      setStatus({ ok: true, text: formatMessage("Завершено сеансов: {0}", r.ended_sessions) });
       await load();
     } catch (e) {
       setStatus({ ok: false, text: message(e) });
@@ -323,19 +317,17 @@ function CompetitorDefault() {
     setStatus({ ok: true, text: slug ? "Сохранено" : "Очищено" });
   }
   return (
-    <Section title="Конкуренты">
+    <Section title={translate("Конкуренты")}>
       <form className="acct-form" onSubmit={save}>
         <Field
-          label="Мой магазин на Uzum"
-          placeholder="uzum.uz/uz/shop/… или адрес"
+          label={translate("Мой магазин на Uzum")}
+          placeholder={translate("uzum.uz/uz/shop/… или адрес")}
           value={shop}
           maxLength={200}
           onChange={(e) => setShop(e.target.value)}
         />
         <div className="acct-actions">
-          <Button variant="primary" type="submit">
-            Сохранить
-          </Button>
+          <Button variant="primary" type="submit">{translate("Сохранить")}</Button>
           <Status value={status} />
         </div>
       </form>
@@ -511,21 +503,21 @@ function InterfacePrefs() {
     savePrefs(value);
   }
   return (
-    <Section title="Интерфейс" badge={<Badge>Это устройство</Badge>}>
+    <Section title={translate("Интерфейс")} badge={<Badge>{translate("Это устройство")}</Badge>}>
       <div className="acct-prefs">
         <div className="acct-pref">
-          <span>Стартовая страница</span>
+          <span>{translate("Стартовая страница")}</span>
           <Select
-            label="Стартовая страница"
+            label={translate("Стартовая страница")}
             value={prefs.landing}
             options={ROUTES.filter((r) => r.nav).map((r) => ({ value: r.page, label: r.title }))}
             onChange={(v) => update({ landing: v as Page })}
           />
         </div>
         <div className="acct-pref">
-          <span>Плотность</span>
+          <span>{translate("Плотность")}</span>
           <Segments
-            label="Плотность"
+            label={translate("Плотность")}
             value={prefs.density}
             items={[
               ["regular", "Обычная"],
@@ -535,9 +527,9 @@ function InterfacePrefs() {
           />
         </div>
         <div className="acct-pref">
-          <span>Анимации</span>
+          <span>{translate("Анимации")}</span>
           <Segments
-            label="Анимации"
+            label={translate("Анимации")}
             value={prefs.motion}
             items={[
               ["on", "Включены"],

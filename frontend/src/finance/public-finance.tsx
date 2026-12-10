@@ -1,17 +1,22 @@
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { compact as compactNumber } from "./buyouts-data";
+import { t as translate } from "./i18n";
 // Finance / Buyouts without a seller API key: public Uzum estimates for the seller's store.
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ExternalLink } from "@/icons";
+import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
+import { Calculator, ExternalLink, Layers, ShoppingBag, Star, Wallet } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Card, ChartTooltip, Heading } from "./ui/primitives";
 import { ConnectPanel } from "./session";
 import { PublicStoreStatus, StorePicker, usePublicStore, type PublicStore } from "./public-store";
 import "./public-finance.css";
 
-const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
+const nf = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
 const num = (v: number | null | undefined) => (v == null ? "—" : nf.format(v).replace(/ /g, " "));
 const mln = (v: number | null | undefined) =>
-  v == null ? "—" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1).replace(".", ",") : num(v);
-const unit = (v: number | null | undefined) => (v != null && Math.abs(v) >= 1e6 ? "млн сум" : "сум");
+  v == null ? "—" : Math.abs(v) >= 1e6 ? compactNumber(v) : num(v);
+const unit = (v: number | null | undefined) => (v == null ? "" : "сум");
 const pct = (v: number | null | undefined) => (v == null ? "—" : Math.round(v * 100) + "%");
 
 export default function PublicFinance({ page }: { page: "finance" | "buyouts" }) {
@@ -22,11 +27,11 @@ export default function PublicFinance({ page }: { page: "finance" | "buyouts" })
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>{title}</Heading>
-            <p>{store.state.kind === "ok" ? store.state.data.shop.title + " · публичные данные Uzum" : "Публичные данные Uzum"}</p>
+            <Heading level={1}>{translate(title)}</Heading>
+            <p>{translate(store.state.kind === "ok" ? store.state.data.shop.title + " · публичные данные Uzum" : "Публичные данные Uzum")}</p>
           </div>
           <div className="pubfin-badges">
-            <Badge tone="warning">Оценка</Badge>
+            <Badge tone="warning">{translate("Оценка")}</Badge>
             <PublicStoreStatus state={store.state} />
           </div>
         </div>
@@ -34,7 +39,7 @@ export default function PublicFinance({ page }: { page: "finance" | "buyouts" })
       </Card>
       {store.state.kind === "ok" && <Report data={store.state.data} page={page} />}
       <Card as="section" className="pubfin-connect">
-        <Heading level={2}>Точные выплаты, выкупы и комиссии</Heading>
+        <Heading level={2}>{translate("Точные выплаты, выкупы и комиссии")}</Heading>
         <ConnectPanel />
       </Card>
     </div>
@@ -48,20 +53,20 @@ function Report({ data, page }: { data: PublicStore; page: "finance" | "buyouts"
   const bars = top.map((p) => ({ name: p.title.length > 34 ? p.title.slice(0, 33) + "…" : p.title, full: p.title, value: p.est_monthly_revenue! }));
   return (
     <>
-      <section className="pubfin-metrics" aria-label="Показатели магазина">
-        <MetricCard name="Выручка в месяц" value={mln(r.monthly_revenue)} unit={unit(r.monthly_revenue)} note={r.basis === "growth" ? "Оценка по росту заказов" : "Оценка · среднее с регистрации"} />
-        <MetricCard name="Заказов в месяц" value={num(r.monthly_orders)} note={`Всего заказов: ${num(shop.orders)}`} />
-        <MetricCard name="Средний чек" value={num(r.avg_price)} unit="сум" note={`Скидка в среднем ${pct(totals.avg_discount)}`} />
+      <section className="pubfin-metrics" aria-label={translate("Показатели магазина")}>
+        <MetricCard icon={<Wallet />} name={translate("Выручка в месяц")} value={mln(r.monthly_revenue)} unit={translate(unit(r.monthly_revenue))} note={translate(r.basis === "growth" ? "Оценка по росту заказов" : "Оценка · среднее с регистрации")} />
+        <MetricCard icon={<ShoppingBag />} name={translate("Заказов в месяц")} value={num(r.monthly_orders)} note={translate(formatMessage("Всего заказов: {0}", num(shop.orders)))} />
+        <MetricCard icon={<Calculator />} name={translate("Средний чек")} value={num(r.avg_price)} unit={translate("сум")} note={translate(formatMessage("Скидка в среднем {0}", pct(totals.avg_discount)))} />
         {page === "finance" ? (
-          <MetricCard name="Товар на складе" value={mln(totals.stock_value)} unit={unit(totals.stock_value)} note={`${num(totals.stock_units)} шт. · ${totals.with_stock_data} товаров`} />
+          <MetricCard icon={<Layers />} name={translate("Товар на складе")} value={mln(totals.stock_value)} unit={translate(unit(totals.stock_value))} note={translate(formatMessage("{0} шт. · {1} товаров", num(totals.stock_units), totals.with_stock_data))} />
         ) : (
-          <MetricCard name="Рейтинг магазина" value={shop.rating != null ? String(shop.rating) : "—"} note={`${num(shop.reviews)} отзывов`} />
+          <MetricCard icon={<Star />} name={translate("Рейтинг магазина")} value={shop.rating != null ? String(shop.rating) : "—"} note={translate(formatMessage("{0} отзывов", num(shop.reviews)))} />
         )}
       </section>
       <div className="pubfin-grid">
         <Card as="section">
-          <Heading level={2}>Выручка по товарам в месяц, оценка</Heading>
-          <ResponsiveContainer width="100%" height={Math.max(240, bars.length * 32)}>
+          <Heading level={2}>{translate("Выручка по товарам в месяц, оценка")}</Heading>
+          <BirlaChart variant="bar-horizontal" width="100%" height={Math.max(240, bars.length * 32)}>
             <BarChart data={bars} layout="vertical" margin={{ left: 8, right: 24 }}>
               <CartesianGrid horizontal={false} stroke="var(--color-border)" strokeDasharray="3 3" />
               <XAxis type="number" tickFormatter={(v) => mln(v)} tick={{ fill: "var(--color-muted)" }} axisLine={false} tickLine={false} />
@@ -71,10 +76,9 @@ function Report({ data, page }: { data: PublicStore; page: "finance" | "buyouts"
                 content={({ active, payload }) =>
                   active && payload?.length ? (
                     <ChartTooltip>
-                      <strong>{(payload[0].payload as { full: string }).full}</strong>
+                      <strong>{translate((payload[0].payload as { full: string }).full)}</strong>
                       <span>
-                        <b>{num(payload[0].value as number)} сум</b> в месяц
-                      </span>
+                        <b>{translate(num(payload[0].value as number))}{translate(" сум")}</b>{translate(" в месяц")}</span>
                     </ChartTooltip>
                   ) : null
                 }
@@ -85,29 +89,29 @@ function Report({ data, page }: { data: PublicStore; page: "finance" | "buyouts"
                 ))}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </BirlaChart>
         </Card>
         <Card as="section">
-          <Heading level={2}>По категориям</Heading>
+          <Heading level={2}>{translate("По категориям")}</Heading>
           <div className="table-wrap">
             <table className="pubfin-table">
               <thead>
                 <tr>
-                  <th>Категория</th>
-                  <th>Товаров</th>
-                  <th>Выручка/мес</th>
-                  <th>На складе</th>
-                  <th>Сумма склада</th>
+                  <th>{translate("Категория")}</th>
+                  <th>{translate("Товаров")}</th>
+                  <th>{translate("Выручка/мес")}</th>
+                  <th>{translate("На складе")}</th>
+                  <th>{translate("Сумма склада")}</th>
                 </tr>
               </thead>
               <tbody>
                 {categories.map((c) => (
                   <tr key={c.title}>
-                    <td>{c.title}</td>
+                    <td>{translate(c.title)}</td>
                     <td>{c.products}</td>
-                    <td>{num(c.monthly_revenue)}</td>
-                    <td>{num(c.stock)}</td>
-                    <td>{num(c.stock_value)}</td>
+                    <td>{translate(num(c.monthly_revenue))}</td>
+                    <td>{translate(num(c.stock))}</td>
+                    <td>{translate(num(c.stock_value))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -117,24 +121,23 @@ function Report({ data, page }: { data: PublicStore; page: "finance" | "buyouts"
       </div>
       <Card as="section">
         <div className="pubfin-head">
-          <Heading level={2}>Товары</Heading>
-          <a className="pubfin-link" href={shop.url} target="_blank" rel="noreferrer">
-            Магазин на Uzum <ExternalLink />
+          <Heading level={2}>{translate("Товары")}</Heading>
+          <a className="pubfin-link" href={shop.url} target="_blank" rel="noreferrer">{translate("Магазин на Uzum ")}<ExternalLink />
           </a>
         </div>
         <div className="table-wrap">
           <table className="pubfin-table">
             <thead>
               <tr>
-                <th>Товар</th>
-                <th>Цена</th>
-                <th>Без скидки</th>
-                <th>Заказов всего</th>
-                <th>Заказов/мес</th>
-                <th>Выручка/мес</th>
-                <th>Остаток</th>
-                <th>Хватит, дн.</th>
-                <th>Отзывы</th>
+                <th>{translate("Товар")}</th>
+                <th>{translate("Цена")}</th>
+                <th>{translate("Без скидки")}</th>
+                <th>{translate("Заказов всего")}</th>
+                <th>{translate("Заказов/мес")}</th>
+                <th>{translate("Выручка/мес")}</th>
+                <th>{translate("Остаток")}</th>
+                <th>{translate("Хватит, дн.")}</th>
+                <th>{translate("Отзывы")}</th>
               </tr>
             </thead>
             <tbody>
@@ -144,25 +147,24 @@ function Report({ data, page }: { data: PublicStore; page: "finance" | "buyouts"
                     <div className="pubfin-product">
                       {p.photo && <img src={p.photo} alt="" loading="lazy" />}
                       <a className="pubfin-link" href={`https://uzum.uz/uz/product/item-${p.id}`} target="_blank" rel="noreferrer">
-                        {p.title}
+                        {translate(p.title)}
                       </a>
                     </div>
                   </td>
-                  <td>{num(p.price)}</td>
-                  <td>{num(p.full_price)}</td>
-                  <td>{p.orders_counter != null ? num(p.orders_counter) + "+" : "—"}</td>
-                  <td>{num(p.est_monthly_orders)}</td>
-                  <td>{num(p.est_monthly_revenue)}</td>
-                  <td>{num(p.stock)}</td>
-                  <td>{p.days_of_stock != null ? num(p.days_of_stock) : "—"}</td>
-                  <td>{num(p.reviews)}</td>
+                  <td>{translate(num(p.price))}</td>
+                  <td>{translate(num(p.full_price))}</td>
+                  <td>{translate(p.orders_counter != null ? num(p.orders_counter) + "+" : "—")}</td>
+                  <td>{translate(num(p.est_monthly_orders))}</td>
+                  <td>{translate(num(p.est_monthly_revenue))}</td>
+                  <td>{translate(num(p.stock))}</td>
+                  <td>{translate(p.days_of_stock != null ? num(p.days_of_stock) : "—")}</td>
+                  <td>{translate(num(p.reviews))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="pubfin-note">
-          Изучено товаров: {totals.products_observed} из {num(totals.products_total)} · обновлено {data.generated_at.slice(0, 16).replace("T", " ")}
+        <p className="pubfin-note">{translate("Изучено товаров: ")}{totals.products_observed}{translate(" из ")}{translate(num(totals.products_total))}{translate(" · обновлено ")}{translate(data.generated_at.slice(0, 16).replace("T", " "))}
         </p>
       </Card>
     </>

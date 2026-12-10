@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 import { Button, Input, Heading } from "./ui/primitives";
 import { Modal } from "./ui/dialog";
 export { Modal } from "./ui/dialog";
@@ -39,18 +40,18 @@ export function RangeFields({
   return (
     <div className="range-fields">
       <div className="control-field">
-        <span>С</span>
+        <span>{translate("С")}</span>
         <DatePicker
-          label="Начало периода"
+          label={translate("Начало периода")}
           value={value.from}
           max={value.to || TODAY}
           onChange={(from) => onChange({ ...value, from })}
         />
       </div>
       <div className="control-field">
-        <span>По</span>
+        <span>{translate("По")}</span>
         <DatePicker
-          label="Конец периода"
+          label={translate("Конец периода")}
           value={value.to}
           min={value.from}
           max={TODAY}
@@ -95,7 +96,7 @@ export function FilterDialog({
     <Modal
       open={open}
       onClose={onClose}
-      title={tab === "sales" ? "Фильтр продаж" : "Фильтр услуг"}
+      title={translate(tab === "sales" ? "Фильтр продаж" : "Фильтр услуг")}
     >
       <form
         onSubmit={(e) => {
@@ -103,8 +104,7 @@ export function FilterDialog({
           if (validRange(draft)) onApply(draft);
         }}
       >
-        <p className="field-caption">
-          Даты {tab === "sales" ? "заказа" : "оплаты"}
+        <p className="field-caption">{translate("Даты ")}{translate(tab === "sales" ? "заказа" : "оплаты")}
         </p>
         <RangeFields
           value={draft}
@@ -129,7 +129,7 @@ export function FilterDialog({
                 })
               }
             >
-              {label}
+              {translate(label)}
             </Button>
           ))}
         </div>
@@ -137,12 +137,10 @@ export function FilterDialog({
           <CustomCheckbox
             checked={draft.returns}
             onChange={(returns) => setDraft({ ...draft, returns })}
-          >
-            Только возвраты
-          </CustomCheckbox>
+          >{translate("Только возвраты")}</CustomCheckbox>
         ) : (
           <fieldset className="source-field">
-            <legend>Источник оплаты</legend>
+            <legend>{translate("Источник оплаты")}</legend>
             <div className="presets">
               {SOURCES.map((s) => (
                 <Button
@@ -152,32 +150,26 @@ export function FilterDialog({
                   className={draft.source === s ? "active" : ""}
                   onClick={() => setDraft({ ...draft, source: s })}
                 >
-                  {s}
+                  {translate(s)}
                 </Button>
               ))}
             </div>
           </fieldset>
         )}
-        <p className="muted-note">Фильтр применяется только к этой таблице</p>
+        <p className="muted-note">{translate("Фильтр применяется только к этой таблице")}</p>
         {!validRange(draft) && (
-          <p className="form-error">
-            Укажите корректный период: начало не позже окончания.
-          </p>
+          <p className="form-error">{translate("Укажите корректный период: начало не позже окончания.")}</p>
         )}
         <div className="modal-actions">
           <Button
             type="button"
             onClick={() => setDraft({ ...initialFilters(), ...globalRange })}
-          >
-            Очистить
-          </Button>
+          >{translate("Очистить")}</Button>
           <Button
             className="primary"
             type="submit"
             disabled={!validRange(draft)}
-          >
-            Применить
-          </Button>
+          >{translate("Применить")}</Button>
         </div>
       </form>
     </Modal>
@@ -226,18 +218,18 @@ export function TableSection({
           <Search />
           <Input
             type="search"
-            aria-label={saleMode ? "Поиск продаж" : "Поиск услуг"}
+            aria-label={translate(saleMode ? "Поиск продаж" : "Поиск услуг")}
             placeholder={
-              saleMode
+              translate(saleMode
                 ? "Товар, SKU или номер заказа"
-                : "Услуга или номер операции"
+                : "Услуга или номер операции")
             }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
         <span aria-live="polite">
-          {rows.length} {saleMode ? "продаж" : "операций"}
+          {rows.length} {translate(saleMode ? "продаж" : "операций")}
         </span>
       </div>
       <div
@@ -245,16 +237,16 @@ export function TableSection({
         tabIndex={0}
         role="region"
         aria-label={
-          saleMode
+          translate(saleMode
             ? "Таблица продаж, прокручивается горизонтально"
-            : "Таблица услуг, прокручивается горизонтально"
+            : "Таблица услуг, прокручивается горизонтально")
         }
       >
         <table>
           <caption className="sr-only">
-            {saleMode
+            {translate(saleMode
               ? "Продажи. Цена и себестоимость за единицу, остальные суммы за весь заказ."
-              : "Оплата услуг. Минус — списание, плюс — возврат."}
+              : "Оплата услуг. Минус — списание, плюс — возврат.")}
           </caption>
           <thead>
             <tr>
@@ -263,7 +255,7 @@ export function TableSection({
                   className="sort-button"
                   onClick={() => setAscending((v) => !v)}
                 >
-                  {saleMode ? "Создан, UZB" : "Дата оплаты"}
+                  {translate(saleMode ? "Создан, UZB" : "Дата оплаты")}
                   <ArrowUpDown />
                 </Button>
               </th>
@@ -290,7 +282,7 @@ export function TableSection({
                     "",
                   ]
               ).map((h, i) => (
-                <th key={i}>{h}</th>
+                <th key={i}>{translate(h)}</th>
               ))}
             </tr>
           </thead>
@@ -311,29 +303,29 @@ export function TableSection({
         {!rows.length && (
           <div className="empty-state" role="status">
             <SearchX />
-            <Heading level={3}>Операции не найдены</Heading>
-            <p>Попробуйте другой период, магазин или поисковый запрос.</p>
+            <Heading level={3}>{translate("Операции не найдены")}</Heading>
+            <p>{translate("Попробуйте другой период, магазин или поисковый запрос.")}</p>
             {query && (
-              <Button onClick={() => setQuery("")}>Очистить поиск</Button>
+              <Button onClick={() => setQuery("")}>{translate("Очистить поиск")}</Button>
             )}
           </div>
         )}
       </div>
       <div className="table-bottom">
         <span>
-          {rows.length
+          {translate(rows.length
             ? "Показано " +
               (safePage * PAGE_SIZE + 1) +
               "–" +
               Math.min((safePage + 1) * PAGE_SIZE, rows.length) +
               " из " +
               rows.length
-            : "Нет записей"}{" "}
-          <span className="currency-note">· суммы в UZS</span>
+            : "Нет записей")}{" "}
+          <span className="currency-note">{translate("· суммы в сум")}</span>
         </span>
-        <nav className="pagination" aria-label="Страницы таблицы">
+        <nav className="pagination" aria-label={translate("Страницы таблицы")}>
           <Button
-            aria-label="Предыдущая страница"
+            aria-label={translate("Предыдущая страница")}
             disabled={safePage === 0}
             onClick={() => setPage(safePage - 1)}
           >
@@ -349,7 +341,7 @@ export function TableSection({
                   <span className="ellipsis">…</span>
                 )}
                 <Button
-                  aria-label={"Страница " + (p + 1)}
+                  aria-label={translate("Страница " + (p + 1))}
                   aria-current={p === safePage ? "page" : undefined}
                   className={p === safePage ? "active" : ""}
                   onClick={() => setPage(p)}
@@ -359,7 +351,7 @@ export function TableSection({
               </span>
             ))}
           <Button
-            aria-label="Следующая страница"
+            aria-label={translate("Следующая страница")}
             disabled={safePage === pages - 1}
             onClick={() => setPage(safePage + 1)}
           >
@@ -373,38 +365,36 @@ export function TableSection({
 function SalesRow({ row: r }: { row: Sale }) {
   return (
     <tr>
-      <td>
-        {dateCell(r.created)}
-        {MODE === "demo" ? " · 14:32" : ""}
+      <td className="table-date">
+        {translate(dateCell(r.created))}
+        {translate(MODE === "demo" ? " · 14:32" : "")}
       </td>
-      <td>{r.received ? dateCell(r.received) : "—"}</td>
-      <td className="mono">{r.id}</td>
+      <td className="table-date">{translate(r.received ? dateCell(r.received) : "—")}</td>
+      <td className="transaction-id">{translate(r.id)}</td>
       <td className="product-cell">
-        <strong>{r.title}</strong>
+        <strong>{translate(r.title)}</strong>
         <small>
-          {r.sku} · {r.shop}
+          <span className="ui-sku">{translate(r.sku)}</span> · {translate(r.shop)}
         </small>
         {r.returned && (
           <span className="return-badge">
-            <ArrowDownLeft />
-            Возврат
-          </span>
+            <ArrowDownLeft />{translate("Возврат")}</span>
         )}
       </td>
       <td>{r.qty}</td>
-      <td>{money(r.price)}</td>
-      <td className="muted-cell">{r.cost == null ? "—" : money(r.cost)}</td>
+      <td>{translate(money(r.price))}</td>
+      <td className="muted-cell">{translate(r.cost == null ? "—" : money(r.cost))}</td>
       <td className="payout-cell">
-        {r.returned ? (
-          <span title="Возвращённый заказ не включён в сумму к выводу">—</span>
+        {translate(r.returned ? (
+          <span title={translate("Возвращённый заказ не включён в сумму к выводу")}>—</span>
         ) : r.payout == null ? (
-          <span title="Заказ ещё не выдан">—</span>
+          <span title={translate("Заказ ещё не выдан")}>—</span>
         ) : (
           money(r.payout)
-        )}
+        ))}
       </td>
-      <td>{money(r.commission)}</td>
-      <td>{money(r.logistics)}</td>
+      <td>{translate(money(r.commission))}</td>
+      <td>{translate(money(r.logistics))}</td>
     </tr>
   );
 }
@@ -417,42 +407,38 @@ function ExpenseRow({
 }) {
   return (
     <tr>
-      <td>{dateCell(r.paid)} · 14:20</td>
-      <td>{dateCell(r.serviceDate)}</td>
-      <td className="mono">{r.id}</td>
+      <td className="table-date">{translate(dateCell(r.paid))} · 14:20</td>
+      <td className="table-date">{translate(dateCell(r.serviceDate))}</td>
+      <td className="transaction-id">{translate(r.id)}</td>
       <td className="product-cell">
-        <strong>{r.title}</strong>
-        <small>{r.source}</small>
+        <strong>{translate(r.title)}</strong>
+        <small>{translate(r.source)}</small>
       </td>
       <td>
-        {r.kind === "Возврат" ? (
+        {translate(r.kind === "Возврат" ? (
           <span className="return-badge">
-            <ArrowDownLeft />
-            Возврат
-          </span>
+            <ArrowDownLeft />{translate("Возврат")}</span>
         ) : (
           "Оплата"
-        )}
+        ))}
       </td>
-      <td>{r.shop}</td>
+      <td>{translate(r.shop)}</td>
       <td className={r.kind === "Возврат" ? "positive-amount" : ""}>
-        {r.kind === "Возврат" ? "+" : "−"}
-        {money(r.amount)}
+        {translate(r.kind === "Возврат" ? "+" : "−")}
+        {translate(money(r.amount))}
       </td>
       <td>
         <span className="status-badge">
           <Check />
-          {r.status}
+          {translate(r.status)}
         </span>
       </td>
       <td>
         <Button
           className="text-button"
-          aria-label={"Детали операции " + r.id}
+          aria-label={translate("Детали операции " + r.id)}
           onClick={() => onDetail(r)}
-        >
-          Открыть
-        </Button>
+        >{translate("Открыть")}</Button>
       </td>
     </tr>
   );

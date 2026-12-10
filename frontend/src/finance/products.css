@@ -16,11 +16,15 @@
   gap: var(--space-12);
 }
 .prd-search {
+  height: calc(var(--control-md) + 2 * var(--stroke));
   flex: 1 1 260px;
   min-width: 0;
 }
 .prd-export {
   margin-left: auto;
+  height: calc(var(--control-md) + 2 * var(--stroke));
+  min-height: 0;
+  padding: 0 var(--space-14);
 }
 .prd-table {
   display: grid;
@@ -29,6 +33,19 @@
 }
 .prd-table td {
   vertical-align: middle;
+}
+.prd-table .empty-state {
+  min-height: calc(var(--space-80) * 2);
+  justify-content: center;
+  color: var(--color-muted);
+}
+.prd-table .empty-state > svg {
+  color: var(--color-icon-secondary);
+}
+.prd-table .empty-state h3 {
+  margin: 0;
+  color: var(--color-muted);
+  font-weight: var(--weight-regular);
 }
 .prd-title.ui-button {
   height: auto;
@@ -40,9 +57,13 @@
   background: transparent;
   color: var(--color-ink);
 }
+button.prd-title.ui-button[data-variant="text"]:hover,
+button.prd-title.ui-button[data-variant="text"]:active {
+  background: transparent;
+  box-shadow: none;
+}
 .prd-title.ui-button:hover strong {
   color: var(--color-brand);
-  text-decoration: underline;
 }
 .prd-negative {
   color: var(--color-danger);
@@ -231,8 +252,12 @@
   max-width: 22rem;
 }
 .prd-photo-cell {
+  height: auto;
+  vertical-align: top;
+}
+.prd-product-content {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-12);
 }
 .prd-title.ui-button strong {
@@ -242,7 +267,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.prd-photo-cell small {
+.prd-product-content small {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -255,10 +280,11 @@
   white-space: nowrap;
   max-width: 100%;
 }
-.prd-photo-cell > span:last-child {
+.prd-product-content > span:last-child {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .prd-photo {
   flex: none;
@@ -288,4 +314,8 @@
   .prd-export {
     margin-left: 0;
   }
+}
+.prd-filters .ui-segments.tabs {
+  min-height: calc(var(--control-md) + 2 * var(--stroke));
+  align-items: center;
 }

@@ -1,0 +1,40 @@
+# Posts repository updates to the team's Telegram group.
+# Needs the TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets (TELEGRAM_THREAD_ID is optional, for a topic).
+# Pushes and pull requests use this file from their own branch; the other events use the copy on main.
+name: Telegram
+
+on:
+  push:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+  pull_request_review:
+    types: [submitted]
+  issues:
+    types: [opened, closed, reopened]
+  release:
+    types: [published]
+  deployment_status:
+  workflow_run:
+    # Names of the check workflows to report on. Add a workflow with this name (or list yours here).
+    workflows: ["CI"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Send to Telegram
+        run: python3 .github/scripts/telegram_notify.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}

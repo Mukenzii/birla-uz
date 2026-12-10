@@ -2,12 +2,15 @@
    Edit semantic tokens here; component and page styles consume them. */
 :root {
   --font-ui: "Onest", sans-serif;
+  --font-code: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --color-brand: #0166ff;
   --color-brand-hover: #0057db;
   --color-brand-soft: #edf3ff;
   --color-brand-chart-soft: #dbeafe;
   --color-canvas: #f5f6f8;
   --color-surface: #ffffff;
+  --color-ocean: var(--color-canvas);
+  --color-island: var(--color-surface);
   --color-surface-hover: #eceef2;
   --color-surface-subtle: #fafbfc;
   --color-ink: #292936;
@@ -20,13 +23,13 @@
   --color-placeholder: #9296a2;
   --color-border: #e6e8ef;
   --color-border-strong: #c3c7d1;
-  --color-success: #087c4b;
-  --color-success-dot: #00b968;
-  --color-success-soft: #e7f7ee;
-  --color-danger: #ae3c2b;
-  --color-danger-soft: #fff0e9;
-  --color-warning: #78551c;
-  --color-warning-soft: #fff6e7;
+  --color-success: #00cc52;
+  --color-success-dot: var(--color-success);
+  --color-success-soft: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+  --color-danger: #ff4400;
+  --color-danger-soft: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+  --color-warning: #ff8800;
+  --color-warning-soft: color-mix(in srgb, var(--color-warning) 10%, var(--color-surface));
   --color-chart-1: #0166ff;
   --color-chart-2: #5c92f5;
   --color-chart-3: #91b7fa;
@@ -108,6 +111,7 @@
   --motion-fast: 150ms;
   --motion-normal: 200ms;
   --ease-ui: ease;
+  --ease-chart: cubic-bezier(0.77,0,0.175,1);
   --opacity-disabled: 0.38;
   --layout-sidebar: 240px;
   --layout-sidebar-compact: 216px;
@@ -115,7 +119,7 @@
   --layer-popup: 100;
   --layer-dialog: 200;
   --number-width-display: proportional-nums;
-  --number-width-table: tabular-nums;
+  --number-width-table: proportional-nums;
   --canvas: var(--color-canvas);
   --card: var(--color-surface);
   --text: var(--color-ink);

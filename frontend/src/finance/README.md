@@ -49,3 +49,6 @@ Custom controls: store dropdown uses Radix radio-menu; dates use a custom calend
 ## Shared UI system
 
 The Finance and Buyouts pages now share `ui/`. Open `#/ui-kit` for the live component catalogue; see [UI contracts and tokens](ui/README.md). Run `node src/finance/ui/audit.mjs` to check token usage before building.
+
+## Currency display
+User-approved wording: Russian interface uses **сум**, English interface uses **sum** (lowercase), including metrics, tables, charts, tooltips and exports. Do not display the ISO code UZS in the interface; keep machine-readable currency codes unchanged in API/data contracts.

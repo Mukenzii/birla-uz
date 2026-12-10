@@ -1,3 +1,6 @@
+import { formatMessage } from "./i18n";
+import { useSelectedShop } from "./store-scope";
+import { t as translate } from "./i18n";
 import { Card } from "./ui/primitives";
 import { Button, Input, Heading } from "./ui/primitives";
 import { useEffect, useMemo, useState } from "react";
@@ -11,10 +14,10 @@ import {
   Check,
   Info,
   SlidersHorizontal,
-  RotateCcw,
+  X,
 } from "@/icons";
 import { StoreSelect, DatePicker } from "./controls";
-import { DataStatus } from "./session";
+import { DataStatus, useSession } from "./session";
 import { api } from "./api";
 import { Modal } from "./parts";
 import { money, shortDate, type Range } from "./data";
@@ -43,6 +46,23 @@ import "./buyouts.css";
 
 const periodText = (r: Range) =>
   `${shortDate(r.from)} — ${shortDate(r.to)} ${r.to.slice(0, 4)}`;
+
+function MissingCostWarning({ scope, count }: { scope: string; count: number }) {
+  const storageKey = `birla.dismissed-cost-warning:${scope}`;
+  const [closed, setClosed] = useState(() => {
+    try { return localStorage.getItem(storageKey) === "1"; } catch { return false; }
+  });
+  if (closed) return null;
+  return <div className="buy-warning buy-warning-dismissible" role="status">
+    <span>{translate("Не указана себестоимость для ")}{count}{translate(" выкупленных товаров. Прибыль и маржа не рассчитаны — неизвестные затраты не считаются нулевыми.")}</span>
+    <Button variant="text" size="sm" className="buy-warning-close"
+      aria-label={translate("Закрыть")}
+      onClick={() => {
+        setClosed(true);
+        try { localStorage.setItem(storageKey, "1"); } catch { /* Still dismiss in this view. */ }
+      }}><X aria-hidden="true" /></Button>
+  </div>;
+}
 function readCosts(): Costs {
   try {
     const raw = JSON.parse(localStorage.getItem("birla.buyouts.costs") || "{}");
@@ -63,11 +83,12 @@ function readCosts(): Costs {
   }
 }
 export default function BuyoutsPage() {
+  const session = useSession();
   const [range, setRange] = useState<Range>(START_RANGE),
     [draft, setDraft] = useState<Range>(START_RANGE),
     [periodOpen, setPeriodOpen] = useState(false),
     [preset, setPreset] = useState("month");
-  const [shop, setShop] = useState("all"),
+  const [shop, setShop] = useSelectedShop(),
     [basis, setBasis] = useState<Basis>("received"),
     [search, setSearch] = useState(""),
     [sku, setSku] = useState("all"),
@@ -84,6 +105,7 @@ export default function BuyoutsPage() {
     () => ({ range, shop, basis, search, sku, category, variant }),
     [range, shop, basis, search, sku, category, variant],
   );
+  const warningScope = JSON.stringify([session.mode, session.user?.email, shop, range.from, range.to, basis]);
   const rows = useMemo(() => selectOrders(query), [query]);
   const totals = useMemo(() => summary(rows, costs), [rows, costs]),
     prior = useMemo(
@@ -182,14 +204,14 @@ export default function BuyoutsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Выкупы и прибыль</Heading>
-            <p>От заказов к реальному результату магазина</p>
+            <Heading level={1}>{translate("Выкупы и прибыль")}</Heading>
+            <p>{translate("От заказов к реальному результату магазина")}</p>
           </div>
           <div className="buy-inline">
             <DataStatus />
             <Button
               className="icon-button"
-              aria-label="Как считается отчёт"
+              aria-label={translate("Как считается отчёт")}
               onClick={() => setHelp(true)}
             >
               <CircleHelp />
@@ -199,9 +221,7 @@ export default function BuyoutsPage() {
               onClick={downloadReport}
               disabled={!rows.length}
             >
-              <Download />
-              Скачать отчёт
-            </Button>
+              <Download />{translate("Скачать отчёт")}</Button>
           </div>
         </div>
         <div className="toolbar buy-filters">
@@ -215,12 +235,12 @@ export default function BuyoutsPage() {
             }}
           >
             <CalendarDays />
-            {periodText(range)}
+            {translate(periodText(range))}
             <ChevronDown />
           </Button>
           <StoreSelect value={shop} onChange={setShop} />
           <Choice
-            label="Сравнение"
+            label={translate("Сравнение")}
             value={compare}
             options={[
               { value: "previous", label: "С предыдущим периодом" },
@@ -229,13 +249,12 @@ export default function BuyoutsPage() {
             onChange={setCompare}
           />
           <Button
+            className="ui-filter-trigger"
             aria-expanded={extra}
             aria-controls="buy-extra-filters"
             onClick={() => setExtra(!extra)}
           >
-            <SlidersHorizontal />
-            Фильтры
-            {activeCount > 0 && (
+            <SlidersHorizontal />{translate("Фильтры")}{activeCount > 0 && (
               <span className="buy-count">{activeCount}</span>
             )}
           </Button>
@@ -243,7 +262,7 @@ export default function BuyoutsPage() {
         <div
           className="buy-presets"
           role="group"
-          aria-label="Быстрый выбор периода"
+          aria-label={translate("Быстрый выбор периода")}
         >
           {PRESETS.map(([key, label]) => (
             <Button
@@ -252,7 +271,7 @@ export default function BuyoutsPage() {
               aria-pressed={preset === key}
               onClick={() => choosePeriod(key)}
             >
-              {label}
+              {translate(label)}
             </Button>
           ))}
         </div>
@@ -260,17 +279,17 @@ export default function BuyoutsPage() {
           <label className="search-input">
             <Search />
             <Input
-              aria-label="Поиск выкупов по товару или SKU"
+              aria-label={translate("Поиск выкупов по товару или SKU")}
               type="search"
-              placeholder="Название товара или SKU"
+              placeholder={translate("Название товара или SKU")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
           <div className="buy-inline">
-            <span className="buy-muted">Считать по</span>
+            <span className="buy-muted">{translate("Считать по")}</span>
             <Segments<Basis>
-              label="Дата расчёта"
+              label={translate("Дата расчёта")}
               value={basis}
               onChange={setBasis}
               items={[
@@ -279,10 +298,7 @@ export default function BuyoutsPage() {
               ]}
             />
           </div>
-          <Button className="text-button buy-reset" onClick={reset}>
-            <RotateCcw />
-            Сбросить
-          </Button>
+          <Button variant="secondary" className="buy-reset" onClick={reset}>{translate("Сбросить")}</Button>
         </div>
         {extra && (
           <div className="buy-extra-filters" id="buy-extra-filters">
@@ -299,7 +315,7 @@ export default function BuyoutsPage() {
               ]}
             />
             <Choice
-              label="Категория"
+              label={translate("Категория")}
               value={category}
               onChange={setCategory}
               options={[
@@ -310,7 +326,7 @@ export default function BuyoutsPage() {
               ]}
             />
             <Choice
-              label="Издание"
+              label={translate("Издание")}
               value={variant}
               onChange={setVariant}
               options={[
@@ -326,39 +342,29 @@ export default function BuyoutsPage() {
       <div className="buy-status">
         <span>
           {totals.missing ? <Info /> : <Check />}
-          {totals.units
-            ? `Себестоимость заполнена для ${percent(((totals.units - totals.missing) / totals.units) * 100)} выкупленных товаров`
-            : "В выбранной выборке пока нет выкупов"}
-          <Button className="text-button" onClick={() => setEditor(true)}>
-            Изменить
-          </Button>
+          {translate(totals.units
+            ? formatMessage("Себестоимость заполнена для {0} выкупленных товаров", percent(((totals.units - totals.missing) / totals.units) * 100))
+            : "В выбранной выборке пока нет выкупов")}
+          <Button className="text-button" onClick={() => setEditor(true)}>{translate("Изменить")}</Button>
         </span>
         <span>
-          {LIVE ? "Uzum" : "Демо"} на {shortDate(AS_OF)} {AS_OF.slice(0, 4)} ·
-          Ташкент
-        </span>
+          {translate(LIVE ? "Uzum" : "Демо")}{translate(" на ")}{translate(shortDate(AS_OF))} {translate(AS_OF.slice(0, 4))}{translate(" · Ташкент")}</span>
       </div>
       {notice && (
         <div className="buy-notice" role="status">
-          {notice}
-          <Button className="text-button" onClick={() => setNotice("")}>
-            Скрыть
-          </Button>
+          {translate(notice)}
+          <Button className="text-button" onClick={() => setNotice("")}>{translate("Скрыть")}</Button>
         </div>
       )}
       {totals.missing > 0 && (
-        <div className="buy-warning" role="status">
-          Не указана себестоимость для {totals.missing} выкупленных товаров.
-          Прибыль и маржа не рассчитаны — неизвестные затраты не считаются
-          нулевыми.
-        </div>
+        <MissingCostWarning key={warningScope} scope={warningScope} count={totals.missing} />
       )}
       {!rows.length && (
         <Card as="div" className="buy-empty" role="status">
           <Search />
-          <Heading level={2}>Заказов не найдено</Heading>
-          <p>Попробуйте другой период, магазин или название товара.</p>
-          <Button onClick={reset}>Сбросить все фильтры</Button>
+          <Heading level={2}>{translate("Заказов не найдено")}</Heading>
+          <p>{translate("Попробуйте другой период, магазин или название товара.")}</p>
+          <Button onClick={reset}>{translate("Сбросить все фильтры")}</Button>
         </Card>
       )}
       <Metrics
@@ -367,35 +373,29 @@ export default function BuyoutsPage() {
         compare={compare === "previous"}
       />
       {compare === "previous" && (
-        <p className="buy-comparison-note">
-          Сравнение с {periodText(previousRange(range))} — столько же
-          календарных дней. Недели начинаются с понедельника.
-        </p>
+        <p className="buy-comparison-note">{translate("Сравнение с ")}{translate(periodText(previousRange(range)))}{translate(" — столько же календарных дней. Недели начинаются с понедельника.")}</p>
       )}
       <Trend query={query} costs={costs} compare={compare === "previous"} />
       <Card as="div" className="buy-settlement">
         <div>
-          <span>К выплате после удержаний</span>
+          <span>{translate("К выплате после удержаний")}</span>
           <strong>
-            {money(totals.payout)} <small>сум</small>
+            {translate(money(totals.payout))} <small>{translate("сум")}</small>
           </strong>
         </div>
         <div>
-          <span>Уже доступно</span>
+          <span>{translate("Уже доступно")}</span>
           <strong>
-            {money(totals.available)} <small>сум</small>
+            {translate(money(totals.available))} <small>{translate("сум")}</small>
           </strong>
         </div>
         <div>
-          <span>Ожидает выплаты</span>
+          <span>{translate("Ожидает выплаты")}</span>
           <strong>
-            {money(totals.pending)} <small>сум</small>
+            {translate(money(totals.pending))} <small>{translate("сум")}</small>
           </strong>
         </div>
-        <p>
-          В демо деньги доступны через 10 дней после получения заказа. Это
-          модель, а не баланс кабинета Uzum.
-        </p>
+        <p>{translate("В демо деньги доступны через 10 дней после получения заказа. Это модель, а не баланс кабинета Uzum.")}</p>
       </Card>
       <MoneyFlow totals={totals} />
       <Funnel rows={rows} />
@@ -418,63 +418,58 @@ export default function BuyoutsPage() {
       />
       <Card as="section" className="buy-report">
         <div>
-          <Heading level={2}>Итог за период</Heading>
+          <Heading level={2}>{translate("Итог за период")}</Heading>
           <p>
-            {periodText(range)} · {shop === "all" ? "Все магазины" : shop}
+            {translate(periodText(range))} · {translate(shop === "all" ? "Все магазины" : shop)}
           </p>
           <p className="buy-muted">
-            {totals.transit
-              ? `${totals.transit} товаров ещё в пути — результат предварительный.`
-              : "Все заказы выборки завершены."}
+            {translate(totals.transit
+              ? formatMessage("{0} товаров ещё в пути — результат предварительный.", totals.transit)
+              : "Все заказы выборки завершены.")}
           </p>
         </div>
         <div className="buy-report-value">
-          <span>Чистая прибыль</span>
+          <span>{translate("Чистая прибыль")}</span>
           <strong>
-            {totals.missing ? "—" : money(totals.profit)}{" "}
-            <small>{totals.missing ? "" : "сум"}</small>
+            {translate(totals.missing ? "—" : money(totals.profit))}{" "}
+            <small>{translate(totals.missing ? "" : "сум")}</small>
           </strong>
         </div>
         <div className="buy-inline">
           <Button className="outline" onClick={() => window.print()}>
-            <FileText />
-            Печать / PDF
-          </Button>
+            <FileText />{translate("Печать / PDF")}</Button>
           <Button
             className="primary"
             onClick={downloadReport}
             disabled={!rows.length}
           >
-            <Download />
-            CSV для Excel
-          </Button>
+            <Download />{translate("CSV для Excel")}</Button>
         </div>
       </Card>
       <Modal
         open={periodOpen}
         onClose={() => setPeriodOpen(false)}
-        title="Период отчёта"
+        title={translate("Период отчёта")}
       >
         <p className="modal-intro">
-          {LIVE ? "Данные Uzum" : "Демонстрационные данные"}: с{" "}
-          {shortDate(MIN_DATE)} по {shortDate(AS_OF)} {AS_OF.slice(0, 4)} года.
-        </p>
+          {translate(LIVE ? "Данные Uzum" : "Демонстрационные данные")}{translate(": с")}{" "}
+          {translate(shortDate(MIN_DATE))}{translate(" по ")}{translate(shortDate(AS_OF))} {translate(AS_OF.slice(0, 4))}{translate(" года.")}</p>
         <div className="range-fields">
           <div className="control-field">
-            <span>Начало периода</span>
+            <span>{translate("Начало периода")}</span>
             <DatePicker
               value={draft.from}
-              label="Начало периода выкупов"
+              label={translate("Начало периода выкупов")}
               min={MIN_DATE}
               max={draft.to}
               onChange={(from) => setDraft({ ...draft, from })}
             />
           </div>
           <div className="control-field">
-            <span>Конец периода</span>
+            <span>{translate("Конец периода")}</span>
             <DatePicker
               value={draft.to}
-              label="Конец периода выкупов"
+              label={translate("Конец периода выкупов")}
               min={draft.from}
               max={AS_OF}
               onChange={(to) => setDraft({ ...draft, to })}
@@ -482,7 +477,7 @@ export default function BuyoutsPage() {
           </div>
         </div>
         <div className="modal-actions">
-          <Button onClick={() => setPeriodOpen(false)}>Отмена</Button>
+          <Button onClick={() => setPeriodOpen(false)}>{translate("Отмена")}</Button>
           <Button
             className="primary"
             disabled={!validRange}
@@ -491,66 +486,35 @@ export default function BuyoutsPage() {
               setPreset("custom");
               setPeriodOpen(false);
             }}
-          >
-            Применить
-          </Button>
+          >{translate("Применить")}</Button>
         </div>
       </Modal>
       <Modal
         open={help}
         onClose={() => setHelp(false)}
-        title="Как устроен расчёт"
+        title={translate("Как устроен расчёт")}
       >
         <div className="buy-method">
           <p>
-            <strong>Выручка</strong> — сумма полученных и не возвращённых
-            товаров. Заказы в пути в неё не входят.
-          </p>
+            <strong>{translate("Выручка")}</strong>{translate(" — сумма полученных и не возвращённых товаров. Заказы в пути в неё не входят.")}</p>
           <p>
-            <strong>Прибыль</strong> = выручка − удержания Uzum − себестоимость
-            − налог. Маржа = прибыль / выручка. Если себестоимость неизвестна,
-            прибыль и маржа не показываются.
-          </p>
+            <strong>{translate("Прибыль")}</strong>{translate(" = выручка − удержания Uzum − себестоимость − налог. Маржа = прибыль / выручка. Если себестоимость неизвестна, прибыль и маржа не показываются.")}</p>
           <p>
-            <strong>Процент выкупа</strong> = выкуплено / (выкуплено + отменено
-            + возвращено). Везде используется количество товаров, а не заказов.
-            Отдельно показана доля выданных товаров без возврата.
-          </p>
+            <strong>{translate("Процент выкупа")}</strong>{translate(" = выкуплено / (выкуплено + отменено + возвращено). Везде используется количество товаров, а не заказов. Отдельно показана доля выданных товаров без возврата.")}</p>
           <p>
-            <strong>По дате получения:</strong> полученные и возвращённые товары
-            входят по дате получения, отменённые и ещё не полученные — по дате
-            заказа. Это смешанная выборка событий, а не конверсия одной когорты.
-            Для когорты используйте «Дату заказа».
-          </p>
+            <strong>{translate("По дате получения:")}</strong>{translate(" полученные и возвращённые товары входят по дате получения, отменённые и ещё не полученные — по дате заказа. Это смешанная выборка событий, а не конверсия одной когорты. Для когорты используйте «Дату заказа».")}</p>
           <p>
-            <strong>Воронка</strong> использует ту же выборку. Переключатель
-            «Заказы / товары» меняет только единицы воронки; карточки остаются в
-            товарах.
-          </p>
+            <strong>{translate("Воронка")}</strong>{translate(" использует ту же выборку. Переключатель «Заказы / товары» меняет только единицы воронки; карточки остаются в товарах.")}</p>
           {LIVE ? (
             <p>
-              <strong>Расходы:</strong> комиссия и логистика — фактические
-              суммы Uzum по каждому заказу; налог 1% — расчётная ставка.
-              Продвижение и хранение показаны в разделе «Финансы».
-            </p>
+              <strong>{translate("Расходы:")}</strong>{translate(" комиссия и логистика — фактические суммы Uzum по каждому заказу; налог 1% — расчётная ставка. Продвижение и хранение показаны в разделе «Финансы».")}</p>
           ) : (
             <p>
-              <strong>Демо-расходы:</strong> комиссия 19%, продвижение 1,8%,
-              налог 1%; логистика 5 250, хранение 240 и прочие удержания 180 сум
-              на выкупленную единицу. Это демонстрационные допущения, не
-              действующие тарифы Uzum. Затраты рассчитываются по каждой записи,
-              затем суммируются.
-            </p>
+              <strong>{translate("Демо-расходы:")}</strong>{translate(" комиссия 19%, продвижение 1,8%, налог 1%; логистика 5 250, хранение 240 и прочие удержания 180 сум на выкупленную единицу. Это демонстрационные допущения, не действующие тарифы Uzum. Затраты рассчитываются по каждой записи, затем суммируются.")}</p>
           )}
           <p>
-            <strong>Сравнение</strong> — предыдущий период той же длительности.
-            Поиск и фильтры пересчитывают весь отчёт; фильтры таблицы меняют
-            только таблицу и её CSV.
-          </p>
-          <p>
-            Данные созданы для прототипа. Реальные API, платежи и отправка
-            отчётов в Telegram не подключены.
-          </p>
+            <strong>{translate("Сравнение")}</strong>{translate(" — предыдущий период той же длительности. Поиск и фильтры пересчитывают весь отчёт; фильтры таблицы меняют только таблицу и её CSV.")}</p>
+          <p>{translate("Данные созданы для прототипа. Реальные API, платежи и отправка отчётов в Telegram не подключены.")}</p>
         </div>
       </Modal>
       {editor && (

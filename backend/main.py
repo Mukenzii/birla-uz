@@ -59,6 +59,8 @@ app.include_router(birla_ops.router)
 app.include_router(birla_market.router)
 from . import telegram_auth
 app.include_router(telegram_auth.router)
+from . import admin_api
+app.include_router(admin_api.router)
 
 @app.middleware("http")
 async def guards(request,call_next):
@@ -77,10 +79,24 @@ async def guards(request,call_next):
     if request.url.path.startswith("/api"):response.headers["Cache-Control"]="no-store"
     return response
 
+class Lead(BaseModel):
+    contact:str=Field(min_length=3,max_length=100)
+    shop:str=Field(default="",max_length=300)
+    shops:Literal["","1","2-3","4+"]=""
+    platforms:list[str]=Field(default_factory=list,max_length=8)
+
 def email_valid(email):
     email=email.strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):raise HTTPException(422,"Email noto‘g‘ri.")
     return email
+
+@app.post("/api/leads")
+def lead(a:Lead,request:Request):
+    """Landing «Подключим вместе» request; the team follows up by phone or Telegram."""
+    rate_limit(request.client.host)
+    platforms=",".join(p.strip()[:40] for p in a.platforms if p.strip())
+    with db() as c:c.execute("INSERT INTO leads VALUES(?,?,?,?,?,?)",(uid(),stamp(),a.contact.strip(),a.shop.strip(),a.shops,platforms))
+    return {"ok":True}
 
 @app.post("/api/auth/logout")
 def logout(request:Request,response:Response):

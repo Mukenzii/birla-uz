@@ -1,3 +1,4 @@
+import { getLocale } from "./locale";
 export type Mode = "demo" | "live";
 export let MODE: Mode = "demo";
 const DEMO_TODAY = "2026-12-06";
@@ -22,17 +23,17 @@ export const initialFilters = (): Filters => ({
   source: "Все",
 });
 export const money = (v: number) =>
-  new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(v).replace(/\u00a0/g, "\u202f");
+  new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(v).replace(/\u00a0/g, "\u202f");
 export const millions = (v: number) =>
-  new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(v / 1e6) +
-  " млн сум";
+  new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(v / 1e6) +
+  (getLocale() === "en-US" ? "M sum" : " млн сум");
 export function addDays(date: string, count: number) {
   const d = new Date(date + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + count);
   return d.toISOString().slice(0, 10);
 }
 export const shortDate = (date: string) =>
-  new Intl.DateTimeFormat("ru-RU", {
+  new Intl.DateTimeFormat(getLocale(), {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
