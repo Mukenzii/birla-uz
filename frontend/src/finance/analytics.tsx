@@ -28,7 +28,7 @@ import { Badge, Button, Card, ChartTooltip, Heading, Input } from "./ui/primitiv
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
 import { StoreSelect } from "./controls";
-import { DataStatus, useSession } from "./session";
+import { DataStatus, SyncBanner, useSession } from "./session";
 import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
 import { goTo } from "./routes";
 import { addDays, money, shortDate, type Range } from "./data";
@@ -314,11 +314,12 @@ export default function AnalyticsPage() {
               <p>{translate(SOURCE)}</p>
             </div>
             <div className="an-inline">
-              <DataStatus />
+              <DataStatus banner />
               <Button variant="ghost" onClick={() => goTo("stores")}>
                 <KeyRound />{translate("Подключить API-ключ")}</Button>
             </div>
           </div>
+          <SyncBanner />
         </Card>
         <PublicFrame store={store} title={translate("Магазин на Uzum")}>
           {(d) => <PublicAnalytics d={d} />}
@@ -384,13 +385,14 @@ export default function AnalyticsPage() {
             <p>{translate(periodLabel(range))}{translate(" · по дате заказа")}</p>
           </div>
           <div className="an-inline">
-            <DataStatus />
+            <DataStatus banner />
             <Button className="primary" onClick={download} disabled={!data.rows.length}>
               <Download />
               Excel
             </Button>
           </div>
         </div>
+        <SyncBanner />
         <div className="toolbar an-toolbar">
           <Segments<PeriodKey> label={translate("Период")} value={period} items={PERIODS} onChange={(v) => { setPeriod(v); setPage(0); }} />
           <StoreSelect value={shop} onChange={(v) => { setShop(v); setPage(0); }} />

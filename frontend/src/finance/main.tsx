@@ -80,7 +80,7 @@ import { StoreSelect, DatePicker } from "./controls";
 import "./style.css";
 import BuyoutsPage from "./buyouts";
 import CompetitorsPage from "./competitors";
-import { SessionRoot, useSession, DataStatus } from "./session";
+import { SessionRoot, useSession, DataStatus, SyncBanner } from "./session";
 import PublicFinance from "./public-finance";
 
 import { ROUTES, pageFromLocation, pathFor, type Page } from "./routes";
@@ -447,8 +447,9 @@ function App() {
                   <Heading level={1}>{translate("Финансы")}</Heading>
                   <p>{translate("Продажи, комиссии и оплата услуг — в одном месте")}</p>
                 </div>
-                <DataStatus />
+                <DataStatus banner />
               </div>
+              <SyncBanner />
               <div className="toolbar">
                 <Button
                   className="outline"

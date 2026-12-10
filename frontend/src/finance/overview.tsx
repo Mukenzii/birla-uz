@@ -19,7 +19,7 @@ import { Modal } from "./ui/dialog";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
-import { DataStatus, useSession } from "./session";
+import { DataStatus, SyncBanner, useSession } from "./session";
 import { usePublicStore, type PublicStore } from "./public-store";
 import { forecastFor, money, shortDate, transitFor } from "./data";
 import { VARIANTS, compact, delta, effectiveCost, percent, previousRange, summary } from "./buyouts-data";
@@ -201,11 +201,12 @@ export default function OverviewPage() {
               <p>{translate(SOURCE)}</p>
             </div>
             <div className="ov-inline">
-              <DataStatus />
+              <DataStatus banner />
               <Button variant="ghost" onClick={() => goTo("stores")}>
                 <KeyRound />{translate("Подключить API-ключ")}</Button>
             </div>
           </div>
+          <SyncBanner />
         </Card>
         <PublicFrame store={store} title={translate("Магазин на Uzum")}>
           {(p) => <PublicOverview d={p} />}
@@ -222,10 +223,11 @@ export default function OverviewPage() {
             <p>{translate(periodLabel(d.range))}</p>
           </div>
           <div className="ov-inline">
-            <DataStatus />
+            <DataStatus banner />
             <Segments<"7" | "30" | "90"> label={translate("Период")} value={days} items={PERIODS} onChange={setDays} />
           </div>
         </div>
+        <SyncBanner />
       </Card>
 
       <section className="ui-metric-grid ov-metrics" aria-label={translate("Ключевые показатели")}>

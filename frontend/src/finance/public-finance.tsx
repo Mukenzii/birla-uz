@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts";
 import { Calculator, ExternalLink, Layers, ShoppingBag, Star, Wallet } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Card, ChartTooltip, Heading } from "./ui/primitives";
-import { ConnectPanel } from "./session";
+import { ConnectPanel, SyncBanner } from "./session";
 import { PublicStoreStatus, StorePicker, usePublicStore, type PublicStore } from "./public-store";
 import "./public-finance.css";
 
@@ -35,6 +35,7 @@ export default function PublicFinance({ page }: { page: "finance" | "buyouts" })
             <PublicStoreStatus state={store.state} />
           </div>
         </div>
+        <SyncBanner />
         {(store.state.kind === "none" || store.state.kind === "error") && <StorePicker onPick={store.setSlug} />}
       </Card>
       {store.state.kind === "ok" && <Report data={store.state.data} page={page} />}

@@ -75,8 +75,8 @@
   min-width: 15rem;
   padding: var(--space-8) var(--space-12);
   border-radius: var(--radius-control);
-  background: var(--color-warning-soft);
-  color: var(--color-warning);
+  background: var(--color-brand-soft);
+  color: var(--color-brand);
 }
 .sync-meter-head {
   display: flex;
@@ -102,7 +102,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--color-warning);
+  background: var(--color-brand);
   transition: width 0.6s ease;
 }
 .account-user {
@@ -132,4 +132,136 @@
   .auth-wait svg {
     animation: none;
   }
+}
+
+/* Sync banner in the overview heading card, under the title (SyncBannerView): spinning icon, stage line and a bar that fills with a moving sheen. */
+.sync-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  padding: var(--space-16) var(--space-20);
+  border-radius: var(--radius-card);
+  background: var(--color-brand-soft);
+  color: var(--color-ink);
+}
+.sync-banner-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-circle);
+  background: var(--color-surface);
+  color: var(--color-brand);
+}
+.sync-banner-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  animation: sync-spin 1.4s linear infinite;
+}
+.sync-banner-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.sync-banner-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.sync-banner-head b,
+.sync-banner-pct {
+  font-size: var(--text-body-lg);
+  font-weight: var(--weight-semibold);
+}
+.sync-banner-pct {
+  flex: none;
+  color: var(--color-brand);
+  font-variant-numeric: var(--number-width-table);
+}
+.sync-banner p {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+  font-variant-numeric: var(--number-width-table);
+}
+.sync-banner-note::before {
+  content: " · ";
+}
+.sync-banner-track {
+  position: relative;
+  height: var(--space-8);
+  margin-top: var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.sync-banner-track i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: var(--color-brand);
+  overflow: hidden;
+  transition: width 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.sync-banner-track i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 45%), transparent);
+  transform: translateX(-100%);
+  animation: sync-sheen 1.6s ease-in-out infinite;
+}
+/* No progress yet: a short stripe runs across the track. */
+.sync-banner-track.is-waiting i {
+  width: 30%;
+  animation: sync-slide 1.4s ease-in-out infinite;
+}
+@keyframes sync-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes sync-sheen {
+  to { transform: translateX(100%); }
+}
+@keyframes sync-slide {
+  from { left: -30%; }
+  to { left: 100%; }
+}
+@media (max-width: 560px) {
+  .sync-banner {
+    align-items: flex-start;
+    gap: var(--space-12);
+    padding: var(--space-14) var(--space-16);
+  }
+  .sync-banner-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .sync-banner-icon svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  /* The note moves to its own line on phones. */
+  .sync-banner-note {
+    display: block;
+  }
+  .sync-banner-note::before {
+    content: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sync-banner-icon svg,
+  .sync-banner-track i::after,
+  .sync-banner-track.is-waiting i {
+    animation: none;
+  }
+}
+/* Inside the heading card the banner sits under the title row. */
+.page-heading .sync-banner {
+  margin-top: var(--space-16);
+  border-radius: var(--radius-16);
 }

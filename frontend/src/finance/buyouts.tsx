@@ -17,7 +17,7 @@ import {
   X,
 } from "@/icons";
 import { StoreSelect, DatePicker } from "./controls";
-import { DataStatus, useSession } from "./session";
+import { DataStatus, SyncBanner, useSession } from "./session";
 import { api } from "./api";
 import { Modal } from "./parts";
 import { money, shortDate, type Range } from "./data";
@@ -196,7 +196,7 @@ export default function BuyoutsPage() {
             <p>{translate("От заказов к реальному результату магазина")}</p>
           </div>
           <div className="buy-inline">
-            <DataStatus />
+            <DataStatus banner />
             <Button
               className="icon-button"
               aria-label={translate("Как считается отчёт")}
@@ -212,6 +212,7 @@ export default function BuyoutsPage() {
               <Download />{translate("Скачать отчёт")}</Button>
           </div>
         </div>
+        <SyncBanner />
         <div className="toolbar buy-filters">
           <Button
             className="outline"

@@ -1286,5 +1286,12 @@
   "Оборачиваемость до 60 дней — без оплаты": "Turnover up to 60 days — no charge",
   "{0} платных дней из {1}: первые {2} дней бесплатно": "{0} paid days of {1}: first {2} days free",
   "{0} дней на складе": "{0} days in the warehouse",
-  "Тарифы Uzum с {0} не сверены с официальными условиями, поэтому логистика по габаритам и хранение — оценка.": "Uzum tariffs from {0} are not checked against the official terms, so logistics by dimensions and storage are estimates."
+  "Тарифы Uzum с {0} не сверены с официальными условиями, поэтому логистика по габаритам и хранение — оценка.": "Uzum tariffs from {0} are not checked against the official terms, so logistics by dimensions and storage are estimates.",
+  "магазин {0} из {1}": "store {0} of {1}",
+  "Синхронизация данных": "Data sync",
+  "Идёт синхронизация с Uzum": "Syncing with Uzum",
+  "Готовим загрузку…": "Preparing the sync…",
+  "Цифры обновятся, когда загрузка закончится.": "Figures will update when it finishes.",
+  "Баннер синхронизации": "Sync banner",
+  "Показывается в шапке обзора, пока идёт загрузка из Uzum. Здесь прогресс условный и повторяется по кругу.": "Shown in the overview heading while Uzum data loads. The progress here is made up and loops."
 }

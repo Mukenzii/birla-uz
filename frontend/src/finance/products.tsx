@@ -16,7 +16,7 @@ import {
 } from "recharts";
 import { ArrowDown, ArrowUp, Blocks, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, ExternalLink, MessageSquare, Package, Pencil, Search, Store, Tag, Wallet } from "@/icons";
 import { api } from "./api";
-import { DataStatus, useSession } from "./session";
+import { DataStatus, SyncBanner, useSession } from "./session";
 import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
 import { sales as demoSales, TODAY, addDays } from "./data";
 import { Modal } from "./ui/dialog";
@@ -180,7 +180,7 @@ export default function ProductsPage() {
           <Heading level={1}>{translate("Товары")}</Heading>
           <div className="prd-inline">
             {view === "own" ? (
-              <DataStatus />
+              <DataStatus banner />
             ) : (
               <>
                 <Badge>{translate("Публичные данные Uzum")}</Badge>
@@ -189,6 +189,7 @@ export default function ProductsPage() {
             )}
           </div>
         </div>
+        <SyncBanner />
         {hasOwn && (
           <Segments<"own" | "public">
             label={translate("Источник")}

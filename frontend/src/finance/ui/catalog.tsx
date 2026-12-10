@@ -19,6 +19,7 @@ import { Modal } from "./dialog";
 import { MetricCard } from "./metric-card";
 import "./catalog.css";
 import { ChartCatalog } from "./chart-catalog";
+import { SyncBannerView, useDemoSyncProgress } from "../session";
 import { getLocale } from "../locale";
 
 const compact = (v: number) => new Intl.NumberFormat(getLocale(), { notation: "compact", maximumFractionDigits: 1 }).format(v);
@@ -297,6 +298,7 @@ export default function UICatalog() {
           ))}
         </div>
       </Card>
+      <SyncBannerDemo />
       <section id="kit-metrics">
         <Heading>{translate("Показатели с одинаковой сеткой")}</Heading>
         <Text tone="muted">{translate("Значение и сравнение остаются на одной высоте даже при переносе пояснения.")}</Text>
@@ -337,5 +339,17 @@ export default function UICatalog() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+/* Sync banner with made-up progress that loops, so the overview banner can be reviewed without a real Uzum sync. */
+function SyncBannerDemo() {
+  const progress = useDemoSyncProgress();
+  return (
+    <section id="kit-sync">
+      <Heading>{translate("Баннер синхронизации")}</Heading>
+      <Text tone="muted">{translate("Показывается в шапке обзора, пока идёт загрузка из Uzum. Здесь прогресс условный и повторяется по кругу.")}</Text>
+      <SyncBannerView progress={progress} />
+    </section>
   );
 }

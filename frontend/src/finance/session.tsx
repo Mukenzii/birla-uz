@@ -248,11 +248,73 @@ const STAGE_LABEL: Record<SyncProgress["stage"], string> = {
 };
 const count = (n: number) => new Intl.NumberFormat(getLocale()).format(n);
 
-/** "Заказы 5 200 из 12 230 · магазин 1 из 2" */
+/** "Заказы 5 200 из 12 230 · магазин 1 из 2". Each piece is translated on its own, so the line never mixes languages. */
 export function syncDetail(p: SyncProgress) {
   const amount = p.total ? formatMessage("{0} из {1}", count(p.done), count(p.total)) : p.done ? count(p.done) : "";
-  const shop = p.shops > 1 && p.stage !== "saving" ? formatMessage(" · магазин {0} из {1}", p.shop, p.shops) : "";
-  return `${STAGE_LABEL[p.stage]}${amount ? " " + amount : ""}${shop}`;
+  const shop = p.shops > 1 && p.stage !== "saving" ? " · " + formatMessage("магазин {0} из {1}", p.shop, p.shops) : "";
+  return `${translate(STAGE_LABEL[p.stage])}${amount ? " " + amount : ""}${shop}`;
+}
+
+const syncPercent = (p: SyncProgress | null | undefined) => (p ? Math.max(1, Math.min(99, Math.round(p.percent ?? 0))) : null);
+
+/** Wide banner above the overview while Uzum data loads: a spinning sync icon, the current stage and a bar that fills up.
+    Without progress yet, the bar runs as an indeterminate stripe. */
+export function SyncBannerView({ progress }: { progress: SyncProgress | null | undefined }) {
+  const pct = syncPercent(progress);
+  return (
+    <section className="sync-banner" aria-label={translate("Синхронизация данных")}>
+      <span className="sync-banner-icon" aria-hidden="true">
+        <RefreshCw />
+      </span>
+      <div className="sync-banner-body">
+        <div className="sync-banner-head">
+          <b>{translate("Идёт синхронизация с\u00a0Uzum")}</b>
+          <span className="sync-banner-pct">{pct === null ? "…" : `${pct}%`}</span>
+        </div>
+        <p>
+          {progress ? syncDetail(progress) : translate("Готовим загрузку…")}
+          <span className="sync-banner-note">{translate("Цифры обновятся, когда загрузка закончится.")}</span>
+        </p>
+        <span
+          className={`sync-banner-track${pct === null ? " is-waiting" : ""}`}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct ?? undefined}
+          aria-label={translate("Синхронизация данных")}
+        >
+          <i style={pct === null ? undefined : { width: `${pct}%` }} />
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/** Made-up progress that loops from 0 to 99%, for previews of the banner without a real Uzum sync. */
+const DEMO_STAGES: SyncProgress["stage"][] = ["shops", "products", "orders", "expenses", "saving"];
+export function useDemoSyncProgress(enabled = true): SyncProgress | null {
+  const [percent, setPercent] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setInterval(() => setPercent((p) => (p >= 99 ? 0 : p + 3)), 900);
+    return () => clearInterval(id);
+  }, [enabled]);
+  if (percent === 0) return null;
+  const step = Math.floor(percent / 20);
+  return { stage: DEMO_STAGES[Math.min(DEMO_STAGES.length - 1, step)], shop: Math.min(5, step + 1), shops: 5, done: percent * 410, total: 41_000, percent, at: "" };
+}
+
+/* Local development only: open a page with ?sync-preview to see the banner with demo progress. */
+const SYNC_PREVIEW = import.meta.env.DEV && new URLSearchParams(location.search).has("sync-preview");
+
+/** Shows the banner only while one of the workspace's connections is syncing. */
+export function SyncBanner() {
+  const s = useSession();
+  const demo = useDemoSyncProgress(SYNC_PREVIEW);
+  if (SYNC_PREVIEW) return <SyncBannerView progress={demo} />;
+  if (s.mode === "demo") return null;
+  const running = s.connections.find((c) => c.state === "running");
+  return running ? <SyncBannerView progress={running.progress} /> : null;
 }
 
 export function SyncMeter({ progress }: { progress: SyncProgress | null | undefined }) {
@@ -261,7 +323,7 @@ export function SyncMeter({ progress }: { progress: SyncProgress | null | undefi
     <span className="sync-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <span className="sync-meter-head">
         <b>{translate("Синхронизация ")}{translate(progress ? `${pct}%` : "…")}</b>
-        {progress && <small>{translate(syncDetail(progress))}</small>}
+        {progress && <small>{syncDetail(progress)}</small>}
       </span>
       <span className="sync-meter-track">
         <i style={{ width: `${progress ? pct : 4}%` }} />
@@ -270,7 +332,8 @@ export function SyncMeter({ progress }: { progress: SyncProgress | null | undefi
   );
 }
 
-export function DataStatus() {
+/** Data source badge for page headings. With `banner`, the page shows SyncBanner instead, so the compact meter is left out. */
+export function DataStatus({ banner = false }: { banner?: boolean } = {}) {
   const s = useSession();
   const waiting = s.connections.some((c) => c.state === "waiting");
   if (s.mode === "demo")
@@ -279,6 +342,7 @@ export function DataStatus() {
         <i />{translate("Демо-данные")}</span>
     );
   const running = s.connections.find((c) => c.state === "running");
+  if (running && banner) return null;
   if (running)
     return (
       <span className="live-status">
