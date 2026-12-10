@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS telegram_accounts(phone TEXT PRIMARY KEY,tg_user_id I
 CREATE TABLE IF NOT EXISTS telegram_sent(tenant_id TEXT NOT NULL,key TEXT NOT NULL,at REAL NOT NULL,PRIMARY KEY(tenant_id,key));
 CREATE TABLE IF NOT EXISTS birla_own_shops(tenant_id TEXT NOT NULL,seller_slug TEXT NOT NULL,slug TEXT NOT NULL,mine INTEGER NOT NULL,PRIMARY KEY(tenant_id,seller_slug,slug));
 CREATE TABLE IF NOT EXISTS birla_dim_history(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,sku TEXT NOT NULL,title TEXT,field TEXT NOT NULL,before TEXT,after TEXT,at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS birla_ai_advice(tenant_id TEXT NOT NULL,store TEXT NOT NULL,at REAL NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(tenant_id,store));
 CREATE INDEX IF NOT EXISTS birla_dim_history_tenant ON birla_dim_history(tenant_id,at);
 CREATE TABLE IF NOT EXISTS watches(tenant_id TEXT,product_id TEXT,PRIMARY KEY(tenant_id,product_id));
 -- Shared public-market dataset: observations of public Uzum pages only. Never tenant data.

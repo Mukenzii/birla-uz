@@ -65,47 +65,97 @@ def test_forecast_endpoint_restock_overstock_and_scope(client):
     codes = {x["code"]: x for x in data["advice"]}
     assert codes["restock"]["tone"] == "danger" and codes["restock"]["values"] == [3, 164]
     assert codes["overstock"]["sku"] == "s1:b" and codes["overstock"]["values"] == [200, 200]
-    assert data["ai"] == {"configured": False, "model": bf.AI_MODEL, "result": None}
+    assert data["ai"] == {"configured": False, "model": bf.AI_MODEL, "preparing": False, "result": None}
     assert client.get("/api/birla/forecast?store=other").json()["ready"] is False
     assert client.post("/api/birla/forecast/ai", json={}).status_code == 409   # no key: ChatGPT is off
 
 
-def test_chatgpt_advice_uses_only_the_summary_and_is_cached(client, monkeypatch):
-    register(client, "forecast-ai@example.test")
-    seed(tenant_of(client))
-    bf._ai_cache.clear()
-    sent = []
-
+def fake_chatgpt(monkeypatch, sent):
     class Completions:
         def create(self, **kw):
             sent.append(kw)
-            items = {"items": [{"title": "Закажите Kitob A", "text": "Хватит на 3 дня.", "tone": "danger"}]}
+            items = {"items": [{"ru_title": "Закажите Kitob A", "ru_text": "Хватит на 3 дня.",
+                                "en_title": "Reorder Kitob A", "en_text": "Lasts 3 days.", "tone": "danger"}]}
             message = SimpleNamespace(content=json.dumps(items), refusal=None)
             return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")])
 
     monkeypatch.setattr(bf, "api_key", lambda: "test-key")
     monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
-    first = client.post("/api/birla/forecast/ai", json={"lang": "en"}).json()
-    again = client.post("/api/birla/forecast/ai", json={"lang": "en"}).json()
-    assert first["items"][0]["tone"] == "danger" and first == again and len(sent) == 1
+
+
+def test_chatgpt_advice_is_one_request_for_both_languages_and_is_saved(client, monkeypatch):
+    register(client, "forecast-ai@example.test")
+    seed(tenant_of(client))
+    sent = []
+    fake_chatgpt(monkeypatch, sent)
+    monkeypatch.setattr(bf, "prepare_soon", lambda *a, **k: None)   # tested separately
+    ru = client.post("/api/birla/forecast/ai", json={"lang": "ru"}).json()
+    en = client.post("/api/birla/forecast/ai", json={"lang": "en"}).json()
+    assert ru["items"] == [{"title": "Закажите Kitob A", "text": "Хватит на 3 дня.", "tone": "danger"}]
+    assert en["items"] == [{"title": "Reorder Kitob A", "text": "Lasts 3 days.", "tone": "danger"}]
+    assert len(sent) == 1                                              # switching language asked nothing new
     kw = sent[0]
     assert kw["model"] == bf.AI_MODEL and kw["response_format"]["json_schema"]["strict"] is True
-    assert kw["messages"][0]["role"] == "system" and "Answer in English" in kw["messages"][1]["content"]
+    assert kw["messages"][0]["role"] == "system" and "Russian and English" in kw["messages"][1]["content"]
     payload = json.loads(kw["messages"][1]["content"].split("\n\n", 1)[1])
     assert set(payload) == {"currency", "last_30_days", "trend_last_4_weeks_vs_previous_4", "forecast_next_30_days", "products"}
-    assert client.get("/api/birla/forecast?lang=en").json()["ai"]["result"] == first
-    bf._ai_cache.clear()
+    # saved in the database, so the page shows it at once in either language (and after a restart)
+    assert client.get("/api/birla/forecast?lang=en").json()["ai"]["result"] == en
+    assert client.get("/api/birla/forecast?lang=ru").json()["ai"]["result"] == ru
+    assert len(sent) == 1
+
+
+def test_old_or_missing_advice_is_prepared_in_the_background(client, monkeypatch):
+    register(client, "forecast-bg@example.test")
+    t = tenant_of(client)
+    seed(t)
+    calls = []
+    monkeypatch.setattr(bf, "api_key", lambda: "test-key")
+    monkeypatch.setattr(bf, "prepare_soon", lambda tenant, store="": calls.append((tenant, store)))
+    assert client.get("/api/birla/forecast").json()["ai"]["result"] is None and calls == [(t, "")]
+    import time
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO birla_ai_advice VALUES(?,?,?,?)", (t, "", time.time() - bf.AI_TTL - 1, json.dumps(
+            {"items": [{"ru": {"title": "Старый", "text": "т"}, "en": {"title": "Old", "text": "t"}, "tone": "neutral"}],
+             "generated_at": "2026-12-10T08:00:00+05:00", "model": bf.AI_MODEL})))
+    old = client.get("/api/birla/forecast?lang=en").json()["ai"]["result"]
+    assert old["items"][0]["title"] == "Old" and len(calls) == 2         # the old one is shown while a new one is made
+    with db() as c:
+        c.execute("UPDATE birla_ai_advice SET at=?", (time.time(),))
+    client.get("/api/birla/forecast")
+    assert len(calls) == 2                                              # fresh enough: nothing new
+
+
+def test_background_preparation_saves_advice_and_a_sync_starts_it(client, owner, monkeypatch):
+    seed(owner["tenant_id"])
+    sent = []
+    fake_chatgpt(monkeypatch, sent)
+    monkeypatch.setattr(bf.threading, "Thread", lambda target, daemon: SimpleNamespace(start=target))
+    bf.prepare_soon(owner["tenant_id"])
+    assert len(sent) == 1 and bf._saved(owner["tenant_id"], "")["items"][0]["en"]["title"] == "Reorder Kitob A"
+    bf.prepare_soon(owner["tenant_id"])
+    assert len(sent) == 1                                               # already fresh
+    started = []
+    monkeypatch.setattr(bf, "prepare_soon", lambda tenant, store="": started.append(tenant))
+    from backend.security import cipher
+    from backend.uzum import run_sync
+    with db() as c:
+        c.execute("INSERT INTO connections(id,tenant_id,name,secret) VALUES(?,?,?,?)",
+                  ("c", owner["tenant_id"], "Test", cipher().encrypt(b"not-real").decode()))
+    monkeypatch.setattr("backend.uzum.collect", lambda s, report=None, days=90, **_k: ([{"id": "s1", "name": "Live"}], [], [], []))
+    run_sync("c")
+    assert started == [owner["tenant_id"]]
 
 
 def test_chatgpt_refusal_is_an_error_not_advice(client, monkeypatch):
     register(client, "forecast-refusal@example.test")
     seed(tenant_of(client))
-    bf._ai_cache.clear()
     refused = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=None, refusal="No."), finish_reason="stop")])
     monkeypatch.setattr(bf, "api_key", lambda: "test-key")
+    monkeypatch.setattr(bf, "prepare_soon", lambda *a, **k: None)
     monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **k: refused))))
     assert client.post("/api/birla/forecast/ai", json={}).status_code == 502
-    assert bf._ai_cache == {}
+    assert bf._saved(tenant_of(client), "") is None
 
 
 def test_every_advice_and_error_text_has_an_english_entry():

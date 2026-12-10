@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .analytics import stamp, today
 from .db import db
-from . import skus
+from . import images, skus
 from .security import current
 
 router = APIRouter(prefix="/api/birla/ops")
@@ -167,7 +167,7 @@ def warehouse_data(tenant, store=""):
         declared, actual = p.get("dim_group"), p.get("dim_actual")
         mismatch = bool(declared and actual and declared != actual and "UNKNOWN" not in (declared, actual))
         out.append({
-            "sku": p.get("sku"), "title": p.get("title"), "variant": p.get("variant"), "image": p.get("image"),
+            "sku": p.get("sku"), "title": p.get("title"), "variant": p.get("variant"), "image": images.thumb(p.get("image")),
             "store": names.get(p.get("store_id"), p.get("store_id")), "barcode": p.get("barcode") or None,
             "stock_fbs": fbs, "stock_fbo": fbo, "stock": stock, "price": p.get("price"),
             "dim_group": declared, "dim_actual": actual, "dim_paid": p.get("dim_paid"), "mismatch": mismatch,

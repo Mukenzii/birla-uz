@@ -20,7 +20,8 @@ from pydantic import BaseModel
 
 from .analytics import stamp, today
 from .birla_ops import _check, _load, _n, resolver
-from .db import DATA
+from .db import DATA, db
+from . import images
 from .security import current
 
 log = logging.getLogger("uvicorn.error")
@@ -33,8 +34,7 @@ LEAD_DAYS = 14        # stock to keep for delivery to the Uzum warehouse, on top
 RESTOCK_DAYS = 14     # warn when stock covers fewer days than this
 OVERSTOCK_DAYS = 120  # stock covering more days than this risks paid storage
 AI_MODEL = os.getenv("BIRLA_OPENAI_MODEL", "gpt-5.6")
-AI_TTL = 6 * 3600     # ChatGPT advice is reused for six hours per workspace, store and language
-_ai_cache = {}
+AI_TTL = 6 * 3600     # saved advice is shown at once; older than this it is prepared again in the background
 _ai_running = set()
 _ai_lock = threading.Lock()
 
@@ -154,7 +154,7 @@ def forecast_data(tenant, store=""):
         days_left = left / per_day if per_day > 0 else None
         skus.append({
             "sku": p.get("sku"), "title": _named(p, card_size), "store": names.get(p.get("store_id"), ""),
-            "image": p.get("image"), "stock": left, "fbo": _n(p.get("fbo")), "per_day": round(per_day, 2),
+            "image": images.thumb(p.get("image")), "stock": left, "fbo": _n(p.get("fbo")), "per_day": round(per_day, 2),
             "units_28": s["u28"], "amount_28": s["amount"],
             "days_left": round(days_left, 1) if days_left is not None else None,
             "runs_out": (end + timedelta(days=math.floor(days_left))).isoformat() if days_left is not None and days_left < 365 else None,
@@ -222,9 +222,12 @@ def advice(skus, totals):
 def forecast(store: str = "", lang: str = "ru", u=Depends(current)):
     _check(store)
     data = forecast_data(u["tenant_id"], store)
-    hit = _ai_cache.get((u["tenant_id"], store, "en" if lang == "en" else "ru"))
-    data["ai"] = {"configured": bool(api_key()), "model": AI_MODEL,
-                  "result": hit["result"] if hit and time.time() - hit["at"] < AI_TTL else None}
+    configured = bool(api_key())
+    saved = _saved(u["tenant_id"], store)
+    if configured and data["ready"] and (not saved or time.time() - saved["at"] >= AI_TTL):
+        prepare_soon(u["tenant_id"], store)
+    data["ai"] = {"configured": configured, "model": AI_MODEL, "preparing": (u["tenant_id"], store) in _ai_running,
+                  "result": _localized(saved, lang)}
     return data
 
 
@@ -259,15 +262,18 @@ SYSTEM = (
     "the seller's last weeks of orders, a 30-day forecast and their products' stock. Give concrete, practical "
     "advice for the next month: what to restock and how much, what to promote or discount, what is at risk. "
     "Base every point on the numbers given, mention the product by name where it applies, and do not invent data. "
-    "Write 3 to 6 points. Each title is a short imperative (at most 8 words); each text is one or two sentences."
+    "Write 3 to 6 points. Each title is a short imperative (at most 8 words); each text is one or two sentences. "
+    "Write every point twice with the same meaning: in Russian (ru_title, ru_text) and in English (en_title, en_text). "
+    "Keep product names exactly as given."
 )
 SCHEMA = {
     "type": "object",
     "properties": {"items": {"type": "array", "items": {
         "type": "object",
-        "properties": {"title": {"type": "string"}, "text": {"type": "string"},
+        "properties": {"ru_title": {"type": "string"}, "ru_text": {"type": "string"},
+                       "en_title": {"type": "string"}, "en_text": {"type": "string"},
                        "tone": {"type": "string", "enum": ["danger", "warning", "success", "neutral"]}},
-        "required": ["title", "text", "tone"], "additionalProperties": False}}},
+        "required": ["ru_title", "ru_text", "en_title", "en_text", "tone"], "additionalProperties": False}}},
     "required": ["items"], "additionalProperties": False,
 }
 
@@ -278,15 +284,15 @@ def client():
     return openai.OpenAI(api_key=api_key(), base_url="https://api.openai.com/v1", timeout=120.0)
 
 
-def ask_ai(data, lang):
+def ask_ai(data):
+    """One request, both languages: switching the page language never asks ChatGPT again."""
     import openai
-    language = "English" if lang == "en" else "Russian"
     try:
         response = client().chat.completions.create(
             model=AI_MODEL, max_completion_tokens=4000,
             response_format={"type": "json_schema", "json_schema": {"name": "advice", "strict": True, "schema": SCHEMA}},
             messages=[{"role": "system", "content": SYSTEM},
-                      {"role": "user", "content": f"Answer in {language}.\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
+                      {"role": "user", "content": "Answer in Russian and English.\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
         )
     except openai.AuthenticationError:
         raise HTTPException(502, "Ключ OpenAI не подходит.")
@@ -302,9 +308,64 @@ def ask_ai(data, lang):
         items = json.loads(message.content or "")["items"]
     except (ValueError, KeyError, TypeError):
         raise HTTPException(502, "ChatGPT не ответил. Попробуйте позже.")
-    return [{"title": str(i["title"])[:120], "text": str(i["text"])[:600],
+    return [{"ru": {"title": str(i["ru_title"])[:120], "text": str(i["ru_text"])[:600]},
+             "en": {"title": str(i["en_title"])[:120], "text": str(i["en_text"])[:600]},
              "tone": i["tone"] if i.get("tone") in ("danger", "warning", "success", "neutral") else "neutral"}
             for i in items[:6]]
+
+
+def _saved(tenant, store):
+    """The last advice prepared for this workspace and store, from the database (it survives restarts)."""
+    with db() as c:
+        row = c.execute("SELECT at,payload FROM birla_ai_advice WHERE tenant_id=? AND store=?", (tenant, store)).fetchone()
+    return {"at": row[0], **json.loads(row[1])} if row else None
+
+
+def _localized(saved, lang):
+    if not saved:
+        return None
+    lang = "en" if lang == "en" else "ru"
+    return {"items": [{"title": i[lang]["title"], "text": i[lang]["text"], "tone": i["tone"]} for i in saved["items"]],
+            "generated_at": saved["generated_at"], "model": saved["model"]}
+
+
+def generate(tenant, store="", fresh=False):
+    """Prepare advice unless a recent one is saved; returns the saved record. Raises HTTPException."""
+    key = (tenant, store)
+    with _ai_lock:
+        saved = _saved(tenant, store)
+        if saved and time.time() - saved["at"] < (60 if fresh else AI_TTL):
+            return saved
+        if key in _ai_running:
+            raise HTTPException(409, "Совет уже готовится.")
+        _ai_running.add(key)
+    try:
+        data = forecast_data(tenant, store)
+        if not data["ready"]:
+            raise HTTPException(409, "Недостаточно данных для совета.")
+        record = {"items": ask_ai(data), "generated_at": stamp(), "model": AI_MODEL}
+        with db() as c:
+            c.execute("INSERT OR REPLACE INTO birla_ai_advice VALUES(?,?,?,?)", (tenant, store, time.time(), json.dumps(record)))
+        return {"at": time.time(), **record}
+    finally:
+        with _ai_lock:
+            _ai_running.discard(key)
+
+
+def prepare_soon(tenant, store=""):
+    """Prepare advice in the background (after a sync, or when the saved one is old) so the page never waits."""
+    if not api_key() or (tenant, store) in _ai_running:
+        return
+
+    def run():
+        try:
+            generate(tenant, store)
+        except HTTPException as e:
+            if e.status_code != 409:
+                log.warning("Background ChatGPT advice failed: %s", e.detail)
+        except Exception:  # never let a background job crash the server
+            log.exception("Background ChatGPT advice failed")
+    threading.Thread(target=run, daemon=True).start()
 
 
 class AiRequest(BaseModel):
@@ -318,22 +379,4 @@ def ai(body: AiRequest, u=Depends(current)):
     _check(body.store)
     if not api_key():
         raise HTTPException(409, "ChatGPT не подключён.")
-    lang = "en" if body.lang == "en" else "ru"
-    key = (u["tenant_id"], body.store, lang)
-    with _ai_lock:
-        hit = _ai_cache.get(key)
-        if hit and time.time() - hit["at"] < (60 if body.fresh else AI_TTL):
-            return hit["result"]
-        if key in _ai_running:
-            raise HTTPException(409, "Совет уже готовится.")
-        _ai_running.add(key)
-    try:
-        data = forecast_data(u["tenant_id"], body.store)
-        if not data["ready"]:
-            raise HTTPException(409, "Недостаточно данных для совета.")
-        result = {"items": ask_ai(data, lang), "generated_at": stamp(), "model": AI_MODEL}
-        _ai_cache[key] = {"at": time.time(), "result": result}
-        return result
-    finally:
-        with _ai_lock:
-            _ai_running.discard(key)
+    return _localized(generate(u["tenant_id"], body.store, body.fresh), body.lang)

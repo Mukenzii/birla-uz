@@ -86,3 +86,11 @@ def test_sync_matches_new_orders_to_their_variant(monkeypatch):
     monkeypatch.setattr("backend.uzum.get", fake_get)
     orders = collect("x", days=7)[2]
     assert [(o["sku"], o["sku_mapped"]) for o in orders] == [("1:12", True)]
+
+
+def test_bare_uzum_image_ids_get_a_thumbnail_suffix():
+    from backend.images import thumb
+    assert thumb("https://images.uzum.uz/d9umb8q1146g73i668rg") == "https://images.uzum.uz/d9umb8q1146g73i668rg/t_product_240_high.jpg"
+    assert thumb("https://images.uzum.uz/abc/t_product_540_high.jpg") == "https://images.uzum.uz/abc/t_product_540_high.jpg"
+    assert thumb("https://example.com/a") == "https://example.com/a"
+    assert thumb(None) is None and thumb("") is None

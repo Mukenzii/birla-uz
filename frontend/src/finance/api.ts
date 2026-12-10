@@ -12,10 +12,10 @@ export async function api<T = unknown>(
   path: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      method: init.method || "GET",
+  const method = init.method || "GET";
+  const send = () =>
+    fetch(path, {
+      method,
       credentials: "same-origin",
       headers: {
         "x-birla-request": "1",
@@ -23,9 +23,20 @@ export async function api<T = unknown>(
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
-  } catch {
-    throw new ApiError(0, "Сервер недоступен");
+  // While the backend restarts (a few seconds) the proxy answers 502-504 or the connection fails.
+  // Reading is safe to repeat, so GET requests wait and try again before showing an error.
+  const waits = method === "GET" ? [1000, 2000, 3000, 4000] : [];
+  let response: Response | null = null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      response = await send();
+      if (![502, 503, 504].includes(response.status) || attempt >= waits.length) break;
+    } catch {
+      if (attempt >= waits.length) throw new ApiError(0, "Сервер недоступен");
+    }
+    await new Promise((r) => setTimeout(r, waits[attempt]));
   }
+  if (!response) throw new ApiError(0, "Сервер недоступен");
   const text = await response.text();
   let data: any = null;
   try {

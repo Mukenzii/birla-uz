@@ -4,7 +4,7 @@ from email.utils import parsedate_to_datetime
 from collections import defaultdict
 import httpx
 from .db import db
-from . import skus
+from . import images, skus
 from .security import cipher
 from .analytics import stamp, today, TZ
 from . import telegram_bot
@@ -270,7 +270,7 @@ def collect(secret,report=None,days=FULL_DAYS,known=None):
                       "category":p.get("category") or "Boshqa","price":s.get("price"),"stock":s.get("quantityFbs"),
                       "fbo":s.get("quantityActive"),"barcode":str(s.get("barcode","")),"source":"uzum","observed_at":stamp(),
                       "product_id":p.get("productId"),"variant":s.get("skuTitle") or s.get("characteristics"),"article":s.get("article"),
-                      "image":s.get("previewImage") or p.get("previewImg") or p.get("image"),
+                      "image":images.thumb(s.get("previewImage") or p.get("previewImg") or p.get("image")),
                       "status":(p.get("status") or {}).get("value") if isinstance(p.get("status"),dict) else p.get("status"),
                       "blocked":bool(s.get("blocked")),"block_reason":s.get("blockingReason") or block.get("title") or block.get("message"),
                       "rank":(s.get("rankInfo") or {}).get("rank"),"sold_total":s.get("quantitySold"),"returned_total":s.get("quantityReturned"),
@@ -401,6 +401,8 @@ def run_sync(connection_id):
         fresh=[o for o in orders if mode=="full" or o.get("store_id") in known]
         telegram_bot.run_safely(telegram_bot.sync_alerts,tenant,before,fresh)
         telegram_bot.run_safely(telegram_bot.sync_state,tenant,False,was_failing=was_failing)
+        from . import birla_forecast
+        birla_forecast.prepare_soon(tenant)  # fresh data: have ChatGPT advice ready before the page is opened
     except RateLimited as e:
         with db() as c:
             c.execute("UPDATE connections SET state='waiting',error=?,progress=NULL,retry_until=?,next_run=? WHERE id=?",
