@@ -91,7 +91,7 @@ def test_known_user_just_taps_войти(client, tg):
     msg(text="Shop")
     assert poll(client, first) == "ok"
 
-    browser = TestClient(app, headers={"X-Falaq-Request": "1"})
+    browser = TestClient(app, headers={"X-Birla-Request": "1"})
     nonce = press_button(browser)
     msg(text=f"/start login_{nonce}")
     assert buttons(tg) == [f"ok:{nonce}", f"no:{nonce}"]                                  # no phone, no name again
@@ -108,7 +108,7 @@ def test_link_alone_cannot_take_the_session(client, tg):
     nonce = press_button(client)
     msg(text=f"/start login_{nonce}")
     msg(text="Shop")
-    thief = TestClient(app, headers={"X-Falaq-Request": "1"})                              # has the t.me link, not the cookie
+    thief = TestClient(app, headers={"X-Birla-Request": "1"})                              # has the t.me link, not the cookie
     assert thief.post("/api/auth/telegram/poll", json={"nonce": nonce}).status_code == 404
     assert poll(client, nonce) == "ok"
     assert client.post("/api/auth/telegram/poll", json={"nonce": nonce}).status_code == 404  # used once
@@ -139,7 +139,7 @@ def test_existing_account_takes_the_phone(client, tg):
     with db() as c:
         c.execute("INSERT INTO telegram_links(tenant_id,user_id,chat_id,linked_at) VALUES(?,?,?,?)",
                   (me["tenant_id"], me["user_id"], CHAT["id"], "2026-01-01"))
-    fresh = TestClient(app, headers={"X-Falaq-Request": "1"})
+    fresh = TestClient(app, headers={"X-Birla-Request": "1"})
     nonce = press_button(fresh)
     msg(text=f"/start login_{nonce}")
     share("+998903334455")

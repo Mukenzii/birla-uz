@@ -13,10 +13,10 @@ def verify(password, stored):
     return hmac.compare_digest(hashlib.scrypt(password.encode(),salt=salt.encode(),n=16384,r=8,p=1).hex(),expected)
 
 def cipher():
-    env=os.getenv("FALAQ_ENCRYPTION_KEY")
+    env=os.getenv("BIRLA_ENCRYPTION_KEY")
     if env: return Fernet(env.encode())
-    if os.getenv("FALAQ_ENV")=="production":
-        raise RuntimeError("FALAQ_ENCRYPTION_KEY is required in production")
+    if os.getenv("BIRLA_ENV")=="production":
+        raise RuntimeError("BIRLA_ENCRYPTION_KEY is required in production")
     path=DATA/"local.key"
     try:
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
@@ -24,8 +24,14 @@ def cipher():
     except FileExistsError:pass
     return Fernet(path.read_bytes())
 
+SESSION_COOKIE="birla_session"
+LEGACY_SESSION_COOKIE="falaq_session"   # cookie name before the rename; still accepted until it expires
+
+def session_token(request:Request)->str:
+    return request.cookies.get(SESSION_COOKIE) or request.cookies.get(LEGACY_SESSION_COOKIE,"")
+
 def current(request:Request):
-    token=request.cookies.get("falaq_session","")
+    token=session_token(request)
     with db() as c:
         row=c.execute("""SELECT u.id user_id,u.email,u.name,t.id tenant_id,t.name tenant_name,m.role
         FROM sessions s JOIN users u ON u.id=s.user_id JOIN tenants t ON t.id=s.tenant_id

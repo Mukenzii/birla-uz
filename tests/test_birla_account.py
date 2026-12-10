@@ -6,7 +6,7 @@ from backend.main import app
 from conftest import register
 
 def second_client():
-    return TestClient(app, headers={"X-Falaq-Request": "1"})
+    return TestClient(app, headers={"X-Birla-Request": "1"})
 
 
 def join(owner, other, email, role="editor"):

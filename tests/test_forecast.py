@@ -116,3 +116,20 @@ def test_every_advice_and_error_text_has_an_english_entry():
     source = (root / "backend/birla_forecast.py").read_text()
     texts = set(re.findall(r'"([^"]*[Ѐ-ӿ][^"]*)"', source))
     assert texts and not [t for t in texts if t not in english]
+
+
+def test_env_file_fills_missing_variables_only(tmp_path, monkeypatch):
+    from backend.db import load_env
+    env = tmp_path / ".env"
+    env.write_text('# comment\nBIRLA_TEST_A="quoted"\nexport BIRLA_TEST_B=plain\nBIRLA_TEST_C=from-file\nBIRLA_TEST_EMPTY=\n')
+    monkeypatch.delenv("BIRLA_TEST_A", raising=False)
+    monkeypatch.delenv("BIRLA_TEST_B", raising=False)
+    monkeypatch.delenv("BIRLA_TEST_EMPTY", raising=False)
+    monkeypatch.setenv("BIRLA_TEST_C", "from-shell")
+    load_env(env)
+    import os
+    assert os.environ["BIRLA_TEST_A"] == "quoted" and os.environ["BIRLA_TEST_B"] == "plain"
+    assert os.environ["BIRLA_TEST_C"] == "from-shell" and "BIRLA_TEST_EMPTY" not in os.environ
+    for k in ("BIRLA_TEST_A", "BIRLA_TEST_B"):
+        monkeypatch.delenv(k)
+    load_env(tmp_path / "missing")

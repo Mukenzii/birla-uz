@@ -1,4 +1,4 @@
-# Falaq Analytics
+# Birla
 
 Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plus a public-market collector that observes Uzum shop and product pages over time. FastAPI + SQLite backend, React + shadcn/Radix + Recharts frontend, Uzbek UI. Separate from FalaqSync: its own code, database and accounts.
 
@@ -57,21 +57,21 @@ Settings come from environment variables (no `.env` file is loaded automatically
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FALAQ_ENV` | `development` | `production` enables secure cookies and requires `FALAQ_ENCRYPTION_KEY` |
-| `FALAQ_ORIGIN` | `http://127.0.0.1:8877` | Exact browser origin allowed to send changes |
-| `FALAQ_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored API keys |
-| `FALAQ_DATA_DIR` | `./data` | SQLite database and local key location |
-| `FALAQ_SCHEDULER` | `1` | Own-store import scheduler on/off |
-| `FALAQ_COLLECTOR` | `1` | Public collector worker on/off (it still waits for **Ishga tushirish**) |
-| `FALAQ_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
-| `FALAQ_SHOP_REVISIT_HOURS` / `FALAQ_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
-| `FALAQ_SHOP_SHARE` | `3` | Shop pages fetched per product page |
-| `FALAQ_PLATFORM_ADMINS` | empty | Comma-separated emails allowed to start/pause the collector; empty = any owner in development, nobody in production |
+| `BIRLA_ENV` | `development` | `production` enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
+| `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Exact browser origin allowed to send changes |
+| `BIRLA_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored API keys |
+| `BIRLA_DATA_DIR` | `./data` | SQLite database and local key location |
+| `BIRLA_SCHEDULER` | `1` | Own-store import scheduler on/off |
+| `BIRLA_COLLECTOR` | `1` | Public collector worker on/off (it still waits for **Ishga tushirish**) |
+| `BIRLA_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
+| `BIRLA_SHOP_REVISIT_HOURS` / `BIRLA_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
+| `BIRLA_SHOP_SHARE` | `3` | Shop pages fetched per product page |
+| `BIRLA_PLATFORM_ADMINS` | empty | Comma-separated emails allowed to start/pause the collector; empty = any owner in development, nobody in production |
 
 Example:
 
 ```sh
-FALAQ_COLLECT_INTERVAL=3 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8877 --workers 1
+BIRLA_COLLECT_INTERVAL=3 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8877 --workers 1
 ```
 
 `data/` holds the database and encryption key. It is gitignored; back it up privately and never commit it.
@@ -86,7 +86,7 @@ The Falaq design uses the commercial Modern Era typeface, which is not included 
 cd frontend && npm run dev
 ```
 
-Run the backend with `FALAQ_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
+Run the backend with `BIRLA_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
 
 ### Tests
 
@@ -135,8 +135,8 @@ How it works (`backend/collector.py`, `backend/public_state.py`, `backend/public
 - robots.txt is read and applied (`*` group, wildcards, longest match). Only `https://uzum.uz/uz/shop/<slug>` and `/uz/product/<slug>-<id>` pages are fetched. Redirects may only pass through `uzum.uz` / `id.uzum.uz` (anonymous cookie hop), max 6; page bodies are capped at 3 MB, sitemaps at 15 MB.
 - Page state is read with a restricted AST reader (esprima). No eval, no JS VM. Product pages fall back to JSON-LD when the state is unreadable. A page must match the requested shop/product.
 - 401/403 or a final page off `uzum.uz` pauses the collector with a reason. 429/503 holds work for Retry-After (60 s–6 h). Ten consecutive shape failures pause it as a schema change. Failed targets back off exponentially; the last good snapshot is never erased.
-- Shops revisit every 24 h, products every 72 h (`FALAQ_SHOP_REVISIT_HOURS`, `FALAQ_PRODUCT_REVISIT_HOURS`). Pace `FALAQ_COLLECT_INTERVAL` seconds (default 2). `FALAQ_COLLECTOR=0` disables the worker thread. The worker does nothing until started from **Bozor holati**.
-- Who may start/pause: emails in `FALAQ_PLATFORM_ADMINS`; if unset, any owner in development and nobody in production. Owners/editors can queue a single shop/product URL (200/day per business); it is also added to that business's watchlist.
+- Shops revisit every 24 h, products every 72 h (`BIRLA_SHOP_REVISIT_HOURS`, `BIRLA_PRODUCT_REVISIT_HOURS`). Pace `BIRLA_COLLECT_INTERVAL` seconds (default 2). `BIRLA_COLLECTOR=0` disables the worker thread. The worker does nothing until started from **Bozor holati**.
+- Who may start/pause: emails in `BIRLA_PLATFORM_ADMINS`; if unset, any owner in development and nobody in production. Owners/editors can queue a single shop/product URL (200/day per business); it is also added to that business's watchlist.
 
 What a shop page gives: id, title, rating, review count, public orders counter, total products, official/brand flags, registration date, top-level category counts and the first 24 listed products (sell/full price, rating, reviews, FBO/FBS). Seller legal/account details on the page are not stored.
 What a product page gives: category path, rating, reviews, rounded public orders counter (`1000` shown as `1000+`), public available amount (marketplace availability, **not** FBS stock), SKU sell/card/full prices. The public `purchasePrice` field is not stored and is not a seller cost.
@@ -184,4 +184,4 @@ Tests cover the public-state parser (malicious input, size/complexity limits), s
 
 ## Production preparation
 
-Keep this separate from FalaqSync's service, database, domains and environment. FALAQ_ENV=production requires FALAQ_ENCRYPTION_KEY (Fernet). Persist/back up both the database and encryption key privately. Losing the key prevents decrypting connections. Set FALAQ_ORIGIN to the exact HTTPS origin. Run one worker only until the scheduler is moved to a durable worker. Expose through an HTTPS proxy; do not expose the development port publicly. See the limits above before a multi-business public launch.
+Keep this separate from FalaqSync's service, database, domains and environment. BIRLA_ENV=production requires BIRLA_ENCRYPTION_KEY (Fernet). Persist/back up both the database and encryption key privately. Losing the key prevents decrypting connections. Set BIRLA_ORIGIN to the exact HTTPS origin. Run one worker only until the scheduler is moved to a durable worker. Expose through an HTTPS proxy; do not expose the development port publicly. See the limits above before a multi-business public launch.

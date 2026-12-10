@@ -1,4 +1,4 @@
-// Same-origin API client. Vite (dev and preview) proxies /api to the Falaq Analytics backend.
+// Same-origin API client. Vite (dev and preview) proxies /api to the Birla backend.
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -18,7 +18,7 @@ export async function api<T = unknown>(
       method: init.method || "GET",
       credentials: "same-origin",
       headers: {
-        "x-falaq-request": "1",
+        "x-birla-request": "1",
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,

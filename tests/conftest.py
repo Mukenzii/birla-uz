@@ -1,6 +1,6 @@
 import os
-os.environ["FALAQ_SCHEDULER"]="0"
-os.environ["FALAQ_COLLECTOR"]="0"
+os.environ["BIRLA_SCHEDULER"]="0"
+os.environ["BIRLA_COLLECTOR"]="0"
 os.environ["BIRLA_TELEGRAM"]="0"
 import pytest
 from fastapi.testclient import TestClient
@@ -18,8 +18,8 @@ def no_real_telegram(monkeypatch):
 @pytest.fixture
 def client(tmp_path,monkeypatch):
     monkeypatch.setattr(database,"DB",tmp_path/"test.sqlite3")
-    monkeypatch.setenv("FALAQ_ENCRYPTION_KEY",Fernet.generate_key().decode())
-    with TestClient(app,headers={"X-Falaq-Request":"1"}) as c:yield c
+    monkeypatch.setenv("BIRLA_ENCRYPTION_KEY",Fernet.generate_key().decode())
+    with TestClient(app,headers={"X-Birla-Request":"1"}) as c:yield c
 
 def register(c,email):
     """Sign `c` in as `email`, creating the account on first use. Login itself is Telegram-only
@@ -38,7 +38,7 @@ def register(c,email):
         token=secrets.token_urlsafe(32)
         db.execute("INSERT INTO sessions(token,user_id,tenant_id,expires,sid,created,agent) VALUES(?,?,?,?,?,?,?)",
                    (digest(token),user,tenant,time.time()+86400*3650,secrets.token_hex(8),time.time(),"pytest"))
-    c.cookies.set("falaq_session",token)
+    c.cookies.set("birla_session",token)
     return c.get("/api/me").json()
 
 @pytest.fixture

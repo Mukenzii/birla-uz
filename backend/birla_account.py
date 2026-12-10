@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .analytics import stamp
 from .db import db
-from .security import current, digest, permit
+from .security import current, digest, permit, session_token
 
 router = APIRouter(prefix="/api/birla/account")
 Role = Literal["owner", "editor", "analyst"]
@@ -23,7 +23,7 @@ def log(c, u, action):
 
 
 def token_of(request: Request) -> str:
-    return digest(request.cookies.get("falaq_session", ""))
+    return digest(session_token(request))
 
 
 def owners(c, tenant):

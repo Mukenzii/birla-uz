@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .db import db, init, ROOT
-from .security import current, permit, digest, password_hash, verify, rate_limit, cipher
+from .security import current, permit, digest, password_hash, verify, rate_limit, cipher, session_token, SESSION_COOKIE, LEGACY_SESSION_COOKIE
 from .analytics import period_range, summarize, market_report, stamp, today
 from .uzum import run_sync
 from .demo import sample
@@ -34,15 +34,15 @@ async def lifespan(app):
         c.execute("UPDATE jobs SET state='error',message='Server qayta ishga tushdi. Qayta uriniladi.',finished_at=? WHERE state='running'",(stamp(),))
         c.execute("UPDATE connections SET state='error',next_run=0 WHERE state='running'")
     stop=threading.Event()
-    if os.getenv("FALAQ_SCHEDULER","1")=="1":threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
-    if os.getenv("FALAQ_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_SCHEDULER","1")=="1":threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":
         from . import telegram_reports
         threading.Thread(target=telegram_reports.reporter,args=(stop,),daemon=True).start()
     yield
     stop.set()
-app=FastAPI(title="Falaq Analytics",lifespan=lifespan)
+app=FastAPI(title="Birla",lifespan=lifespan)
 app.include_router(birla_api.router)
 from . import competitors_api
 app.include_router(competitors_api.router)
@@ -71,10 +71,10 @@ async def guards(request,call_next):
         if request.method not in ("GET","HEAD","OPTIONS"):
             origin=request.headers.get("origin")
             # Locally the app is opened as either 127.0.0.1 or localhost; both are the same machine.
-            default="http://127.0.0.1:8877" if os.getenv("FALAQ_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178,http://localhost:8877,http://localhost:5178"
-            allowed={o.strip() for o in os.getenv("FALAQ_ORIGIN",default).split(",") if o.strip()}
+            default="http://127.0.0.1:8877" if os.getenv("BIRLA_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178,http://localhost:8877,http://localhost:5178"
+            allowed={o.strip() for o in os.getenv("BIRLA_ORIGIN",default).split(",") if o.strip()}
             if origin and origin not in allowed:return JSONResponse({"detail":"Origin rad etildi."},403)
-            if request.headers.get("x-falaq-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)
+            if request.headers.get("x-birla-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)
     response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["X-Frame-Options"]="DENY"
@@ -103,8 +103,8 @@ def lead(a:Lead,request:Request):
 
 @app.post("/api/auth/logout")
 def logout(request:Request,response:Response):
-    with db() as c:c.execute("DELETE FROM sessions WHERE token=?",(digest(request.cookies.get("falaq_session","")),))
-    response.delete_cookie("falaq_session");return {"ok":True}
+    with db() as c:c.execute("DELETE FROM sessions WHERE token=?",(digest(session_token(request)),))
+    response.delete_cookie(SESSION_COOKIE);response.delete_cookie(LEGACY_SESSION_COOKIE);return {"ok":True}
 
 @app.get("/api/me")
 def me(u=Depends(current)):
@@ -116,7 +116,7 @@ class Workspace(BaseModel):tenant_id:str
 def workspace(a:Workspace,request:Request,u=Depends(current)):
     with db() as c:
         if not c.execute("SELECT 1 FROM members WHERE tenant_id=? AND user_id=?",(a.tenant_id,u["user_id"])).fetchone():raise HTTPException(403,"Ruxsat yo‘q.")
-        c.execute("UPDATE sessions SET tenant_id=? WHERE token=?",(a.tenant_id,digest(request.cookies["falaq_session"])))
+        c.execute("UPDATE sessions SET tenant_id=? WHERE token=?",(a.tenant_id,digest(session_token(request))))
     return {"ok":True}
 
 @app.get("/api/report")
@@ -256,9 +256,9 @@ def watch(a:Watch,u=Depends(current)):
 
 # ---- Shared public-market dataset (public Uzum pages only; identical for every business)
 def platform_admin(u):
-    admins={e.strip().lower() for e in os.getenv("FALAQ_PLATFORM_ADMINS","").split(",") if e.strip()}
+    admins={e.strip().lower() for e in os.getenv("BIRLA_PLATFORM_ADMINS","").split(",") if e.strip()}
     if admins:return u["email"].lower() in admins
-    return os.getenv("FALAQ_ENV")!="production" and u["role"]=="owner"
+    return os.getenv("BIRLA_ENV")!="production" and u["role"]=="owner"
 def tenant_watches(tenant):
     with db() as c:return [r[0] for r in c.execute("SELECT product_id FROM watches WHERE tenant_id=?",(tenant,))]
 
@@ -364,7 +364,7 @@ def draft(rid:str,a:Draft,u=Depends(current)):
         log(c,u,"review.draft.saved")
     return {"ok":True}
 @app.get("/api/health")
-def health():return {"status":"ok","service":"falaq-analytics"}
+def health():return {"status":"ok","service":"birla-uz"}
 DIST=ROOT/"frontend/dist"
 if DIST.exists():
     app.mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets")

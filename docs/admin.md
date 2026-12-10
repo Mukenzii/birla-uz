@@ -11,7 +11,7 @@ The admin area is separate from the seller workspace and uses the existing Birla
 
 Every `/api/admin/*` endpoint requires a valid session and an explicitly allowlisted account email. Owning a tenant is not platform administrator permission, including in development.
 
-Set `FALAQ_PLATFORM_ADMINS` to a comma-separated email list. If the variable is absent, the server reads `data/platform-admins.json` (or the file in `FALAQ_DATA_DIR`), containing an array of email strings. An explicitly empty environment variable denies access and overrides the local file. Missing or invalid configuration denies access. The local file is ignored by Git; never put owner identity or secrets in frontend source. Configuration changes are checked on every admin request.
+Set `BIRLA_PLATFORM_ADMINS` to a comma-separated email list. If the variable is absent, the server reads `data/platform-admins.json` (or the file in `BIRLA_DATA_DIR`), containing an array of email strings. An explicitly empty environment variable denies access and overrides the local file. Missing or invalid configuration denies access. The local file is ignored by Git; never put owner identity or secrets in frontend source. Configuration changes are checked on every admin request.
 
 The account must already be registered. This configuration does not create users or change passwords. For production, provision the allowlist on the target server explicitly.
 

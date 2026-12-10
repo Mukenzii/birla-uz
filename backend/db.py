@@ -3,7 +3,31 @@ from pathlib import Path
 from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = Path(os.getenv("FALAQ_DATA_DIR", str(ROOT / "data")))
+
+
+def load_env(path):
+    """Read KEY=value lines from the project's .env (git-ignored). Variables already set in the environment win."""
+    try:
+        lines = Path(path).read_text().splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip().removeprefix("export ").strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        if key and value:
+            os.environ.setdefault(key, value)
+
+
+load_env(ROOT / ".env")
+for _name, _value in list(os.environ.items()):      # settings from before the rename: FALAQ_X still works as BIRLA_X
+    if _name.startswith("FALAQ_"):
+        os.environ.setdefault("BIRLA_" + _name[6:], _value)
+DATA = Path(os.getenv("BIRLA_DATA_DIR", str(ROOT / "data")))
 DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
 DB = DATA / "analytics.sqlite3"
 

@@ -214,7 +214,9 @@ function App() {
   const [calculator, setCalculator] = useState(() => {
     try {
       const v = JSON.parse(
-        localStorage.getItem("falaq.finance.calculator") || "null",
+        localStorage.getItem("birla.calculator") ||
+          localStorage.getItem("falaq.finance.calculator") ||
+          "null",
       );
       if (
         v &&
@@ -233,7 +235,7 @@ function App() {
   useEffect(() => {
     try {
       localStorage.setItem(
-        "falaq.finance.calculator",
+        "birla.calculator",
         JSON.stringify(calculator),
       );
     } catch {}

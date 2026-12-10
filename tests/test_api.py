@@ -13,13 +13,13 @@ def test_tenant_isolation_and_import(client,owner):
     assert r["metrics"]["revenue"]==20000
     assert r["metrics"]["contribution"] is None
     assert r["stores"][0]["id"]=="shop1"
-    first_cookie=client.cookies.get("falaq_session")
+    first_cookie=client.cookies.get("birla_session")
     other=register(client,"two@example.test")
     assert client.get("/api/report").json()["products"]==[]
     assert client.get("/api/team").json()[0]["email"]=="two@example.test"
     assert client.post("/api/workspace",json={"tenant_id":owner["tenant_id"]}).status_code==403
     assert client.post("/api/import",json={"kind":"products","csv_text":PRODUCT.replace(",5",",9")}).status_code==200
-    client.cookies.set("falaq_session",first_cookie,domain="testserver.local",path="/")
+    client.cookies.set("birla_session",first_cookie,domain="testserver.local",path="/")
     assert client.get("/api/report").json()["products"][0]["stock"]==5
 
 def test_atomic_csv_validation(client,owner):
@@ -29,7 +29,7 @@ def test_atomic_csv_validation(client,owner):
 
 def test_auth_csrf_and_origin(client):
     assert client.get("/api/report").status_code==401
-    assert client.post("/api/auth/logout",headers={"X-Falaq-Request":""},json={}).status_code==403
+    assert client.post("/api/auth/logout",headers={"X-Birla-Request":""},json={}).status_code==403
     assert client.post("/api/auth/logout",headers={"Origin":"https://elsewhere.test"},json={}).status_code==403
 
 def test_invitation_identity_and_analyst_permissions(client,owner):
@@ -66,3 +66,24 @@ def test_demo_and_invalid_dates(client):
     assert d["demo"] and len(d["products"])==12
     assert d["market"]["daily_available"] is False
     assert client.get("/api/demo?start=2027-12-01&end=2026-01-01").status_code==422
+
+
+def test_old_session_cookie_and_old_settings_still_work(client, owner):
+    import os
+    from backend.security import LEGACY_SESSION_COOKIE, SESSION_COOKIE
+    token = client.cookies.get(SESSION_COOKIE)
+    me = client.get("/api/me").json()
+    client.cookies.clear()
+    client.cookies.set(LEGACY_SESSION_COOKIE, token)          # browser still holding the pre-rename cookie
+    assert client.get("/api/me").json() == me
+    assert client.post("/api/auth/logout", json={}).status_code == 200
+    assert client.get("/api/me").status_code == 401
+    # FALAQ_X values set before the rename are copied to BIRLA_X when backend.db loads
+    import importlib, backend.db as database
+    os.environ["FALAQ_RENAME_CHECK"] = "1"
+    os.environ.pop("BIRLA_RENAME_CHECK", None)
+    try:
+        importlib.reload(database)
+        assert os.environ["BIRLA_RENAME_CHECK"] == "1"
+    finally:
+        os.environ.pop("FALAQ_RENAME_CHECK", None); os.environ.pop("BIRLA_RENAME_CHECK", None)

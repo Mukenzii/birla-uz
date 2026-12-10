@@ -24,7 +24,7 @@ from .db import db
 from .public_state import read_state, StateError
 
 BASE = "https://uzum.uz"
-USER_AGENT = "FalaqAnalyticsBot/0.2 (+public catalog research; respects robots.txt)"
+USER_AGENT = "BirlaBot/0.2 (+public catalog research; respects robots.txt)"
 ALLOWED_HOSTS = {"uzum.uz", "id.uzum.uz"}  # id.uzum.uz issues anonymous cookies, then returns.
 MAX_REDIRECTS = 6
 PAGE_LIMIT = 3_000_000
@@ -36,12 +36,12 @@ NUXT_RE = re.compile(r"<script>(window\.__NUXT__=.*?)</script>", re.S)
 LD_RE = re.compile(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', re.S)
 LOC_RE = re.compile(r"<loc>\s*([^<\s]{1,2048})\s*</loc>")
 
-SHOP_REVISIT = int(os.getenv("FALAQ_SHOP_REVISIT_HOURS", "24")) * 3600
-PRODUCT_REVISIT = int(os.getenv("FALAQ_PRODUCT_REVISIT_HOURS", "72")) * 3600
+SHOP_REVISIT = int(os.getenv("BIRLA_SHOP_REVISIT_HOURS", "24")) * 3600
+PRODUCT_REVISIT = int(os.getenv("BIRLA_PRODUCT_REVISIT_HOURS", "72")) * 3600
 INDEX_REVISIT = 7 * 86400
 GONE_RECHECK = 7 * 86400
 LOW_PRODUCT_QUEUE = 2000
-SHOP_SHARE = max(1, int(os.getenv("FALAQ_SHOP_SHARE", "3")))  # shop pages per product page
+SHOP_SHARE = max(1, int(os.getenv("BIRLA_SHOP_SHARE", "3")))  # shop pages per product page
 
 
 class CollectError(Exception):
@@ -652,7 +652,7 @@ class Collector:
 
     def __init__(self, fetcher_factory=Fetcher, interval: float | None = None, sleep=time.sleep):
         self.fetcher_factory = fetcher_factory
-        self.interval = interval if interval is not None else float(os.getenv("FALAQ_COLLECT_INTERVAL", "2.0"))
+        self.interval = interval if interval is not None else float(os.getenv("BIRLA_COLLECT_INTERVAL", "2.0"))
         self.sleep = sleep
         self.fetcher = None
         self.turn = 0

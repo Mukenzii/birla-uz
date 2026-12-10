@@ -92,7 +92,7 @@ type Suggestion = { slug: string; title: string | null; orders: number | null; o
 type Choice = { status: "choose"; query: string; choices: Suggestion[] };
 
 const STORAGE = "birla.competitors.shop";
-const headers = { "x-falaq-request": "1", "content-type": "application/json" };
+const headers = { "x-birla-request": "1", "content-type": "application/json" };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, { credentials: "include", signal: AbortSignal.timeout(45000), ...init, headers });

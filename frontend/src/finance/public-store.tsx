@@ -7,7 +7,7 @@ import { Badge, Button, Input } from "./ui/primitives";
 import "./public-store.css";
 
 export const MY_STORE_KEY = "birla.competitors.shop";
-const headers = { "x-falaq-request": "1", "content-type": "application/json" };
+const headers = { "x-birla-request": "1", "content-type": "application/json" };
 
 export type PublicProduct = {
   id: string;

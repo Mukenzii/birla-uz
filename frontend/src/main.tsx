@@ -301,7 +301,7 @@ function Auth({ onSuccess, onDemo }: any) {
     <div className="auth-layout">
       <div className="auth-story">
         <img src="/brand/falaq-logo.png" alt="Falaq Nashr" />
-        <Badge variant="secondary">FALAQ ANALYTICS</Badge>
+        <Badge variant="secondary">BIRLA</Badge>
         <h1>
           Biznesingiz.
           <br />
@@ -338,7 +338,7 @@ function Auth({ onSuccess, onDemo }: any) {
             <CardDescription>
               {register
                 ? "O‘z biznesingiz va do‘konlaringiz uchun."
-                : "Falaq Analytics hisobingizga kiring."}
+                : "Birla hisobingizga kiring."}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -772,7 +772,7 @@ function App() {
           >
             <Menu />
           </Button>
-          <strong>Falaq Analytics</strong>
+          <strong>Birla</strong>
         </div>
         <div className="top-context">
           <span>
@@ -802,7 +802,7 @@ function App() {
             </Button>
             <Button
               disabled={!exportRows.length}
-              onClick={() => exportCSV(exportRows, "falaq-" + page)}
+              onClick={() => exportCSV(exportRows, "birla-" + page)}
             >
               <Download data-icon="inline-start" />
               Eksport
@@ -1778,7 +1778,7 @@ function App() {
           </>
         )}
         <footer className="workspace-footer">
-          <span>Falaq Analytics · Mustaqil loyiha</span>
+          <span>Birla · Mustaqil loyiha</span>
           <span>{data?.coverage || "Uzum bilan boshlang"}</span>
         </footer>
       </main>

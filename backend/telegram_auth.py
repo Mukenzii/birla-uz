@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from . import telegram_bot as bot
 from .analytics import stamp
 from .db import db
-from .security import digest, rate_limit
+from .security import SESSION_COOKIE, digest, rate_limit
 
 router = APIRouter(prefix="/api/auth/telegram")
 
@@ -64,7 +64,7 @@ def open_session(response, request, user_id, tenant_id, chat_id=None):
                   (digest(token), user_id, tenant_id, time.time() + 86400 * SESSION_DAYS, sid, time.time(), agent))
         c.execute("INSERT INTO audit(tenant_id,actor,action,at) SELECT ?,email,'Вход через Telegram',? FROM users WHERE id=?",
                   (tenant_id, stamp(), user_id))
-    response.set_cookie("falaq_session", token, httponly=True, samesite="lax", max_age=86400 * SESSION_DAYS, path="/",
+    response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax", max_age=86400 * SESSION_DAYS, path="/",
                         secure=request.url.scheme == "https")
     if chat_id:
         bot.run_safely(announce, chat_id, sid, agent)

@@ -34,14 +34,14 @@ The ordinary app entry point, authentication and marketplace data remain unchang
 
 ## Persistent local preview
 The built prototype runs on this Mac through the user LaunchAgent
-`io.falaq.analytics.prototype`, independent of the chat terminal.
+`io.birla.uz.frontend`, independent of the chat terminal.
 It starts at user login and restarts if the process exits.
 Address: http://127.0.0.1:5178/finance.html
-Configuration: ~/Library/LaunchAgents/io.falaq.analytics.prototype.plist
-Logs: ~/Library/Logs/FalaqAnalytics/prototype.log and prototype-error.log
+Configuration: ~/Library/LaunchAgents/io.birla.uz.frontend.plist
+Logs: ~/Library/Logs/Birla/prototype.log and prototype-error.log
 After source changes, run `npm run build` to refresh this preview.
-Stop: `launchctl bootout gui/$(id -u)/io.falaq.analytics.prototype`
-Start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.falaq.analytics.prototype.plist`
+Stop: `launchctl bootout gui/$(id -u)/io.birla.uz.frontend`
+Start: `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.birla.uz.frontend.plist`
 This address is local to this Mac and is not an Internet deployment.
 
 Custom controls: store dropdown uses Radix radio-menu; dates use a custom calendar with keyboard navigation, month controls and min/max bounds; returns uses a custom checkbox. No native select/date/checkbox UI. Input focus uses the shared brand-blue outline with a 3px offset. Active transaction tabs are white with dark text and no shadow.

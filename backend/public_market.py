@@ -56,8 +56,8 @@ def status():
                          "listing_observed": one("SELECT COUNT(*) FROM pub_products WHERE source='shop_listing'"),
                          "errors": products.get("error", 0), "gone": products.get("gone", 0), "due": due.get("product", 0)},
             "observations": one("SELECT COUNT(*) FROM pub_shop_obs") + one("SELECT COUNT(*) FROM pub_product_obs"),
-            "interval_seconds": float(os.getenv("FALAQ_COLLECT_INTERVAL", "2.0")),
-            "worker": os.getenv("FALAQ_COLLECTOR", "1") != "0",
+            "interval_seconds": float(os.getenv("BIRLA_COLLECT_INTERVAL", "2.0")),
+            "worker": os.getenv("BIRLA_COLLECTOR", "1") != "0",
         }
         product_maps = maps.get("products", {})
         out["product_sitemaps_pending"] = (product_maps.get("total") or 0) - (product_maps.get("done") or 0)

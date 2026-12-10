@@ -1,7 +1,7 @@
 export async function api(path: string, body?: any) {
   const r = await fetch("/api" + path, {
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-Falaq-Request": "1" },
+    headers: { "Content-Type": "application/json", "X-Birla-Request": "1" },
     ...(body !== undefined
       ? { method: "POST", body: JSON.stringify(body) }
       : {}),

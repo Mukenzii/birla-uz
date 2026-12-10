@@ -15,7 +15,7 @@ ADMIN_FILE = DATA / "platform-admins.json"
 
 
 def require_admin(user=Depends(current)):
-    configured = os.getenv("FALAQ_PLATFORM_ADMINS")
+    configured = os.getenv("BIRLA_PLATFORM_ADMINS")
     if configured is not None:
         emails = configured.split(",")
     else:

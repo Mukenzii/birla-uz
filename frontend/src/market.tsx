@@ -219,13 +219,13 @@ export function PublicMarket({ page, demo, canEdit, nav }: any) {
   const [busy, setBusy] = useState(false);
   const [compare, setCompare] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("falaq-compare") || "[]");
+      return JSON.parse(localStorage.getItem("birla-compare") || localStorage.getItem("falaq-compare") || "[]");
     } catch {
       return [];
     }
   });
   useEffect(() => {
-    localStorage.setItem("falaq-compare", JSON.stringify(compare));
+    localStorage.setItem("birla-compare", JSON.stringify(compare));
   }, [compare]);
   useEffect(() => {
     setQ("");
@@ -557,7 +557,7 @@ export function PublicMarket({ page, demo, canEdit, nav }: any) {
                     {!s.worker && (
                       <div className="wide">
                         <dt>Server</dt>
-                        <dd>FALAQ_COLLECTOR=0</dd>
+                        <dd>BIRLA_COLLECTOR=0</dd>
                       </div>
                     )}
                   </dl>
