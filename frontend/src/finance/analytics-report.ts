@@ -1,3 +1,4 @@
+import { formatMessage, t as translate } from "./i18n";
 /* The «Аналитика» download as a three-sheet workbook laid out like a finished report:
    «Итог» (headline numbers, ABC, categories), the period trend, and products grouped by book
    with their variants indented underneath. Pure data → sheets, so it is testable without a browser. */
@@ -64,26 +65,26 @@ function summarySheet(d: ReportInput): Sheet {
   const delta = change(t.revenue, d.previous.revenue);
   const kpis: [string, number | null, Style][][] = [
     [
-      ["ВЫРУЧКА, СУМ", t.revenue, "kpiBrand"],
-      ["ЗАКАЗЫ", t.orders, "kpi"],
-      ["ПРОДАНО, ШТ.", t.units, "kpi"],
+      [translate("ВЫРУЧКА, СУМ"), t.revenue, "kpiBrand"],
+      [translate("ЗАКАЗЫ"), t.orders, "kpi"],
+      [translate("ПРОДАНО, ШТ."), t.units, "kpi"],
     ],
     [
-      ["ПРОЦЕНТ ВЫКУПА", pct(t.buyout), "kpiPct"],
-      ["ВОЗВРАТЫ, ШТ.", t.returned, "kpi"],
-      ["ОТМЕНЫ, ШТ.", t.cancelled, "kpi"],
+      [translate("ПРОЦЕНТ ВЫКУПА"), pct(t.buyout), "kpiPct"],
+      [translate("ВОЗВРАТЫ, ШТ."), t.returned, "kpi"],
+      [translate("ОТМЕНЫ, ШТ."), t.cancelled, "kpi"],
     ],
     [
-      ["В ПУТИ, ШТ.", t.transit, "kpi"],
-      ["ПРОШЛЫЙ ПЕРИОД, СУМ", d.previous.revenue, "kpiMoney"],
-      ["ИЗМЕНЕНИЕ ВЫРУЧКИ", delta, delta !== null && delta < 0 ? "kpiBad" : "kpiGood"],
+      [translate("В ПУТИ, ШТ."), t.transit, "kpi"],
+      [translate("ПРОШЛЫЙ ПЕРИОД, СУМ"), d.previous.revenue, "kpiMoney"],
+      [translate("ИЗМЕНЕНИЕ ВЫРУЧКИ"), delta, delta !== null && delta < 0 ? "kpiBad" : "kpiGood"],
     ],
   ];
   const rows: Row[] = [
     [],
-    { cells: [null, { v: "Birla · Аналитика", s: "title" }], height: 30 },
-    [null, { v: `${d.period} · по дате заказа`, s: "subtitle" }],
-    [null, { v: `Магазин: ${d.shop}  ·  Выгружено: ${d.generated}`, s: "subtitle" }],
+    { cells: [null, { v: translate("Birla · Аналитика"), s: "title" }], height: 30 },
+    [null, { v: formatMessage("{0} · по дате заказа", d.period), s: "subtitle" }],
+    [null, { v: formatMessage("Магазин: {0}  ·  Выгружено: {1}", d.shop, d.generated), s: "subtitle" }],
     [],
   ];
   for (const group of kpis) {
@@ -93,10 +94,10 @@ function summarySheet(d: ReportInput): Sheet {
   }
 
   // ABC: how revenue concentrates in a few SKUs.
-  rows.push([], [null, { v: "ABC-АНАЛИЗ", s: "section" }]);
-  rows.push([null, { v: "Группа", s: "caption" }, { v: "SKU", s: "caption" }, { v: "Выручка, сум", s: "caption" }, { v: "Доля", s: "caption" }]);
+  rows.push([], [null, { v: translate("ABC-АНАЛИЗ"), s: "section" }]);
+  rows.push([null, { v: translate("Группа"), s: "caption" }, { v: "SKU", s: "caption" }, { v: translate("Выручка, сум"), s: "caption" }, { v: translate("Доля"), s: "caption" }]);
   const total = d.products.reduce((a, p) => a + p.revenue, 0);
-  const abcLabel = { A: "A — 80% выручки", B: "B — следующие 15%", C: "C — остальные" } as const;
+  const abcLabel = { A: translate("A — 80% выручки"), B: translate("B — следующие 15%"), C: translate("C — остальные") } as const;
   for (const k of ["A", "B", "C"] as const) {
     const list = d.products.filter((p) => p.abc === k);
     const revenue = list.reduce((a, p) => a + p.revenue, 0);
@@ -105,8 +106,8 @@ function summarySheet(d: ReportInput): Sheet {
 
   // Categories: top 10, the rest folded into one line.
   if (d.categories.length) {
-    rows.push([], [null, { v: "КАТЕГОРИИ", s: "section" }]);
-    rows.push([null, { v: "Категория", s: "caption" }, { v: "Продано, шт.", s: "caption" }, { v: "Выручка, сум", s: "caption" }, { v: "Доля", s: "caption" }]);
+    rows.push([], [null, { v: translate("КАТЕГОРИИ"), s: "section" }]);
+    rows.push([null, { v: translate("Категория"), s: "caption" }, { v: translate("Продано, шт."), s: "caption" }, { v: translate("Выручка, сум"), s: "caption" }, { v: translate("Доля"), s: "caption" }]);
     const catTotal = d.categories.reduce((a, x) => a + x.revenue, 0);
     const top = d.categories.slice(0, 10);
     const rest = d.categories.slice(10);
@@ -119,23 +120,23 @@ function summarySheet(d: ReportInput): Sheet {
     ];
     for (const x of top) rows.push(line(x.name, x.units, x.revenue));
     if (rest.length)
-      rows.push(line(`Прочие · ${rest.length}`, rest.reduce((a, x) => a + x.units, 0), rest.reduce((a, x) => a + x.revenue, 0)));
+      rows.push(line(formatMessage("Прочие · {0}", rest.length), rest.reduce((a, x) => a + x.units, 0), rest.reduce((a, x) => a + x.revenue, 0)));
     rows.push([
       null,
-      { v: "Всего", s: "total" },
+      { v: translate("Всего"), s: "total" },
       { v: d.categories.reduce((a, x) => a + x.units, 0), s: "totalNum" },
       { v: catTotal, s: "totalMoney" },
       { v: catTotal ? 1 : 0, s: "totalPct" },
     ]);
   }
-  if (d.filtered) rows.push([], [null, { v: "Товары и ABC выгружены с фильтром страницы", s: "subtitle" }]);
-  return { name: "Итог", cols: [3, 30, 22, 26, 12], rows };
+  if (d.filtered) rows.push([], [null, { v: translate("Товары и ABC выгружены с фильтром страницы"), s: "subtitle" }]);
+  return { name: translate("Итог"), cols: [3, 30, 22, 26, 12], rows };
 }
 
 /* ------------------------------------------------------------------ trend */
 function trendSheet(d: ReportInput): Sheet {
-  const name = d.granularity === "day" ? "По дням" : d.granularity === "week" ? "По неделям" : "По месяцам";
-  const head = ["Дата", "Выручка, сум", "Заказы", "Продано, шт.", "Возвраты, шт.", "Отмены, шт.", "В пути, шт.", "Выкуп"];
+  const name = d.granularity === "day" ? translate("По дням") : d.granularity === "week" ? translate("По неделям") : translate("По месяцам");
+  const head = [translate("Дата"), translate("Выручка, сум"), translate("Заказы"), translate("Продано, шт."), translate("Возвраты, шт."), translate("Отмены, шт."), translate("В пути, шт."), translate("Выкуп")];
   const label = (b: ReportBucket) =>
     d.granularity === "day" ? ruDate(b.from) : d.granularity === "week" ? `${shortDate(b.from)} — ${shortDate(b.to)}` : b.label;
   const first = 2, last = d.trend.length + 1;
@@ -163,7 +164,7 @@ function trendSheet(d: ReportInput): Sheet {
       })),
       {
         cells: [
-          { v: "Итого", s: "total" },
+          { v: translate("Итого"), s: "total" },
           { ...sum("B", t.revenue), s: "totalMoney" },
           { ...sum("C", t.orders), s: "totalNum" },
           { ...sum("D", t.units), s: "totalNum" },
@@ -220,8 +221,8 @@ function add(list: ReportProduct[]): Omit<Line, "title" | "shop" | "category" | 
 }
 function productSheet(d: ReportInput): Sheet {
   const head = [
-    "Товар", "Артикул / SKU", "Магазин", "Категория", "ABC", "Выручка, сум", "Доля", "Продано, шт.", "Заказы",
-    "Возвраты", "Отмены", "Выкуп", "Прошлый период, сум", "Изменение", "Прибыль, сум",
+    translate("Товар"), translate("Артикул / SKU"), translate("Магазин"), translate("Категория"), "ABC", translate("Выручка, сум"), translate("Доля"), translate("Продано, шт."), translate("Заказы"),
+    translate("Возвраты"), translate("Отмены"), translate("Выкуп"), translate("Прошлый период, сум"), translate("Изменение"), translate("Прибыль, сум"),
   ];
   const groups = new Map<string, ReportProduct[]>();
   for (const p of d.products) groups.set(p.group, [...(groups.get(p.group) ?? []), p]);
@@ -238,18 +239,18 @@ function productSheet(d: ReportInput): Sheet {
     const best = (["A", "B", "C"] as const).find((k) => list.some((p) => p.abc === k)) ?? "C";
     const shops = [...new Set(list.map((p) => p.shop))];
     rows.push({
-      cells: productCells(one.title, `${list.length} вар.`, { ...add(list), title: one.title, shop: shops.join(", "), category: one.category, abc: best }, "group"),
+      cells: productCells(one.title, formatMessage("{0} вар.", list.length), { ...add(list), title: one.title, shop: shops.join(", "), category: one.category, abc: best }, "group"),
       height: 34,
     });
     for (const p of list) rows.push({ cells: productCells(`↳ ${edition(p.variant) || skuLabel(p.sku)}`, skuLabel(p.sku), p, "sub"), height: 20 });
   }
   const all = add(d.products);
   rows.push({
-    cells: productCells(`Итого · ${d.products.length} SKU`, "", { ...all, title: "", shop: "", category: "", abc: "" }, "total"),
+    cells: productCells(formatMessage("Итого · {0} SKU", d.products.length), "", { ...all, title: "", shop: "", category: "", abc: "" }, "total"),
     height: 22,
   });
   return {
-    name: "Товары",
+    name: translate("Товары"),
     cols: [46, 30, 13, 22, 6, 14, 8, 11, 9, 10, 9, 9, 15, 11, 14],
     freeze: { rows: 1, cols: 1 },
     filterRow: 1,

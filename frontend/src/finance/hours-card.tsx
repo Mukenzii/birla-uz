@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 // Orders by hour of day (Tashkent time) from the Uzum order timestamps saved at sync.
 import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -35,18 +36,18 @@ export default function HoursCard() {
   return (
     <Card as="section" className="an-card">
       <div className="an-card-head">
-        <Heading level={2}>Заказы по часам</Heading>
+        <Heading level={2}>{translate("Заказы по часам")}</Heading>
         <div className="an-inline">
-          {data && data !== "error" && data.peak !== null && <Badge tone="success">Пик {hh(data.peak)}</Badge>}
-          <Segments<"7" | "30" | "90"> label="Период" value={days} items={PERIODS} onChange={setDays} />
+          {data && data !== "error" && data.peak !== null && <Badge tone="success">{translate("Пик ")}{hh(data.peak)}</Badge>}
+          <Segments<"7" | "30" | "90"> label={translate("Период")} value={days} items={PERIODS} onChange={setDays} />
         </div>
       </div>
       {data === null ? (
-        <p className="an-muted">Загрузка…</p>
+        <p className="an-muted">{translate("Загрузка…")}</p>
       ) : data === "error" ? (
-        <p className="an-muted">Не удалось загрузить</p>
+        <p className="an-muted">{translate("Не удалось загрузить")}</p>
       ) : !data.ready ? (
-        <p className="an-muted">Появится после следующей синхронизации</p>
+        <p className="an-muted">{translate("Появится после следующей синхронизации")}</p>
       ) : (
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={data.hours} margin={{ top: 8, right: 8, left: 0 }}>
@@ -63,14 +64,14 @@ export default function HoursCard() {
                     <strong>
                       {hh(b.hour)}–{hh((b.hour + 1) % 24)}
                     </strong>
-                    <span>Заказы <b>{money(b.orders)}</b></span>
-                    <span>Товары <b>{money(b.units)} шт.</b></span>
-                    <span>Сумма <b>{money(b.revenue)} сум</b></span>
+                    <span>{translate("Заказы ")}<b>{money(b.orders)}</b></span>
+                    <span>{translate("Товары ")}<b>{money(b.units)} {translate(" шт.")}</b></span>
+                    <span>{translate("Сумма ")}<b>{money(b.revenue)} {translate(" сум")}</b></span>
                   </ChartTooltip>
                 );
               }}
             />
-            <Bar dataKey="orders" name="Заказы" radius={[4, 4, 0, 0]}>
+            <Bar dataKey="orders" name={translate("Заказы")} radius={[4, 4, 0, 0]}>
               {data.hours.map((b) => (
                 <Cell key={b.hour} fill={b.hour === data.peak ? "var(--color-chart-1)" : "var(--color-brand-chart-soft)"} />
               ))}

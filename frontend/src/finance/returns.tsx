@@ -1,3 +1,5 @@
+import { t as translate } from "./i18n";
+import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Search, Undo2 } from "@/icons";
 import { api, ApiError } from "./api";
@@ -81,46 +83,46 @@ export default function ReturnsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Возвраты</Heading>
+            <Heading level={1}>{translate("Возвраты")}</Heading>
             {data && <p>{day(data.since)} — {day(data.today)}</p>}
           </div>
-          <Segments<Period> label="Период" value={period} items={PERIODS} onChange={(v) => { setPeriod(v); setPage(0); }} />
+          <Segments<Period> label={translate("Период")} value={period} items={PERIODS} onChange={(v) => { setPeriod(v); setPage(0); }} />
         </div>
       </Card>
 
       {error && (
         <Card className="rt-state">
           <AlertCircle aria-hidden="true" />
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>Повторить</Button>
+          <span>{translate(error)}</span>
+          <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
         </Card>
       )}
-      {!data && !error && <Card className="rt-state" aria-busy="true">Загрузка…</Card>}
+      {!data && !error && <Card className="rt-state" aria-busy="true">{translate("Загрузка…")}</Card>}
 
       {data && t && p && (
         <>
           <div className="ui-metric-grid" aria-busy={loading || undefined}>
-            <MetricCard name="Возвраты" value={money(t.units)} unit="шт." note={`${money(t.orders)} заказов`} change={delta(t.units, p.units)} />
-            <MetricCard name="Сумма возвратов" value={compact(t.amount)} unit="сум" note={`${money(t.amount)} сум`} change={delta(t.amount, p.amount)} />
-            <MetricCard name="Доля возвратов" value={percent(t.rate)} note="От выкупа и возвратов" change={delta(t.rate, p.rate, true)} />
-            <MetricCard name="Отмены" value={money(t.cancelled)} unit="шт." note="Отменённые единицы" change={delta(t.cancelled, p.cancelled)} />
+            <MetricCard name={translate("Возвраты")} value={money(t.units)} unit={translate("шт.")} note={formatMessage("{0} заказов", money(t.orders))} change={delta(t.units, p.units)} />
+            <MetricCard name={translate("Сумма возвратов")} value={compact(t.amount)} unit={translate("сум")} note={formatMessage("{0} сум", money(t.amount))} change={delta(t.amount, p.amount)} />
+            <MetricCard name={translate("Доля возвратов")} value={percent(t.rate)} note={translate("От выкупа и возвратов")} change={delta(t.rate, p.rate, true)} />
+            <MetricCard name={translate("Отмены")} value={money(t.cancelled)} unit={translate("шт.")} note={translate("Отменённые единицы")} change={delta(t.cancelled, p.cancelled)} />
           </div>
 
           <div className="ui-card-grid rt-grid">
             <Card className="rt-card">
               <div className="rt-card-head">
-                <Heading level={2}>Причины возвратов</Heading>
-                {!data.causes_ready && <Badge>Причины появятся после синхронизации</Badge>}
+                <Heading level={2}>{translate("Причины возвратов")}</Heading>
+                {!data.causes_ready && <Badge>{translate("Причины появятся после синхронизации")}</Badge>}
               </div>
               {data.reasons.length === 0 ? (
-                <p className="rt-muted">Нет возвратов</p>
+                <p className="rt-muted">{translate("Нет возвратов")}</p>
               ) : (
                 <ul className="rt-reasons">
                   {data.reasons.map((r) => (
                     <li key={r.cause}>
                       <div className="rt-reason-label">
                         <span>{r.cause}</span>
-                        <b>{money(r.units)} шт. · {percent(r.share)}</b>
+                        <b>{money(r.units)} {translate(" шт. · ")}{percent(r.share)}</b>
                       </div>
                       <span className="rt-bar"><i style={{ width: `${Math.max(2, r.share)}%` }} /></span>
                     </li>
@@ -130,15 +132,15 @@ export default function ReturnsPage() {
             </Card>
 
             <Card className="rt-card">
-              <div className="rt-card-head"><Heading level={2}>Чаще всего возвращают</Heading></div>
+              <div className="rt-card-head"><Heading level={2}>{translate("Чаще всего возвращают")}</Heading></div>
               <div className="rt-wrap">
                 <table className="rt-table">
                   <thead>
-                    <tr><th>Товар</th><th>Возвраты</th><th>Продано</th><th>Доля</th><th>Сумма, сум</th></tr>
+                    <tr><th>{translate("Товар")}</th><th>{translate("Возвраты")}</th><th>{translate("Продано")}</th><th>{translate("Доля")}</th><th>{translate("Сумма, сум")}</th></tr>
                   </thead>
                   <tbody>
                     {data.top.length === 0 ? (
-                      <tr><td colSpan={5} className="rt-muted">Нет возвратов</td></tr>
+                      <tr><td colSpan={5} className="rt-muted">{translate("Нет возвратов")}</td></tr>
                     ) : (
                       data.top.slice(0, 10).map((r) => (
                         <tr key={r.sku}>
@@ -157,7 +159,7 @@ export default function ReturnsPage() {
           </div>
 
           <Card className="rt-card">
-            <div className="rt-card-head"><Heading level={2}>Потерянные и брак</Heading></div>
+            <div className="rt-card-head"><Heading level={2}>{translate("Потерянные и брак")}</Heading></div>
             {!data.lost_ready || data.lost.length === 0 ? (
               <div className="rt-empty">
                 <Undo2 aria-hidden="true" />
@@ -167,7 +169,7 @@ export default function ReturnsPage() {
               <div className="rt-wrap">
                 <table className="rt-table">
                   <thead>
-                    <tr><th>Товар</th><th>Магазин</th><th>Потеряно</th><th>Брак</th><th>Цена, сум</th><th>Сумма, сум</th></tr>
+                    <tr><th>{translate("Товар")}</th><th>{translate("Магазин")}</th><th>{translate("Потеряно")}</th><th>{translate("Брак")}</th><th>{translate("Цена, сум")}</th><th>{translate("Сумма, сум")}</th></tr>
                   </thead>
                   <tbody>
                     {data.lost.map((r, i) => (
@@ -188,12 +190,12 @@ export default function ReturnsPage() {
 
           <Card className="rt-card">
             <div className="rt-card-head">
-              <Heading level={2}>Все возвраты</Heading>
+              <Heading level={2}>{translate("Все возвраты")}</Heading>
               <div className="rt-search">
                 <Search aria-hidden="true" />
                 <Input
-                  aria-label="Поиск по товару или заказу"
-                  placeholder="Товар или номер заказа"
+                  aria-label={translate("Поиск по товару или заказу")}
+                  placeholder={translate("Товар или номер заказа")}
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setPage(0); }}
                 />
@@ -203,7 +205,7 @@ export default function ReturnsPage() {
               <table className="rt-table rt-table-wide">
                 <thead>
                   <tr>
-                    <th>Заказ</th><th>Товар</th><th>Магазин</th><th>Кол-во</th><th>Сумма, сум</th><th>Дата заказа</th><th>Выдан</th><th>Причина</th>
+                    <th>{translate("Заказ")}</th><th>{translate("Товар")}</th><th>{translate("Магазин")}</th><th>{translate("Кол-во")}</th><th>{translate("Сумма, сум")}</th><th>{translate("Дата заказа")}</th><th>{translate("Выдан")}</th><th>{translate("Причина")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -227,9 +229,9 @@ export default function ReturnsPage() {
               </table>
             </div>
             <div className="rt-pager">
-              <span>{filtered.length ? `${current * PAGE + 1}–${Math.min(filtered.length, current * PAGE + PAGE)} из ${filtered.length}` : "0"}</span>
-              <Button variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>Назад</Button>
-              <Button variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Вперёд</Button>
+              <span>{filtered.length ? formatMessage("{0}–{1} из {2}", current * PAGE + 1, Math.min(filtered.length, current * PAGE + PAGE), filtered.length) : "0"}</span>
+              <Button variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>{translate("Назад")}</Button>
+              <Button variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>{translate("Вперёд")}</Button>
             </div>
           </Card>
         </>

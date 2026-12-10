@@ -1,3 +1,4 @@
+import { formatMessage } from "./i18n";
 import { t as translate } from "./i18n";
 import { Button, Input, Heading } from "./ui/primitives";
 import { Modal } from "./ui/dialog";
@@ -314,12 +315,7 @@ export function TableSection({
       <div className="table-bottom">
         <span>
           {translate(rows.length
-            ? "Показано " +
-              (safePage * PAGE_SIZE + 1) +
-              "–" +
-              Math.min((safePage + 1) * PAGE_SIZE, rows.length) +
-              " из " +
-              rows.length
+            ? formatMessage("Показано {0}–{1} из {2}", safePage * PAGE_SIZE + 1, Math.min((safePage + 1) * PAGE_SIZE, rows.length), rows.length)
             : "Нет записей")}{" "}
           <span className="currency-note">{translate("· суммы в сум")}</span>
         </span>
@@ -341,7 +337,7 @@ export function TableSection({
                   <span className="ellipsis">…</span>
                 )}
                 <Button
-                  aria-label={translate("Страница " + (p + 1))}
+                  aria-label={formatMessage("Страница {0}", p + 1)}
                   aria-current={p === safePage ? "page" : undefined}
                   className={p === safePage ? "active" : ""}
                   onClick={() => setPage(p)}
@@ -436,7 +432,7 @@ function ExpenseRow({
       <td>
         <Button
           className="text-button"
-          aria-label={translate("Детали операции " + r.id)}
+          aria-label={formatMessage("Детали операции {0}", r.id)}
           onClick={() => onDetail(r)}
         >{translate("Открыть")}</Button>
       </td>

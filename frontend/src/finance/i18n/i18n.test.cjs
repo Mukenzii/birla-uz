@@ -63,3 +63,34 @@ test('currency wording follows the selected language in labels and templates', (
   assert.equal(t('сум'), 'сум');
   assert.equal(formatMessage('{0} сум', '1 200'), '1 200 сум');
 });
+test('interface text in the pages is wrapped for translation and has an English entry', () => {
+  // Product names in the demo data and the native language name stay as they are.
+  const skip = new Set(['data.ts', 'buyouts-data.ts', 'header-actions.tsx']);
+  const root = path.join(__dirname, '..');
+  const dictionary = JSON.parse(fs.readFileSync(path.join(__dirname, 'en.json'), 'utf8'));
+  const cyr = /[А-Яа-яЁё]/, norm = (s) => s.trim().replace(/\s+/g, ' ');
+  const problems = [];
+  const files = [];
+  (function walk(dir) {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).isDirectory()) { if (f !== 'i18n') walk(p); }
+      else if (/\.tsx?$/.test(f) && !skip.has(f)) files.push(p);
+    }
+  })(root);
+  for (const file of files) {
+    const src = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const where = (n) => `${path.relative(root, file)}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+    const visit = (n) => {
+      if (ts.isJsxText(n) && cyr.test(n.text)) problems.push(`${where(n)} raw JSX text «${norm(n.text)}»`);
+      if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && cyr.test(n.initializer.text)) problems.push(`${where(n)} raw attribute «${n.initializer.text}»`);
+      if (ts.isCallExpression(n) && /^(t|translate|formatMessage)$/.test(n.expression.getText(src))) {
+        const a = n.arguments[0];
+        if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in dictionary)) problems.push(`${where(a)} no English for «${norm(a.text)}»`);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(src);
+  }
+  assert.deepEqual(problems, []);
+});

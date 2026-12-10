@@ -1,7 +1,7 @@
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
 import { useSelectedShop } from "./store-scope";
-import { t as translate, useLanguage } from "./i18n";
+import { getLocale, t as translate, useLanguage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import {
@@ -55,7 +55,7 @@ const deadlineText = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : `до ${d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
+    : formatMessage("до {0}", d.toLocaleString(getLocale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
 };
 
 function AttentionList({ items }: { items: Attention[] }) {
@@ -458,7 +458,7 @@ function PublicOverview({ d }: { d: PublicStore }) {
                         <strong>{translate(shortName(p.title, 48))}</strong>
                         <span>{translate("Выручка/мес ")}<b>{translate(sumOrDash(p.est_monthly_revenue))}</b>{translate(" · оценка")}</span>
                         <span>{translate("Заказов/мес ")}<b>{translate(p.est_monthly_orders == null ? "—" : money(Math.round(p.est_monthly_orders)))}</b></span>
-                        <span>{translate("Цена ")}<b>{translate(p.price == null ? "—" : money(p.price) + " сум")}</b></span>
+                        <span>{translate("Цена ")}<b>{p.price == null ? "—" : formatMessage("{0} сум", money(p.price))}</b></span>
                       </ChartTooltip>
                     );
                   }}

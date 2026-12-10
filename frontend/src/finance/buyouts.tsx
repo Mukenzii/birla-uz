@@ -168,17 +168,17 @@ export default function BuyoutsPage() {
   }
   function downloadReport() {
     const filters = [
-      search && `Поиск: ${search}`,
+      search && formatMessage("Поиск: {0}", search),
       sku !== "all" && `SKU: ${sku}`,
-      category !== "all" && `Категория: ${category}`,
-      variant !== "all" && `Издание: ${variant}`,
+      category !== "all" && formatMessage("Категория: {0}", category),
+      variant !== "all" && formatMessage("Издание: {0}", variant),
     ].filter(Boolean).join("  ·  ");
     downloadXlsx(
       [
         buyoutsSummary(totals, {
           period: periodText(range),
-          basis: basis === "received" ? "дате получения" : "дате заказа",
-          shop: shop === "all" ? "Все магазины" : shop,
+          basis: basis === "received" ? translate("дате получения") : translate("дате заказа"),
+          shop: shop === "all" ? translate("Все магазины") : shop,
           filters,
           demo: session.mode !== "live",
         }),

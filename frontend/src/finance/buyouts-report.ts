@@ -1,3 +1,4 @@
+import { formatMessage, t as translate } from "./i18n";
 /* «Выкупы и прибыль» downloads: a summary sheet (headline numbers and where the money went) and
    a product sheet with each book's editions indented under it. Pure data → sheets. */
 import type { Cell, Row, Sheet, Style } from "./xlsx";
@@ -36,9 +37,9 @@ export function buyoutsSummary(t: Money, meta: { period: string; basis: string; 
   const missing = t.missing > 0;
   const rows: Row[] = [
     [],
-    { cells: [null, { v: "Birla · Выкупы и прибыль", s: "title" }], height: 30 },
-    [null, { v: `${meta.period} · по ${meta.basis}`, s: "subtitle" }],
-    [null, { v: [meta.shop, meta.demo ? "Демо-данные" : ""].filter(Boolean).join("  ·  "), s: "subtitle" }],
+    { cells: [null, { v: translate("Birla · Выкупы и прибыль"), s: "title" }], height: 30 },
+    [null, { v: formatMessage("{0} · по {1}", meta.period, meta.basis), s: "subtitle" }],
+    [null, { v: [meta.shop, meta.demo ? translate("Демо-данные") : ""].filter(Boolean).join("  ·  "), s: "subtitle" }],
   ];
   if (meta.filters) rows.push([null, { v: meta.filters, s: "subtitle" }]);
   rows.push([]);
@@ -48,18 +49,18 @@ export function buyoutsSummary(t: Money, meta: { period: string; basis: string; 
     rows.push([]);
   };
   kpi([
-    ["ВЫРУЧКА ПО ВЫКУПАМ", t.revenue, "kpiMoney"],
-    ["ВЫКУПЛЕНО, ШТ.", t.units, "kpi"],
-    ["ПРОЦЕНТ ВЫКУПА", pct(t.buyout), "kpiPct"],
+    [translate("ВЫРУЧКА ПО ВЫКУПАМ"), t.revenue, "kpiMoney"],
+    [translate("ВЫКУПЛЕНО, ШТ."), t.units, "kpi"],
+    [translate("ПРОЦЕНТ ВЫКУПА"), pct(t.buyout), "kpiPct"],
   ]);
   kpi([
-    ["ВЫПЛАТА UZUM", t.payout, "kpiMoney"],
-    ["ЧИСТАЯ ПРИБЫЛЬ", missing ? "Нет себестоимости" : t.profit, missing ? "subtitle" : "kpiBrand"],
-    ["МАРЖА", missing ? "—" : pct(t.margin), missing ? "subtitle" : t.margin !== null && t.margin < 0 ? "kpiBad" : "kpiGood"],
+    [translate("ВЫПЛАТА UZUM"), t.payout, "kpiMoney"],
+    [translate("ЧИСТАЯ ПРИБЫЛЬ"), missing ? translate("Нет себестоимости") : t.profit, missing ? "subtitle" : "kpiBrand"],
+    [translate("МАРЖА"), missing ? "—" : pct(t.margin), missing ? "subtitle" : t.margin !== null && t.margin < 0 ? "kpiBad" : "kpiGood"],
   ]);
 
   // Money flow: each deduction with its share of revenue, like a bank statement.
-  rows.push([], [null, { v: "ДВИЖЕНИЕ ДЕНЕГ", s: "section" }]);
+  rows.push([], [null, { v: translate("ДВИЖЕНИЕ ДЕНЕГ"), s: "section" }]);
   const share = (v: number) => (t.revenue ? Math.abs(v) / t.revenue : 0);
   const line = (label: string, v: number, kind: "head" | "item" | "sum"): Row => [
     null,
@@ -67,34 +68,34 @@ export function buyoutsSummary(t: Money, meta: { period: string; basis: string; 
     { v, s: kind === "item" ? "money" : "groupMoney" },
     kind === "item" ? { v: share(v), s: "pct" } : { v: "", s: "text" },
   ];
-  rows.push(line("Выручка по выкупам", t.revenue, "head"));
-  rows.push(line("Комиссия Uzum", -t.commission, "item"));
-  rows.push(line("Логистика", -t.logistics, "item"));
-  rows.push(line("Продвижение", -t.promotion, "item"));
-  rows.push(line("Платное хранение", -t.storage, "item"));
-  rows.push(line("Прочие услуги Uzum", -t.other, "item"));
-  rows.push([null, { v: "Удержания Uzum всего", s: "textBold" }, { v: -t.withholding, s: "groupMoney" }, { v: share(t.withholding), s: "groupPct" }]);
-  rows.push([null, { v: "Выплата Uzum", s: "total" }, { v: t.payout, s: "totalMoney" }, { v: "", s: "total" }]);
-  rows.push(line("Себестоимость", -t.cost, "item"));
-  rows.push(line("Налог", -t.tax, "item"));
+  rows.push(line(translate("Выручка по выкупам"), t.revenue, "head"));
+  rows.push(line(translate("Комиссия Uzum"), -t.commission, "item"));
+  rows.push(line(translate("Логистика"), -t.logistics, "item"));
+  rows.push(line(translate("Продвижение"), -t.promotion, "item"));
+  rows.push(line(translate("Платное хранение"), -t.storage, "item"));
+  rows.push(line(translate("Прочие услуги Uzum"), -t.other, "item"));
+  rows.push([null, { v: translate("Удержания Uzum всего"), s: "textBold" }, { v: -t.withholding, s: "groupMoney" }, { v: share(t.withholding), s: "groupPct" }]);
+  rows.push([null, { v: translate("Выплата Uzum"), s: "total" }, { v: t.payout, s: "totalMoney" }, { v: "", s: "total" }]);
+  rows.push(line(translate("Себестоимость"), -t.cost, "item"));
+  rows.push(line(translate("Налог"), -t.tax, "item"));
   rows.push([
     null,
-    { v: "Чистая прибыль", s: "total" },
-    missing ? { v: "Нет себестоимости", s: "total" } : { v: t.profit, s: "totalMoney" },
+    { v: translate("Чистая прибыль"), s: "total" },
+    missing ? { v: translate("Нет себестоимости"), s: "total" } : { v: t.profit, s: "totalMoney" },
     missing ? { v: "", s: "total" } : { v: pct(t.margin), s: "totalPct" },
   ]);
-  if (missing) rows.push([null, { v: `Без себестоимости: ${t.missing} шт.`, s: "subtitle" }]);
+  if (missing) rows.push([null, { v: formatMessage("Без себестоимости: {0} шт.", t.missing), s: "subtitle" }]);
 
-  rows.push([], [null, { v: "ЗАКАЗЫ", s: "section" }]);
+  rows.push([], [null, { v: translate("ЗАКАЗЫ"), s: "section" }]);
   for (const [label, v] of [
-    ["Выкуплено, заказов", t.orders],
-    ["Выдано покупателям, шт.", t.delivered],
-    ["Отменено, шт.", t.cancelled],
-    ["Возвращено, шт.", t.returned],
-    ["В пути, шт.", t.transit],
+    [translate("Выкуплено, заказов"), t.orders],
+    [translate("Выдано покупателям, шт."), t.delivered],
+    [translate("Отменено, шт."), t.cancelled],
+    [translate("Возвращено, шт."), t.returned],
+    [translate("В пути, шт."), t.transit],
   ] as const)
     rows.push([null, { v: label, s: "text" }, { v, s: "num" }, { v: "", s: "text" }]);
-  return { name: "Итог", cols: [3, 34, 22, 22], rows };
+  return { name: translate("Итог"), cols: [3, 34, 22, 22], rows };
 }
 
 const HEAD = [
@@ -128,19 +129,19 @@ function cells(name: string, id: string, shop: string, m: Money, kind: "group" |
   ];
 }
 export function buyoutsProducts(books: BookRow[], total: Money): Sheet {
-  const rows: Row[] = [{ cells: HEAD.map((h) => ({ v: h, s: "head" as Style })), height: 34 }];
+  const rows: Row[] = [{ cells: HEAD.map((h) => ({ v: translate(h), s: "head" as Style })), height: 34 }];
   for (const b of books) {
     if (b.variants.length === 1) {
       const v = b.variants[0];
       rows.push({ cells: cells(named(b.title, v.variant), skuLabel(v.id), b.shop, v, "row"), height: 34 });
       continue;
     }
-    rows.push({ cells: cells(b.title, `${b.variants.length} вар.`, b.shop, b, "group"), height: 34 });
+    rows.push({ cells: cells(b.title, formatMessage("{0} вар.", b.variants.length), b.shop, b, "group"), height: 34 });
     for (const v of b.variants) rows.push({ cells: cells(`↳ ${edition(v.variant) || skuLabel(v.id)}`, skuLabel(v.id), "", v, "sub"), height: 20 });
   }
-  rows.push({ cells: cells(`Итого · ${books.length} товаров`, "", "", total, "total"), height: 22 });
+  rows.push({ cells: cells(formatMessage("Итого · {0} товаров", books.length), "", "", total, "total"), height: 22 });
   return {
-    name: "Товары",
+    name: translate("Товары"),
     cols: [46, 30, 13, 11, 12, 9, 14, 12, 12, 12, 11, 12, 14, 11, 14, 14, 9],
     freeze: { rows: 1, cols: 1 },
     filterRow: 1,

@@ -152,15 +152,15 @@ function exportCsv(rows: ProductRow[]) {
   downloadXlsx(
     [
       tableSheet({
-        name: "Товары",
-        title: "Birla · Мои товары",
-        meta: [["Дата", today], ["Товаров", rows.length]],
-        head: ["Товар", "SKU", "Магазин", "Категория", "Штрихкод", "Цена, сум", "Себестоимость, сум", "Остаток FBS", "Остаток FBO",
-          "Хватит, дн.", "Продано 30 дн.", "Выручка 30 дн., сум", "Продано 90 дн.", "Возвраты 90 дн.", "Выручка 90 дн., сум", "Выкуп", "Маржа"],
+        name: translate("Товары"),
+        title: translate("Birla · Мои товары"),
+        meta: [[translate("Дата"), today], [translate("Товаров"), rows.length]],
+        head: [translate("Товар"), "SKU", translate("Магазин"), translate("Категория"), translate("Штрихкод"), translate("Цена, сум"), translate("Себестоимость, сум"), translate("Остаток FBS"), translate("Остаток FBO"),
+          translate("Хватит, дн."), translate("Продано 30 дн."), translate("Выручка 30 дн., сум"), translate("Продано 90 дн."), translate("Возвраты 90 дн."), translate("Выручка 90 дн., сум"), translate("Выкуп"), translate("Маржа")],
         rows: data,
         money: [5, 6, 11, 14],
         percent: [15, 16],
-        totals: ["Итого", "", "", "", "", null, null, sum(7), sum(8), null, sum(10), sum(11), sum(12), sum(13), sum(14), null, null],
+        totals: [translate("Итого"), "", "", "", "", null, null, sum(7), sum(8), null, sum(10), sum(11), sum(12), sum(13), sum(14), null, null],
       }),
     ],
     `birla-products-${today}.xlsx`,
@@ -664,15 +664,15 @@ function exportPublicCsv(rows: PublicProduct[], slug: string) {
   downloadXlsx(
     [
       tableSheet({
-        name: "Витрина",
-        title: `Birla · Витрина Uzum · ${slug}`,
-        meta: [["Дата", today], ["Товаров", rows.length]],
-        head: ["Товар", "ID", "Категория", "Цена, сум", "Цена без скидки, сум", "Скидка", "Рейтинг", "Отзывы", "Заказы (счётчик Uzum)",
-          "Остаток", "Стоимость остатка, сум", "Заказов в месяц (оценка)", "Выручка в месяц (оценка), сум", "Хватит, дн. (оценка)", "Ссылка"],
+        name: translate("Витрина"),
+        title: formatMessage("Birla · Витрина Uzum · {0}", slug),
+        meta: [[translate("Дата"), today], [translate("Товаров"), rows.length]],
+        head: [translate("Товар"), "ID", translate("Категория"), translate("Цена, сум"), translate("Цена без скидки, сум"), translate("Скидка"), translate("Рейтинг"), translate("Отзывы"), translate("Заказы (счётчик Uzum)"),
+          translate("Остаток"), translate("Стоимость остатка, сум"), translate("Заказов в месяц (оценка)"), translate("Выручка в месяц (оценка), сум"), translate("Хватит, дн. (оценка)"), translate("Ссылка")],
         rows: data,
         money: [3, 4, 10, 12],
         percent: [5],
-        totals: ["Итого", "", "", null, null, null, null, sum(7), sum(8), sum(9), sum(10), sum(11), sum(12), null, ""],
+        totals: [translate("Итого"), "", "", null, null, null, null, sum(7), sum(8), sum(9), sum(10), sum(11), sum(12), null, ""],
       }),
     ],
     `birla-uzum-${slug}-${today}.xlsx`,

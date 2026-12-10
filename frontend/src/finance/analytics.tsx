@@ -349,7 +349,7 @@ export default function AnalyticsPage() {
     downloadXlsx(
       analyticsReport({
         period: periodLabel(range),
-        shop: shop === "all" ? "Все магазины" : shop,
+        shop: shop === "all" ? translate("Все магазины") : shop,
         generated: new Date().toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }),
         granularity: effectiveGran,
         totals: data.t,
@@ -779,14 +779,14 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
     downloadXlsx(
       [
         tableSheet({
-          name: "Товары",
-          title: `Birla · Витрина Uzum · ${d.shop.title}`,
-          meta: [["Источник", SOURCE], ["Дата", d.generated_at.slice(0, 10)], ["Товаров", rows.length]],
-          head: ["Товар", "Категория", "ABC", "Цена, сум", "Старая цена, сум", "Скидка", "Рейтинг", "Отзывы", "Заказы (счётчик)", "Заказов/мес (оценка)", "Выручка/мес (оценка), сум", "Доля", "Остаток, шт.", "Дней запаса"],
+          name: translate("Товары"),
+          title: formatMessage("Birla · Витрина Uzum · {0}", d.shop.title),
+          meta: [[translate("Источник"), SOURCE], [translate("Дата"), d.generated_at.slice(0, 10)], [translate("Товаров"), rows.length]],
+          head: [translate("Товар"), translate("Категория"), "ABC", translate("Цена, сум"), translate("Старая цена, сум"), translate("Скидка"), translate("Рейтинг"), translate("Отзывы"), translate("Заказы (счётчик)"), translate("Заказов/мес (оценка)"), translate("Выручка/мес (оценка), сум"), translate("Доля"), translate("Остаток, шт."), translate("Дней запаса")],
           rows,
           money: [3, 4, 10],
           percent: [5, 11],
-          totals: ["Итого", "", "", null, null, null, null, sum(7), sum(8), sum(9), sum(10), sum(11), sum(12), null],
+          totals: [translate("Итого"), "", "", null, null, null, null, sum(7), sum(8), sum(9), sum(10), sum(11), sum(12), null],
         }),
       ],
       `birla-uzum-${d.shop.slug}-${d.generated_at.slice(0, 10)}.xlsx`,

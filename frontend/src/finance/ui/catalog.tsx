@@ -234,14 +234,14 @@ export default function UICatalog() {
           <Field
             label={translate("Название магазина")}
             placeholder={translate("Введите название")}
-            hint="Пояснение под полем"
+            hint={translate("Пояснение под полем")}
           />
           <Field
             label={translate("Себестоимость")}
             defaultValue="-10"
-            error="Значение должно быть не меньше нуля"
+            error={translate("Значение должно быть не меньше нуля")}
           />
-          <Field label={translate("Недоступное поле")} value="Только для чтения" disabled />
+          <Field label={translate("Недоступное поле")} value={translate("Только для чтения")} disabled />
           <div className="ui-field">
             <span>{translate("Магазин")}</span>
             <Select
@@ -321,7 +321,7 @@ export default function UICatalog() {
             name={translate("Маржа")}
             value="22,5%"
             note={translate("Прибыль / выручка")}
-            change="−0,5 п.п."
+            change={translate("−0,5 п.п.")}
           />
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 import {
   useCallback,
   useEffect,
@@ -505,7 +506,7 @@ export default function AdminApp() {
                                 {t("Последнее обновление")}:{" "}
                                 {date(c.last_success)}
                               </Text>
-                              {c.error && <Text size="label">{c.error}</Text>}
+                              {c.error && <Text size="label">{t(c.error)}</Text>}
                               {c.retry_until * 1000 > Date.now() && (
                                 <Text tone="muted" size="caption">
                                   {t("Следующая попытка после")}{" "}
@@ -591,27 +592,27 @@ export default function AdminApp() {
               <>
                 <div className="ui-metric-grid admin-metrics">
                   <MetricCard
-                    name="Клиенты"
+                    name={translate("Клиенты")}
                     value={String(data.counts.clients)}
                     note={`${data.counts.users} ${t("пользователей платформы")}`}
                     icon={<Users />}
                   />
                   <MetricCard
-                    name="Магазины"
+                    name={translate("Магазины")}
                     value={String(data.counts.stores)}
                     note={`${data.counts.connections} ${t("подключений Uzum")}`}
                     icon={<Store />}
                   />
                   <MetricCard
-                    name="Загружаются"
+                    name={translate("Загружаются")}
                     value={String(data.counts.running)}
-                    note="Подключения с активной загрузкой"
+                    note={translate("Подключения с активной загрузкой")}
                     icon={<RefreshCw />}
                   />
                   <MetricCard
-                    name="Ошибки загрузки"
+                    name={translate("Ошибки загрузки")}
                     value={String(data.counts.errors)}
-                    note="Подключения, требующие проверки"
+                    note={translate("Подключения, требующие проверки")}
                     icon={<Activity />}
                   />
                 </div>
@@ -699,7 +700,7 @@ export default function AdminApp() {
                     />
                   </label>
                   <Segments
-                    label="Фильтр клиентов"
+                    label={translate("Фильтр клиентов")}
                     value={filter}
                     items={[
                       ["all", "Все клиенты"],
@@ -779,7 +780,7 @@ export default function AdminApp() {
                           </td>
                           <td>{date(j.started_at)}</td>
                           <td>{date(j.finished_at)}</td>
-                          <td className="admin-message">{j.message || "—"}</td>
+                          <td className="admin-message">{t(j.message) || "—"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -869,7 +870,7 @@ function AdminLogin({ onLogin }: { onLogin: () => Promise<void> }) {
         required
       />
       <Field
-        label="Пароль"
+        label={translate("Пароль")}
         name="password"
         type="password"
         autoComplete="current-password"

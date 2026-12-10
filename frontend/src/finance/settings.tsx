@@ -269,7 +269,7 @@ function SessionsList({ onLogout }: { onLogout: () => void }) {
   const others = rows?.filter((r) => !r.current).length ?? 0;
   return (
     <div className="acct-sessions acct-divided">
-      <Heading level={3}>Сеансы</Heading>
+      <Heading level={3}>{translate("Сеансы")}</Heading>
       {rows && (
         <ul className="acct-session-list">
           {rows.map((r) => (
@@ -279,11 +279,10 @@ function SessionsList({ onLogout }: { onLogout: () => void }) {
                 <small>{sessionTime(r.created)}</small>
               </span>
               {r.current ? (
-                <Badge tone="success">Этот сеанс</Badge>
+                <Badge tone="success">{translate("Этот сеанс")}</Badge>
               ) : (
                 <Button variant="outline" size="sm" onClick={() => end(r.id)} loading={busy === r.id}>
-                  Завершить
-                </Button>
+                  {translate("Завершить")}</Button>
               )}
             </li>
           ))}
@@ -291,12 +290,10 @@ function SessionsList({ onLogout }: { onLogout: () => void }) {
       )}
       <div className="acct-actions">
         <Button variant="outline" onClick={endOthers} disabled={!others} loading={busy === "others"}>
-          Завершить другие
-        </Button>
+          {translate("Завершить другие")}</Button>
         <Button variant="danger" onClick={onLogout}>
           <LogOut />
-          Выйти
-        </Button>
+          {translate("Выйти")}</Button>
         <Status value={status} />
       </div>
     </div>
@@ -418,11 +415,11 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
   const setAll = (on: boolean) => save(Object.fromEntries((state?.kinds ?? []).map((k) => [k.key, on])));
 
   const badge = !state ? null : !state.configured ? (
-    <Badge tone="warning">Бот не настроен</Badge>
+    <Badge tone="warning">{translate("Бот не настроен")}</Badge>
   ) : state.linked ? (
-    <Badge tone="success">Подключён</Badge>
+    <Badge tone="success">{translate("Подключён")}</Badge>
   ) : (
-    <Badge>Не подключён</Badge>
+    <Badge>{translate("Не подключён")}</Badge>
   );
   return (
     <Section title="Telegram" badge={badge}>
@@ -434,15 +431,13 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
           </p>
           <div className="acct-notify-head">
             <span>
-              Уведомления · {state.kinds.filter((k) => state.prefs[k.key]).length} из {state.kinds.length}
+              {translate("Уведомления · ")}{state.kinds.filter((k) => state.prefs[k.key]).length} {translate(" из ")}{state.kinds.length}
             </span>
             <span className="acct-notify-all">
               <Button variant="ghost" onClick={() => setAll(true)}>
-                Включить все
-              </Button>
+                {translate("Включить все")}</Button>
               <Button variant="ghost" onClick={() => setAll(false)}>
-                Выключить все
-              </Button>
+                {translate("Выключить все")}</Button>
             </span>
           </div>
           <div className="acct-notify">
@@ -464,24 +459,21 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
           </CustomCheckbox>
           <div className="acct-actions">
             <Button variant="outline" onClick={test} loading={busy === "test"}>
-              Тестовое сообщение
-            </Button>
+              {translate("Тестовое сообщение")}</Button>
             <Button variant="danger" onClick={disconnect} loading={busy === "unlink"}>
-              Отключить
-            </Button>
+              {translate("Отключить")}</Button>
             <Status value={status} />
           </div>
         </>
       ) : state?.configured ? (
         <div className="acct-actions">
           <Button variant="primary" onClick={connect} loading={busy === "link"}>
-            Подключить Telegram
-          </Button>
+            {translate("Подключить Telegram")}</Button>
           {link && (
             <>
-              <span className="acct-status">Ожидаем подтверждение в Telegram…</span>
+              <span className="acct-status">{translate("Ожидаем подтверждение в Telegram…")}</span>
               <a className="acct-link" href={link} target="_blank" rel="noopener noreferrer">
-                Открыть @{state.bot}
+                {translate("Открыть @")}{state.bot}
               </a>
             </>
           )}

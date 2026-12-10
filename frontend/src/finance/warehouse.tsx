@@ -1,3 +1,5 @@
+import { t as translate } from "./i18n";
+import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Package, Search } from "@/icons";
 import { api, ApiError } from "./api";
@@ -98,56 +100,56 @@ export default function WarehousePage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>ВГХ и хранение</Heading>
+            <Heading level={1}>{translate("ВГХ и хранение")}</Heading>
             {t && <p>{money(t.skus)} SKU</p>}
           </div>
-          {data && !ready && <Badge tone="warning">Данные ВГХ появятся после синхронизации</Badge>}
+          {data && !ready && <Badge tone="warning">{translate("Данные ВГХ появятся после синхронизации")}</Badge>}
         </div>
       </Card>
 
       {error && (
         <Card className="wh-state">
           <AlertCircle aria-hidden="true" />
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>Повторить</Button>
+          <span>{translate(error)}</span>
+          <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
         </Card>
       )}
-      {!data && !error && <Card className="wh-state" aria-busy="true">Загрузка…</Card>}
+      {!data && !error && <Card className="wh-state" aria-busy="true">{translate("Загрузка…")}</Card>}
 
       {data && t && (
         <>
           <div className="ui-metric-grid ui-metric-grid--three">
-            <MetricCard name="Всего на складе" value={money(t.stock)} unit="шт." note={`На ${compact(t.stock_value)} сум`} />
-            <MetricCard name="FBO / FBS" value={money(t.fbo)} unit="шт. FBO" note={`FBS: ${money(t.fbs)} шт.`} />
+            <MetricCard name={translate("Всего на складе")} value={money(t.stock)} unit={translate("шт.")} note={formatMessage("На {0} сум", compact(t.stock_value))} />
+            <MetricCard name="FBO / FBS" value={money(t.fbo)} unit={translate("шт. FBO")} note={formatMessage("FBS: {0} шт.", money(t.fbs))} />
             <MetricCard
-              name="Платное хранение"
+              name={translate("Платное хранение")}
               value={ready ? money(t.paid_per_day) : "—"}
               unit={ready ? "сум/день" : ""}
-              note={ready ? `${money(t.paid_skus)} SKU · ${money(t.paid_units)} шт.` : later}
+              note={ready ? formatMessage("{0} SKU · {1} шт.", money(t.paid_skus), money(t.paid_units)) : later}
             />
-            <MetricCard name="Расхождения ВГХ" value={ready ? money(t.mismatches) : "—"} unit={ready ? "SKU" : ""} note={ready ? "Заявлен ≠ факт" : later} />
-            <MetricCard name="Заблокировано" value={ready ? money(t.blocked) : "—"} unit={ready ? "SKU" : ""} note={ready ? "Скрыты с витрины" : later} />
-            <MetricCard name="Закончатся за 7 дней" value={money(t.urgent)} unit="SKU" note="По продажам за 30 дней" />
+            <MetricCard name={translate("Расхождения ВГХ")} value={ready ? money(t.mismatches) : "—"} unit={ready ? "SKU" : ""} note={ready ? "Заявлен ≠ факт" : later} />
+            <MetricCard name={translate("Заблокировано")} value={ready ? money(t.blocked) : "—"} unit={ready ? "SKU" : ""} note={ready ? "Скрыты с витрины" : later} />
+            <MetricCard name={translate("Закончатся за 7 дней")} value={money(t.urgent)} unit="SKU" note={translate("По продажам за 30 дней")} />
           </div>
 
           <Card className="wh-card">
             <div className="wh-card-head">
               <Segments<Tab>
-                label="Фильтр SKU"
+                label={translate("Фильтр SKU")}
                 value={tab}
                 onChange={(v) => { setTab(v); setPage(0); }}
                 items={[
-                  ["all", `Все SKU · ${t.skus}`],
-                  ["paid", `Платное хранение · ${t.paid_skus}`],
-                  ["mismatch", `Расхождения ВГХ · ${t.mismatches}`],
-                  ["blocked", `Заблокированные · ${t.blocked}`],
+                  ["all", formatMessage("Все SKU · {0}", t.skus)],
+                  ["paid", formatMessage("Платное хранение · {0}", t.paid_skus)],
+                  ["mismatch", formatMessage("Расхождения ВГХ · {0}", t.mismatches)],
+                  ["blocked", formatMessage("Заблокированные · {0}", t.blocked)],
                 ]}
               />
               <div className="wh-search">
                 <Search aria-hidden="true" />
                 <Input
-                  aria-label="Поиск товара"
-                  placeholder="Товар, SKU или штрихкод"
+                  aria-label={translate("Поиск товара")}
+                  placeholder={translate("Товар, SKU или штрихкод")}
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setPage(0); }}
                 />
@@ -157,7 +159,7 @@ export default function WarehousePage() {
               <table className="wh-table">
                 <thead>
                   <tr>
-                    <th>Товар</th><th>Магазин</th><th>FBO</th><th>FBS</th><th>Хватит на</th><th>Габарит заявлен</th><th>Габарит факт</th><th>Хранение</th>
+                    <th>{translate("Товар")}</th><th>{translate("Магазин")}</th><th>FBO</th><th>FBS</th><th>{translate("Хватит на")}</th><th>{translate("Габарит заявлен")}</th><th>{translate("Габарит факт")}</th><th>{translate("Хранение")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -172,7 +174,7 @@ export default function WarehousePage() {
                             <div className="wh-name">
                               <span>{r.title || r.sku}</span>
                               {r.variant && <small>{r.variant}</small>}
-                              {r.blocked && <span title={r.block_reason ?? undefined}><Badge tone="danger">Заблокирован</Badge></span>}
+                              {r.blocked && <span title={r.block_reason ?? undefined}><Badge tone="danger">{translate("Заблокирован")}</Badge></span>}
                             </div>
                           </div>
                         </td>
@@ -183,9 +185,9 @@ export default function WarehousePage() {
                           {r.days_left == null ? (
                             "—"
                           ) : r.days_left <= 14 ? (
-                            <Badge tone={r.days_left <= 7 ? "danger" : "warning"}>{money(Math.floor(r.days_left))} дн.</Badge>
+                            <Badge tone={r.days_left <= 7 ? "danger" : "warning"}>{money(Math.floor(r.days_left))} {translate(" дн.")}</Badge>
                           ) : (
-                            `${money(Math.floor(r.days_left))} дн.`
+                            formatMessage("{0} дн.", money(Math.floor(r.days_left)))
                           )}
                         </td>
                         <td>{group(r.dim_group)}</td>
@@ -193,8 +195,8 @@ export default function WarehousePage() {
                         <td>
                           {isPaid(r) ? (
                             <div className="wh-name">
-                              <Badge tone="warning">Платное</Badge>
-                              <small>{num(r.paid_price)} сум/шт · {num(r.paid_amount)} сум/день</small>
+                              <Badge tone="warning">{translate("Платное")}</Badge>
+                              <small>{num(r.paid_price)} {translate(" сум/шт · ")}{num(r.paid_amount)} {translate(" сум/день")}</small>
                             </div>
                           ) : ready ? (
                             "Бесплатно"
@@ -209,14 +211,14 @@ export default function WarehousePage() {
               </table>
             </div>
             <div className="wh-pager">
-              <span>{filtered.length ? `${current * PAGE + 1}–${Math.min(filtered.length, current * PAGE + PAGE)} из ${filtered.length}` : "0"}</span>
-              <Button variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>Назад</Button>
-              <Button variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Вперёд</Button>
+              <span>{filtered.length ? formatMessage("{0}–{1} из {2}", current * PAGE + 1, Math.min(filtered.length, current * PAGE + PAGE), filtered.length) : "0"}</span>
+              <Button variant="outline" disabled={current === 0} onClick={() => setPage(current - 1)}>{translate("Назад")}</Button>
+              <Button variant="outline" disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>{translate("Вперёд")}</Button>
             </div>
           </Card>
 
           <Card className="wh-card">
-            <div className="wh-card-head"><Heading level={2}>История изменений ВГХ</Heading></div>
+            <div className="wh-card-head"><Heading level={2}>{translate("История изменений ВГХ")}</Heading></div>
             {data.history.length === 0 ? (
               <div className="wh-empty">
                 <Package aria-hidden="true" />
@@ -226,14 +228,14 @@ export default function WarehousePage() {
               <div className="wh-wrap">
                 <table className="wh-table wh-table-history">
                   <thead>
-                    <tr><th>Дата</th><th>Товар</th><th>Поле</th><th>Было → Стало</th></tr>
+                    <tr><th>{translate("Дата")}</th><th>{translate("Товар")}</th><th>{translate("Поле")}</th><th>{translate("Было → Стало")}</th></tr>
                   </thead>
                   <tbody>
                     {data.history.map((h, i) => (
                       <tr key={`${h.sku}-${h.field}-${h.at}-${i}`}>
                         <td>{stamp(h.at)}</td>
                         <td><div className="wh-name"><span>{h.title || h.sku}</span></div></td>
-                        <td>{FIELDS[h.field] ?? h.field}</td>
+                        <td>{translate(FIELDS[h.field] ?? h.field)}</td>
                         <td>{group(h.before)} → <b>{group(h.after)}</b></td>
                       </tr>
                     ))}

@@ -187,7 +187,7 @@ export default function CalculatorPage() {
           <Heading level={2}>{translate("Параметры")}</Heading>
 
           {form.mode === "own" && (
-            <Group title="Товар">
+            <Group title={translate("Товар")}>
               {rowsError && <Text tone="muted" size="label">{translate(rowsError)}</Text>}
               {!rows && !rowsError && <Text tone="muted" size="label">{translate("Загружаем ваши товары…")}</Text>}
               {rows && rows.length === 0 && <Text tone="muted" size="label">{translate("Товаров пока нет. Подключите магазин или используйте режим «Новый товар».")}</Text>}
@@ -205,20 +205,20 @@ export default function CalculatorPage() {
             </Group>
           )}
           {form.mode === "new" && (
-            <Group title="Товар">
-              <Field label="Название" placeholder={translate("Например: книга в твёрдой обложке")} value={form.name}
+            <Group title={translate("Товар")}>
+              <Field label={translate("Название")} placeholder={translate("Например: книга в твёрдой обложке")} value={form.name}
                 onChange={(e) => update({ name: e.target.value })} />
             </Group>
           )}
 
-          <Group title="Цена и закупка">
+          <Group title={translate("Цена и закупка")}>
             <div className="calc-fields">
               {field("price", "Цена продажи, сум")}
               {field("cost", "Себестоимость, сум", fromData("cost") ?? "Закупка и доставка до склада за 1 шт.")}
             </div>
           </Group>
 
-          <Group title="Комиссия, налог и реклама">
+          <Group title={translate("Комиссия, налог и реклама")}>
             <div className="calc-fields calc-fields-3">
               {field("commissionPct", "Комиссия, %")}
               {field("taxPct", "Налог, %", "От цены продажи")}
@@ -226,7 +226,7 @@ export default function CalculatorPage() {
             </div>
           </Group>
 
-          <Group title="Логистика и хранение">
+          <Group title={translate("Логистика и хранение")}>
             <Segments<LogisticsSource> label={translate("Логистика")} value={form.logisticsSource} className="calc-segments"
               items={[["volume", "По габаритам"], ...(form.factLogistics != null ? [["fact", "Факт за 90 дней"] as const] : []), ["manual", "Вручную"]]}
               onChange={(logisticsSource) => update({ logisticsSource })} />
@@ -252,7 +252,7 @@ export default function CalculatorPage() {
             {!volume && <Text tone="muted" size="caption">{translate("Укажите габариты упаковки, чтобы учесть хранение и логистику по объёму.")}</Text>}
           </Group>
 
-          <Group title="Возвраты и прочее">
+          <Group title={translate("Возвраты и прочее")}>
             <div className="calc-fields calc-fields-3">
               {field("buyoutPct", "Выкуп, %", fromData("buyoutPct") ?? "Доля выкупленных из выданных")}
               {field("returnCost", "Расход на 1 возврат, сум", "Логистика возврата и др.")}
@@ -260,7 +260,7 @@ export default function CalculatorPage() {
             </div>
           </Group>
 
-          <Group title="Партия и цель">
+          <Group title={translate("Партия и цель")}>
             <div className="calc-fields">
               {field("quantity", "Партия, шт.")}
               {field("targetMarginPct", "Целевая маржа, %")}
@@ -282,7 +282,7 @@ export default function CalculatorPage() {
                 {r.profit != null && r.profit > 0 && <span className="calc-seg calc-seg-profit" style={{ flexGrow: r.profit }} title={translate("Прибыль")} />}
               </div>
               <dl className="calc-rows">
-                <Row label="Цена продажи" value={sum(r.price)} share="100%" strong />
+                <Row label={translate("Цена продажи")} value={sum(r.price)} share="100%" strong />
                 {breakdown.map((b) => (
                   <Row key={b.key} label={b.label} dot={b.key} value={b.value == null ? translate("не указана") : `− ${sum(b.value)}`}
                     share={b.value == null ? "" : pct(b.value / r.price)} />
@@ -296,7 +296,7 @@ export default function CalculatorPage() {
           <Card as="section">
             <Heading level={2}>{translate("Ориентиры цены")}</Heading>
             <dl className="calc-rows">
-              <Row label="Цена безубыточности" value={sum(r?.breakEvenPrice)} note={translate("Прибыль = 0 при текущих расходах")} />
+              <Row label={translate("Цена безубыточности")} value={sum(r?.breakEvenPrice)} note={translate("Прибыль = 0 при текущих расходах")} />
               <Row label={formatMessage("Цена для маржи {0}%", form.targetMarginPct || "0")} value={sum(r?.targetPrice)} />
               <Row label={formatMessage("Максимальная себестоимость для маржи {0}%", form.targetMarginPct || "0")} value={sum(r?.maxCost)}
                 note={translate("При текущей цене продажи")} />
@@ -307,10 +307,10 @@ export default function CalculatorPage() {
             <Card as="section">
               <Heading level={2}>{translate(formatMessage("Партия {0} шт.", nf.format(r.batch.quantity)))}</Heading>
               <dl className="calc-rows">
-                <Row label="Выручка" value={sum(r.batch.revenue)} />
-                <Row label="На вывод" value={sum(r.batch.payout)} />
-                <Row label="Вложения в закупку" value={sum(r.batch.investment)} />
-                <Row label="Прибыль" value={sum(r.batch.profit)} strong />
+                <Row label={translate("Выручка")} value={sum(r.batch.revenue)} />
+                <Row label={translate("На вывод")} value={sum(r.batch.payout)} />
+                <Row label={translate("Вложения в закупку")} value={sum(r.batch.investment)} />
+                <Row label={translate("Прибыль")} value={sum(r.batch.profit)} strong />
               </dl>
               <Text tone="muted" size="caption">{translate("Если все единицы партии будут выкуплены по текущим условиям.")}</Text>
             </Card>
@@ -351,16 +351,16 @@ export default function CalculatorPage() {
               <Truck className="calc-head-icon" aria-hidden="true" />
             </div>
             <dl className="calc-rows">
-              <Row label="Объём упаковки"
+              <Row label={translate("Объём упаковки")}
                 value={volume ? `${liters.format(volume.exact)} ${translate("л")} → ${volume.billed} ${translate("л")}` : "—"}
                 note={translate("Округляется вверх до целого литра")} />
-              <Row label="Логистика за 1 доставку" value={sum(volumeFee)}
+              <Row label={translate("Логистика за 1 доставку")} value={sum(volumeFee)}
                 note={volume ? `${nf.format(UZUM_TARIFFS.logistics.base)} + ${volume.billed - 1} × ${UZUM_TARIFFS.logistics.perExtraLiter}` : undefined} />
-              <Row label="Хранение в день" value={sum(storage?.perDay)}
+              <Row label={translate("Хранение в день")} value={sum(storage?.perDay)}
                 note={!storage ? undefined : storage.capped ? translate("Достигнут дневной максимум")
                   : storage.tier.rate ? formatMessage("{0} сум × {1} л", storage.tier.rate, volume?.billed ?? 0)
                   : translate("Оборачиваемость до 60 дней — без оплаты")} />
-              <Row label="Хранение на 1 шт." value={sum(storage?.perUnit)}
+              <Row label={translate("Хранение на 1 шт.")} value={sum(storage?.perUnit)}
                 note={!storage || !storage.perDay ? undefined : storage.freeDays
                   ? formatMessage("{0} платных дней из {1}: первые {2} дней бесплатно", storage.chargeableDays, nf.format(turnover ?? 0), storage.freeDays)
                   : formatMessage("{0} дней на складе", storage.chargeableDays)} />
