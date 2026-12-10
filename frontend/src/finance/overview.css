@@ -120,6 +120,14 @@
   -webkit-mask-repeat: no-repeat;
   pointer-events: none;
 }
+.ov-top-row b,
+.ov-comp-name strong,
+.ov-shortcut b {
+  font-weight: var(--weight-medium);
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: var(--leading-tight);
+}
 .ov-ranked-name {
   display: flex;
   align-items: center;
@@ -246,3 +254,13 @@
 .ov-col-share { width: 11rem; }
 .ov-products .ov-name { min-width: 0; }
 .ov-products-table .ov-name > span { color: var(--color-ink); }
+@media (max-width: 640px) {
+  .ov-shortcuts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+  .ov-shortcut.ui-button {
+    padding: var(--space-12);
+    gap: var(--space-8);
+  }
+}

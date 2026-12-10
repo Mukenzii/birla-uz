@@ -225,6 +225,7 @@ button.ui-button:disabled {
 @media (max-width: 767px) {
   .ui-metric.card {
     padding: var(--space-16);
+    gap: var(--space-8);
   }
   .ui-metric h2 {
     min-height: 3em;

@@ -34,10 +34,26 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* Phones keep two KPI cards per row: one per row turns eight numbers into a long scroll. */
 @media (max-width: 640px) {
-  .ui-metric-grid {
+  .ui-metric-grid,
+  .ui-metric-grid--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
+  }
+}
+@media (max-width: 339px) {
+  .ui-metric-grid,
+  .ui-metric-grid--three {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* Shared scroll wrapper for wide tables: the table scrolls inside its card, never the page. */
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
 }
 .transactions.card {
   display: flex;
