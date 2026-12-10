@@ -56,6 +56,8 @@ const buyoutOf = (r: { units: number; returned: number; cancelled: number }) => 
 export const skuLabel = (sku: string) => sku.split(":").pop() || sku;
 /** Live variants are often just "SKU 123"; that adds nothing next to the SKU column. */
 const edition = (v: string) => v.replace(/^SKU\s+/i, "");
+/** Long seller SKUs keep only their last part ("…-toplam2"); the full SKU is on «Товары». */
+const shortSku = (sku: string) => (sku.length > 22 && sku.includes("-") ? "…" + sku.slice(sku.lastIndexOf("-")) : sku);
 const named = (title: string, variant: string) => (!variant || /^SKU\s/i.test(variant) ? title : `${title} · ${variant}`);
 
 /* ------------------------------------------------------------------ «Итог» */
@@ -92,17 +94,6 @@ function summarySheet(d: ReportInput): Sheet {
     rows.push([]);
   }
 
-  // ABC: how revenue concentrates in a few SKUs.
-  rows.push([], [null, { v: "ABC-АНАЛИЗ", s: "section" }]);
-  rows.push([null, { v: "Группа", s: "caption" }, { v: "SKU", s: "caption" }, { v: "Выручка, сум", s: "caption" }, { v: "Доля", s: "caption" }]);
-  const total = d.products.reduce((a, p) => a + p.revenue, 0);
-  const abcLabel = { A: "A — 80% выручки", B: "B — следующие 15%", C: "C — остальные" } as const;
-  for (const k of ["A", "B", "C"] as const) {
-    const list = d.products.filter((p) => p.abc === k);
-    const revenue = list.reduce((a, p) => a + p.revenue, 0);
-    rows.push([null, { v: abcLabel[k], s: "text" }, { v: list.length, s: "num" }, { v: revenue, s: "money" }, { v: total ? revenue / total : 0, s: "pct" }]);
-  }
-
   // Categories: top 10, the rest folded into one line.
   if (d.categories.length) {
     rows.push([], [null, { v: "КАТЕГОРИИ", s: "section" }]);
@@ -128,8 +119,28 @@ function summarySheet(d: ReportInput): Sheet {
       { v: catTotal ? 1 : 0, s: "totalPct" },
     ]);
   }
+  // ABC: each group's share, then its SKUs from best-selling down.
+  rows.push([], [null, { v: "ABC-АНАЛИЗ", s: "section" }]);
+  rows.push([null, { v: "Группа / товар", s: "caption" }, { v: "SKU", s: "caption" }, { v: "Выручка, сум", s: "caption" }, { v: "Доля", s: "caption" }]);
+  const total = d.products.reduce((a, p) => a + p.revenue, 0);
+  const abcLabel = { A: "A — 80% выручки", B: "B — следующие 15%", C: "C — остальные" } as const;
+  for (const k of ["A", "B", "C"] as const) {
+    const list = d.products.filter((p) => p.abc === k).sort((a, b) => b.revenue - a.revenue);
+    const revenue = list.reduce((a, p) => a + p.revenue, 0);
+    rows.push({
+      cells: [null, { v: abcLabel[k], s: "group" }, { v: `${list.length} SKU`, s: "group" }, { v: revenue, s: "groupMoney" }, { v: total ? revenue / total : 0, s: "groupPct" }],
+      height: 24,
+    });
+    for (const p of list) {
+      const name = named(p.title, p.variant);
+      rows.push({
+        cells: [null, { v: name, s: "sub" }, { v: shortSku(skuLabel(p.sku)), s: "subMuted" }, { v: p.revenue, s: "subMoney" }, { v: total ? p.revenue / total : 0, s: "subPct" }],
+        height: name.length > 62 ? 28 : 18,
+      });
+    }
+  }
   if (d.filtered) rows.push([], [null, { v: "Товары и ABC выгружены с фильтром страницы", s: "subtitle" }]);
-  return { name: "Итог", cols: [3, 30, 22, 26, 12], rows };
+  return { name: "Итог", cols: [3, 42, 20, 18, 10], rows };
 }
 
 /* ------------------------------------------------------------------ trend */

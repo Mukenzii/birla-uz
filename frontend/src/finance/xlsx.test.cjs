@@ -68,6 +68,12 @@ test('analytics report: summary, trend with formulas, grouped products', () => {
   const s = cellsOf(summary);
   assert.equal(textOf(s[1][1]), 'Birla · Аналитика');
   assert.ok(s.some((r) => textOf(r[1]) === 'ВЫРУЧКА, СУМ' && textOf(r[2]) === 'ЗАКАЗЫ'));
+  const abc = s.findIndex((r) => textOf(r[1]) === 'ABC-АНАЛИЗ');
+  const cat = s.findIndex((r) => textOf(r[1]) === 'КАТЕГОРИИ');
+  assert.ok(cat > 0 && abc > cat, 'ABC comes after categories');
+  const list = JSON.parse(JSON.stringify(s.slice(abc + 2).map((r) => [textOf(r[1]), textOf(r[2]), r[3] && r[3].v])));
+  assert.deepEqual(list.slice(0, 3), [['A — 80% выручки', '2 SKU', 250000], ['Kitob & <Do‘st> · Yashil', 'BOOK-A', 150000], ['Kitob & <Do‘st> · Qizil', 'BOOK-B', 100000]]);
+  assert.deepEqual(list.slice(3, 6), [['B — следующие 15%', '0 SKU', 0], ['C — остальные', '1 SKU', 50000], ['Kitob & <Do‘st>', '777', 50000]]);
   const t = cellsOf(trend);
   assert.equal(textOf(t[1][0]), '01.12.2026');
   assert.equal(t.at(-1)[1].f, 'SUM(B2:B3)');
