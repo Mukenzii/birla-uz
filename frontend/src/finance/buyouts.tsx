@@ -32,8 +32,8 @@ import {
   previousRange,
   selectOrders,
   summary,
-  exportCsv,
   percent,
+  productRows,
   type Costs,
   type Query,
   type Basis,
@@ -41,6 +41,8 @@ import {
 import { Choice, CostEditor, Segments } from "./buyouts-controls";
 import { Metrics, MoneyFlow, Trend } from "./buyouts-charts";
 import { ProductTable } from "./buyouts-products";
+import { buyoutsProducts, buyoutsSummary } from "./buyouts-report";
+import { downloadXlsx } from "./xlsx";
 import { Funnel, Insights } from "./buyouts-funnel";
 import "./buyouts.css";
 
@@ -165,38 +167,24 @@ export default function BuyoutsPage() {
     }
   }
   function downloadReport() {
-    exportCsv(
+    const filters = [
+      search && `Поиск: ${search}`,
+      sku !== "all" && `SKU: ${sku}`,
+      category !== "all" && `Категория: ${category}`,
+      variant !== "all" && `Издание: ${variant}`,
+    ].filter(Boolean).join("  ·  ");
+    downloadXlsx(
       [
-        ["Birla — демонстрационный отчёт"],
-        ["Период", periodText(range)],
-        ["Магазин", shop === "all" ? "Все магазины" : shop],
-        [
-          "Расчёт по",
-          basis === "received" ? "Дате получения / события" : "Дате заказа",
-        ],
-        ["Поиск", search],
-        ["SKU", sku],
-        ["Категория", category],
-        ["Издание", variant],
-        ["Показатель", "Значение"],
-        ["Выручка, сум", totals.revenue],
-        ["Выкуплено, шт.", totals.units],
-        ["Выкуплено, заказов", totals.orders],
-        ["Процент выкупа", percent(totals.buyout)],
-        ["Удержания Uzum, сум", totals.withholding],
-        ["Выплата, сум", totals.payout],
-        ["Себестоимость, сум", totals.missing ? "Не заполнена" : totals.cost],
-        ["Налог, сум", totals.tax],
-        [
-          "Чистая прибыль, сум",
-          totals.missing ? "Не рассчитана" : totals.profit,
-        ],
-        ["Маржа", totals.missing ? "Не рассчитана" : percent(totals.margin)],
-        ["Отменено, шт.", totals.cancelled],
-        ["Возвращено, шт.", totals.returned],
-        ["В пути, шт.", totals.transit],
+        buyoutsSummary(totals, {
+          period: periodText(range),
+          basis: basis === "received" ? "дате получения" : "дате заказа",
+          shop: shop === "all" ? "Все магазины" : shop,
+          filters,
+          demo: session.mode !== "live",
+        }),
+        buyoutsProducts(productRows(rows, costs), totals),
       ],
-      `birla-buyouts-${range.from}-${range.to}.csv`,
+      `birla-buyouts-${range.from}-${range.to}.xlsx`,
     );
   }
   return (

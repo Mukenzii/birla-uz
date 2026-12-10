@@ -25,6 +25,7 @@ import { Badge, Button, Card, ChartTooltip, Heading, Input } from "./ui/primitiv
 import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
 import "./products.css";
+import { downloadXlsx, tableSheet } from "./xlsx";
 
 type PublicInfo = { id: string; rating: number | null; reviews: number | null; orders: number | null; url: string } | null;
 export type ProductRow = {
@@ -142,23 +143,28 @@ function demoDetail(row: ProductRow): Detail {
 }
 
 function exportCsv(rows: ProductRow[]) {
-  const head = ["SKU", "Товар", "Магазин", "Категория", "Штрихкод", "Цена", "Себестоимость", "Остаток FBS", "Остаток FBO",
-    "Хватит, дн.", "Продано 30 дн.", "Выручка 30 дн.", "Продано 90 дн.", "Возвраты 90 дн.", "Выручка 90 дн.", "Выкуп", "Маржа"];
-  const cell = (v: unknown) => {
-    const s = v == null ? "" : String(v);
-    return /[;"\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
-  };
-  const lines = rows.map((r) =>
-    [r.sku, r.title, r.store, r.category, r.barcode, r.price, r.cost, r.stock_fbs, r.stock_fbo, r.days_left, r.sold_30,
-      r.revenue_30, r.sold_90, r.returned_90, r.revenue_90, r.buyout == null ? "" : r.buyout.toFixed(3),
-      r.margin == null ? "" : r.margin.toFixed(3)].map(cell).join(";"),
+  const today = new Date().toISOString().slice(0, 10);
+  const data = rows.map((r) => [
+    r.title, r.sku, r.store, r.category, r.barcode, r.price, r.cost, r.stock_fbs, r.stock_fbo, r.days_left, r.sold_30,
+    r.revenue_30, r.sold_90, r.returned_90, r.revenue_90, r.buyout, r.margin,
+  ] as (string | number | null)[]);
+  const sum = (i: number) => data.reduce((a, r) => a + (typeof r[i] === "number" ? (r[i] as number) : 0), 0);
+  downloadXlsx(
+    [
+      tableSheet({
+        name: "Товары",
+        title: "Birla · Мои товары",
+        meta: [["Дата", today], ["Товаров", rows.length]],
+        head: ["Товар", "SKU", "Магазин", "Категория", "Штрихкод", "Цена, сум", "Себестоимость, сум", "Остаток FBS", "Остаток FBO",
+          "Хватит, дн.", "Продано 30 дн.", "Выручка 30 дн., сум", "Продано 90 дн.", "Возвраты 90 дн.", "Выручка 90 дн., сум", "Выкуп", "Маржа"],
+        rows: data,
+        money: [5, 6, 11, 14],
+        percent: [15, 16],
+        totals: ["Итого", "", "", "", "", null, null, sum(7), sum(8), null, sum(10), sum(11), sum(12), sum(13), sum(14), null, null],
+      }),
+    ],
+    `birla-products-${today}.xlsx`,
   );
-  const url = URL.createObjectURL(new Blob(["﻿" + [head.join(";"), ...lines].join("\n")], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `birla-products-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function ProductsPage() {
@@ -323,7 +329,7 @@ function OwnProducts() {
       />
       <Button className="outline prd-export" onClick={() => exportCsv(filtered)} disabled={!filtered.length}>
         <Download />
-        CSV
+        Excel
       </Button>
     </Card>
   );
@@ -648,23 +654,28 @@ type PubStock = "all" | "in" | "out" | "unknown";
 const pubUrl = (id: string) => `https://uzum.uz/uz/product/item-${id}`;
 
 function exportPublicCsv(rows: PublicProduct[], slug: string) {
-  const head = ["ID", "Товар", "Категория", "Цена", "Цена без скидки", "Скидка", "Рейтинг", "Отзывы", "Заказы (счётчик Uzum)",
-    "Остаток", "Стоимость остатка", "Заказов в месяц (оценка)", "Выручка в месяц (оценка)", "Хватит, дн. (оценка)", "Ссылка"];
-  const cell = (v: unknown) => {
-    const s = v == null ? "" : String(v);
-    return /[;"\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
-  };
-  const lines = rows.map((r) =>
-    [r.id, r.title, r.category, r.price, r.full_price, r.discount ? r.discount.toFixed(3) : "", r.rating, r.reviews,
-      r.orders_counter, r.stock, r.stock_value, r.est_monthly_orders, r.est_monthly_revenue, r.days_of_stock, pubUrl(r.id)]
-      .map(cell).join(";"),
+  const today = new Date().toISOString().slice(0, 10);
+  const data = rows.map((r) => [
+    r.title, r.id, r.category, r.price, r.full_price, r.discount || null, r.rating, r.reviews, r.orders_counter, r.stock,
+    r.stock_value, r.est_monthly_orders, r.est_monthly_revenue, r.days_of_stock, pubUrl(r.id),
+  ] as (string | number | null)[]);
+  const sum = (i: number) => data.reduce((a, r) => a + (typeof r[i] === "number" ? (r[i] as number) : 0), 0);
+  downloadXlsx(
+    [
+      tableSheet({
+        name: "Витрина",
+        title: `Birla · Витрина Uzum · ${slug}`,
+        meta: [["Дата", today], ["Товаров", rows.length]],
+        head: ["Товар", "ID", "Категория", "Цена, сум", "Цена без скидки, сум", "Скидка", "Рейтинг", "Отзывы", "Заказы (счётчик Uzum)",
+          "Остаток", "Стоимость остатка, сум", "Заказов в месяц (оценка)", "Выручка в месяц (оценка), сум", "Хватит, дн. (оценка)", "Ссылка"],
+        rows: data,
+        money: [3, 4, 10, 12],
+        percent: [5],
+        totals: ["Итого", "", "", null, null, null, null, sum(7), sum(8), sum(9), sum(10), sum(11), sum(12), null, ""],
+      }),
+    ],
+    `birla-uzum-${slug}-${today}.xlsx`,
   );
-  const url = URL.createObjectURL(new Blob(["\ufeff" + [head.join(";"), ...lines].join("\n")], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `birla-uzum-${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function PublicCatalog({ pub }: { pub: ReturnType<typeof usePublicStore> }) {
@@ -813,7 +824,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
           disabled={!filtered.length}
         >
           <Download />
-          CSV
+          Excel
         </Button>
       </Card>
       <Card as="section" className="prd-table">

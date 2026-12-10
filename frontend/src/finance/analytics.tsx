@@ -1,4 +1,6 @@
 import { WeekdayChart } from "./ui/weekday-chart";
+import { analyticsReport } from "./analytics-report";
+import { downloadXlsx, tableSheet } from "./xlsx";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
 import { useSelectedShop } from "./store-scope";
@@ -37,7 +39,6 @@ import {
   daysBetween,
   delta,
   effectiveCost,
-  exportCsv,
   percent,
   previousRange,
   selectOrders,
@@ -343,30 +344,24 @@ export default function AnalyticsPage() {
     setPage(0);
   }
   function download() {
-    exportCsv(
-      [
-        ["Период", periodLabel(range), "Магазин", shop === "all" ? "Все магазины" : shop],
-        [],
-        ["Период", "С", "По", "Выручка, сум", "Заказы", "Продано, шт.", "Возвраты, шт.", "Отмены, шт.", "В пути, шт.", "Выкуп, %"],
-        ...data.trend.map((b) => [b.label, b.from, b.to, b.revenue, b.orders, b.units, b.returned, b.cancelled, b.transit, b.buyout ?? ""]),
-        [],
-        ["Товар", "SKU", "Магазин", "Категория", "ABC", "Выручка, сум", "Доля, %", "Продано, шт.", "Заказы", "Выкуп, %", "Прошлый период, сум", "Прибыль, сум"],
-        ...filtered.map((r) => [
-          r.name,
-          r.sku,
-          r.shop,
-          r.category,
-          r.abc,
-          r.revenue,
-          Math.round(r.share * 1000) / 10,
-          r.units,
-          r.orders,
-          r.buyout === null ? "" : Math.round(r.buyout * 10) / 10,
-          r.previous,
-          r.profit ?? "",
-        ]),
-      ],
-      `birla-analytics-${range.from}-${range.to}.csv`,
+    const bySku = new Map(VARIANTS.map((v) => [v.id, v]));
+    downloadXlsx(
+      analyticsReport({
+        period: periodLabel(range),
+        shop: shop === "all" ? "Все магазины" : shop,
+        generated: new Date().toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }),
+        granularity: effectiveGran,
+        totals: data.t,
+        previous: data.p,
+        trend: data.trend,
+        products: filtered.map((r) => {
+          const v = bySku.get(r.sku);
+          return { ...r, group: v?.bookId ?? r.sku, title: v?.title ?? r.name, variant: v?.variant ?? "" };
+        }),
+        categories: data.cats,
+        filtered: filtered.length !== data.products.length,
+      }),
+      `birla-analytics-${range.from}-${range.to}.xlsx`,
     );
   }
   const toggle = (key: string) => setHidden((h) => ({ ...h, [key]: !h[key] }));
@@ -392,7 +387,7 @@ export default function AnalyticsPage() {
             <DataStatus />
             <Button className="primary" onClick={download} disabled={!data.rows.length}>
               <Download />
-              CSV
+              Excel
             </Button>
           </div>
         </div>
@@ -762,29 +757,37 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
     setPage(0);
   }
   function download() {
-    exportCsv(
+    const rows = filtered.map((p) => [
+      p.title,
+      p.category ?? "",
+      p.abc,
+      p.price ?? null,
+      p.full_price ?? null,
+      p.discount,
+      p.rating ?? null,
+      p.reviews ?? null,
+      p.orders_counter ?? null,
+      p.est_monthly_orders ?? null,
+      p.est_monthly_revenue ?? null,
+      p.share,
+      p.stock ?? null,
+      p.days_of_stock ?? null,
+    ]);
+    const sum = (i: number) => rows.reduce((a, r) => a + (typeof r[i] === "number" ? (r[i] as number) : 0), 0);
+    downloadXlsx(
       [
-        ["Магазин", d.shop.title, "Источник", SOURCE, "Дата", d.generated_at.slice(0, 10)],
-        [],
-        ["Товар", "Категория", "ABC", "Цена, сум", "Старая цена, сум", "Скидка, %", "Рейтинг", "Отзывы", "Заказы (счётчик)", "Заказов/мес (оценка)", "Выручка/мес (оценка), сум", "Доля, %", "Остаток, шт.", "Дней запаса"],
-        ...filtered.map((p) => [
-          p.title,
-          p.category ?? "",
-          p.abc,
-          p.price ?? "",
-          p.full_price ?? "",
-          Math.round(p.discount * 1000) / 10,
-          p.rating ?? "",
-          p.reviews ?? "",
-          p.orders_counter ?? "",
-          p.est_monthly_orders ?? "",
-          p.est_monthly_revenue ?? "",
-          Math.round(p.share * 1000) / 10,
-          p.stock ?? "",
-          p.days_of_stock ?? "",
-        ]),
+        tableSheet({
+          name: "Товары",
+          title: `Birla · Витрина Uzum · ${d.shop.title}`,
+          meta: [["Источник", SOURCE], ["Дата", d.generated_at.slice(0, 10)], ["Товаров", rows.length]],
+          head: ["Товар", "Категория", "ABC", "Цена, сум", "Старая цена, сум", "Скидка", "Рейтинг", "Отзывы", "Заказы (счётчик)", "Заказов/мес (оценка)", "Выручка/мес (оценка), сум", "Доля", "Остаток, шт.", "Дней запаса"],
+          rows,
+          money: [3, 4, 10],
+          percent: [5, 11],
+          totals: ["Итого", "", "", null, null, null, null, sum(7), sum(8), sum(9), sum(10), sum(11), sum(12), null],
+        }),
       ],
-      `birla-uzum-${d.shop.slug}-${d.generated_at.slice(0, 10)}.csv`,
+      `birla-uzum-${d.shop.slug}-${d.generated_at.slice(0, 10)}.xlsx`,
     );
   }
   const Head = ({ k, children }: { k: PubSort; children: string }) => (
@@ -949,7 +952,7 @@ export function PublicAnalytics({ d }: { d: PublicStore }) {
           <Heading level={2}>{translate("Товары на Uzum · ABC")}</Heading>
           <Button className="primary" onClick={download} disabled={!filtered.length}>
             <Download />
-            CSV
+            Excel
           </Button>
         </div>
         <div className="toolbar an-toolbar">

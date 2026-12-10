@@ -14,13 +14,15 @@ import {
 import { money } from "./data";
 import {
   compact,
-  exportCsv,
   percent,
   productRows,
+  summary,
   type Costs,
   type Order,
 } from "./buyouts-data";
 import { Segments } from "./buyouts-controls";
+import { buyoutsProducts } from "./buyouts-report";
+import { downloadXlsx } from "./xlsx";
 
 type Product = ReturnType<typeof productRows>[number];
 type Filter = "all" | "profitable" | "loss" | "low" | "high" | "missing";
@@ -89,38 +91,10 @@ export function ProductTable({
       v.includes(id) ? v.filter((x) => x !== id) : [...v, id],
     );
   function download() {
-    exportCsv(
-      [
-        [
-          "Товар",
-          "SKU",
-          "Магазин",
-          "Выдано, шт.",
-          "Выкуплено, шт.",
-          "Выкуп от завершённых, %",
-          "Выручка, сум",
-          "Себестоимость, сум",
-          "Удержания и налог, сум",
-          "Прибыль, сум",
-          "Маржа, %",
-        ],
-        ...filtered.flatMap((p) =>
-          p.variants.map((v) => [
-            p.title,
-            v.id,
-            p.shop,
-            v.delivered,
-            v.units,
-            v.buyout === null ? "" : v.buyout.toFixed(1),
-            v.revenue,
-            v.missing ? "" : v.cost,
-            v.withholding + v.tax,
-            v.missing ? "" : v.profit,
-            v.missing || v.margin === null ? "" : v.margin.toFixed(1),
-          ]),
-        ),
-      ],
-      "birla-buyouts-products.csv",
+    const skus = new Set(filtered.flatMap((p) => p.variants.map((v) => v.id)));
+    downloadXlsx(
+      [buyoutsProducts(filtered, summary(rows.filter((r) => skus.has(r.sku)), costs))],
+      "birla-buyouts-products.xlsx",
     );
   }
   const cells = (p: Product | Product["variants"][number]) => (
@@ -159,7 +133,7 @@ export function ProductTable({
             disabled={!filtered.length}
           >
             <Download />
-            CSV
+            Excel
           </Button>
         </div>
       </div>

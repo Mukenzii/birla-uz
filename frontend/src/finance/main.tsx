@@ -100,6 +100,7 @@ import MarketShopsPage from "./market-shops";
 import ComparePage from "./compare";
 import { LanguageSelect, Notifications } from "./header-actions";
 import { useLanguage, t as translate } from "./i18n";
+import { downloadXlsx, tableSheet } from "./xlsx";
 const pageTitles: Record<Page, string> = Object.fromEntries(
   ROUTES.map((r) => [r.page, r.title]),
 ) as Record<Page, string>;
@@ -283,19 +284,20 @@ function App() {
             ]),
           ];
     if (!rows.length) return;
-    const csv = data
-      .map((row) =>
-        row.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";"),
-      )
-      .join("\r\n");
-    const url = URL.createObjectURL(
-      new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }),
+    const [head, ...body] = data as (string | number)[][];
+    downloadXlsx(
+      [
+        tableSheet({
+          name: tab === "sales" ? "Продажи" : "Расходы",
+          title: tab === "sales" ? "Birla · Продажи" : "Birla · Расходы",
+          meta: [["Дата", TODAY], ["Строк", body.length]],
+          head: head.map(String),
+          rows: body,
+          money: tab === "sales" ? [5, 6] : [5],
+        }),
+      ],
+      "birla-" + tab + "-" + TODAY + ".xlsx",
     );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "falaq-" + tab + "-" + TODAY + ".csv";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const nav = (
     <>
@@ -778,7 +780,7 @@ function App() {
                       }
                     >
                       <Download />
-                      CSV
+                      Excel
                     </Button>
                     <Button className="ui-filter-trigger" onClick={() => setFilterOpen(true)}>
                       <SlidersHorizontal />{translate("Фильтр")}</Button>
