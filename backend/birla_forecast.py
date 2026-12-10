@@ -1,8 +1,8 @@
 """Birla AI forecast and advice.
 
 The forecast and the rule-based advice are computed here from the synced Uzum orders and products.
-Claude-written advice is optional: it runs only when an Anthropic API key is set (BIRLA_ANTHROPIC_API_KEY or
-data/anthropic.key), only when the user asks for it, and only receives the aggregated summary built by
+ChatGPT-written advice is optional: it runs only when an OpenAI API key is set (BIRLA_OPENAI_API_KEY or
+data/openai.key), only when the user asks for it, and only receives the aggregated summary built by
 `summary()` (totals, trends and product titles; no buyer data). The key is never logged or returned.
 """
 import json
@@ -32,8 +32,8 @@ HORIZON = 30          # days ahead
 LEAD_DAYS = 14        # stock to keep for delivery to the Uzum warehouse, on top of the next month of sales
 RESTOCK_DAYS = 14     # warn when stock covers fewer days than this
 OVERSTOCK_DAYS = 120  # stock covering more days than this risks paid storage
-AI_MODEL = "claude-opus-5-5"
-AI_TTL = 6 * 3600     # Claude advice is reused for six hours per workspace, store and language
+AI_MODEL = os.getenv("BIRLA_OPENAI_MODEL", "gpt-5.6")
+AI_TTL = 6 * 3600     # ChatGPT advice is reused for six hours per workspace, store and language
 _ai_cache = {}
 _ai_running = set()
 _ai_lock = threading.Lock()
@@ -217,19 +217,19 @@ def forecast(store: str = "", lang: str = "ru", u=Depends(current)):
     return data
 
 
-# ------------------------------------------------------------------ Claude advice
+# ------------------------------------------------------------------ ChatGPT advice
 def api_key():
-    value = os.getenv("BIRLA_ANTHROPIC_API_KEY", "").strip()
+    value = os.getenv("BIRLA_OPENAI_API_KEY", "").strip()
     if value:
         return value
     try:
-        return (DATA / "anthropic.key").read_text().strip()
+        return (DATA / "openai.key").read_text().strip()
     except OSError:
         return ""
 
 
 def summary(data, limit=15):
-    """The only data Claude sees: aggregated totals, the daily forecast and the busiest products."""
+    """The only data ChatGPT sees: aggregated totals, the daily forecast and the busiest products."""
     t = data["totals"]
     return {
         "currency": "UZS",
@@ -262,35 +262,35 @@ SCHEMA = {
 
 
 def client():
-    """An Anthropic client bound to this app's own key, so it never picks up other credentials in the environment."""
-    import anthropic
-    return anthropic.Anthropic(api_key=api_key(), base_url="https://api.anthropic.com", timeout=120.0)
+    """An OpenAI client bound to this app's own key, so it never picks up other credentials in the environment."""
+    import openai
+    return openai.OpenAI(api_key=api_key(), base_url="https://api.openai.com/v1", timeout=120.0)
 
 
-def ask_claude(data, lang):
-    import anthropic
+def ask_ai(data, lang):
+    import openai
     language = "English" if lang == "en" else "Russian"
     try:
-        response = client().beta.messages.create(
-            model=AI_MODEL, max_tokens=4000, system=SYSTEM,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-            messages=[{"role": "user", "content": f"Answer in {language}.\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
+        response = client().chat.completions.create(
+            model=AI_MODEL, max_completion_tokens=4000,
+            response_format={"type": "json_schema", "json_schema": {"name": "advice", "strict": True, "schema": SCHEMA}},
+            messages=[{"role": "system", "content": SYSTEM},
+                      {"role": "user", "content": f"Answer in {language}.\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
         )
-    except anthropic.AuthenticationError:
-        raise HTTPException(502, "Ключ Anthropic не подходит.")
-    except anthropic.RateLimitError:
-        raise HTTPException(429, "Claude перегружен. Попробуйте позже.")
-    except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-        log.warning("Claude advice failed: %s", type(e).__name__)
-        raise HTTPException(502, "Claude не ответил. Попробуйте позже.")
-    if response.stop_reason == "refusal":
-        raise HTTPException(502, "Claude не дал совет.")
-    text = next((b.text for b in response.content if b.type == "text"), "")
+    except openai.AuthenticationError:
+        raise HTTPException(502, "Ключ OpenAI не подходит.")
+    except openai.RateLimitError:
+        raise HTTPException(429, "ChatGPT перегружен. Попробуйте позже.")
+    except (openai.APIStatusError, openai.APIConnectionError) as e:
+        log.warning("ChatGPT advice failed: %s", type(e).__name__)
+        raise HTTPException(502, "ChatGPT не ответил. Попробуйте позже.")
+    message = response.choices[0].message if response.choices else None
+    if message is None or getattr(message, "refusal", None):
+        raise HTTPException(502, "ChatGPT не дал совет.")
     try:
-        items = json.loads(text)["items"]
+        items = json.loads(message.content or "")["items"]
     except (ValueError, KeyError, TypeError):
-        raise HTTPException(502, "Claude не ответил. Попробуйте позже.")
+        raise HTTPException(502, "ChatGPT не ответил. Попробуйте позже.")
     return [{"title": str(i["title"])[:120], "text": str(i["text"])[:600],
              "tone": i["tone"] if i.get("tone") in ("danger", "warning", "success", "neutral") else "neutral"}
             for i in items[:6]]
@@ -306,7 +306,7 @@ class AiRequest(BaseModel):
 def ai(body: AiRequest, u=Depends(current)):
     _check(body.store)
     if not api_key():
-        raise HTTPException(409, "Claude не подключён.")
+        raise HTTPException(409, "ChatGPT не подключён.")
     lang = "en" if body.lang == "en" else "ru"
     key = (u["tenant_id"], body.store, lang)
     with _ai_lock:
@@ -320,7 +320,7 @@ def ai(body: AiRequest, u=Depends(current)):
         data = forecast_data(u["tenant_id"], body.store)
         if not data["ready"]:
             raise HTTPException(409, "Недостаточно данных для совета.")
-        result = {"items": ask_claude(data, lang), "generated_at": stamp(), "model": AI_MODEL}
+        result = {"items": ask_ai(data, lang), "generated_at": stamp(), "model": AI_MODEL}
         _ai_cache[key] = {"at": time.time(), "result": result}
         return result
     finally:

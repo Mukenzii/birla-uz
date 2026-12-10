@@ -60,13 +60,13 @@ export default function ForecastPage() {
     return () => { alive = false; };
   }, [tick, lang]);
 
-  async function askClaude(fresh: boolean) {
+  async function askAi(fresh: boolean) {
     setAiBusy(true);
     setAiError("");
     try {
       setAi(await api<AiResult>("/api/birla/forecast/ai", { method: "POST", body: { lang, fresh } }));
     } catch (e: unknown) {
-      setAiError(e instanceof ApiError ? e.message : "Claude не ответил. Попробуйте позже.");
+      setAiError(e instanceof ApiError ? e.message : "ChatGPT не ответил. Попробуйте позже.");
     } finally {
       setAiBusy(false);
     }
@@ -177,17 +177,17 @@ export default function ForecastPage() {
 
             <Card as="section" className="fc-card">
               <div className="fc-card-head">
-                <Heading level={2}><Lightbulb aria-hidden="true" className="fc-head-icon" />{translate("Совет от Claude")}</Heading>
+                <Heading level={2}><Lightbulb aria-hidden="true" className="fc-head-icon" />{translate("Совет от ChatGPT")}</Heading>
                 {!data.ai.configured ? (
                   <Badge>{translate("Не подключён")}</Badge>
                 ) : ai ? (
-                  <Button variant="outline" size="sm" loading={aiBusy} onClick={() => askClaude(true)}>
+                  <Button variant="outline" size="sm" loading={aiBusy} onClick={() => askAi(true)}>
                     {!aiBusy && <RefreshCw aria-hidden="true" />}{translate("Обновить совет")}
                   </Button>
                 ) : null}
               </div>
               {data.ai.configured && !ai && (
-                <Button loading={aiBusy} onClick={() => askClaude(false)}>
+                <Button loading={aiBusy} onClick={() => askAi(false)}>
                   {!aiBusy && <Lightbulb aria-hidden="true" />}{translate("Получить совет")}
                 </Button>
               )}

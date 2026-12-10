@@ -1635,7 +1635,6 @@
   "Прогноз ": "Forecast ",
   "Диапазон ": "Range ",
   "Советы": "Advice",
-  "Совет от Claude": "Advice from Claude",
   "Обновить совет": "Refresh advice",
   "Получить совет": "Get advice",
   "Обновлено в {0}": "Updated at {0}",
@@ -1660,13 +1659,14 @@
   "{0} шт. · хватит на {1} дн.": "{0} pcs · lasts {1} days",
   "Нет продаж 4 недели": "No sales for 4 weeks",
   "{0} шт. на складе Uzum": "{0} pcs at Uzum warehouse",
-  "Ключ Anthropic не подходит.": "The Anthropic key is not valid.",
-  "Claude перегружен. Попробуйте позже.": "Claude is busy. Try again later.",
-  "Claude не ответил. Попробуйте позже.": "Claude did not answer. Try again later.",
-  "Claude не дал совет.": "Claude gave no advice.",
-  "Claude не подключён.": "Claude is not connected.",
   "Совет уже готовится.": "Advice is already being prepared.",
   "Недостаточно данных для совета.": "Not enough data for advice.",
   "Нет в наличии · закажите ~{0} шт.": "Out of stock · reorder ~{0} pcs",
-  "{0} шт. в день": "{0} pcs a day"
+  "{0} шт. в день": "{0} pcs a day",
+  "Совет от ChatGPT": "Advice from ChatGPT",
+  "Ключ OpenAI не подходит.": "The OpenAI key is not valid.",
+  "ChatGPT перегружен. Попробуйте позже.": "ChatGPT is busy. Try again later.",
+  "ChatGPT не ответил. Попробуйте позже.": "ChatGPT did not answer. Try again later.",
+  "ChatGPT не дал совет.": "ChatGPT gave no advice.",
+  "ChatGPT не подключён.": "ChatGPT is not connected."
 }

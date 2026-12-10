@@ -67,42 +67,43 @@ def test_forecast_endpoint_restock_overstock_and_scope(client):
     assert codes["overstock"]["sku"] == "s1:b" and codes["overstock"]["values"] == [200, 200]
     assert data["ai"] == {"configured": False, "model": bf.AI_MODEL, "result": None}
     assert client.get("/api/birla/forecast?store=other").json()["ready"] is False
-    assert client.post("/api/birla/forecast/ai", json={}).status_code == 409   # no key: Claude is off
+    assert client.post("/api/birla/forecast/ai", json={}).status_code == 409   # no key: ChatGPT is off
 
 
-def test_claude_advice_uses_only_the_summary_and_is_cached(client, monkeypatch):
+def test_chatgpt_advice_uses_only_the_summary_and_is_cached(client, monkeypatch):
     register(client, "forecast-ai@example.test")
     seed(tenant_of(client))
     bf._ai_cache.clear()
     sent = []
 
-    class Messages:
+    class Completions:
         def create(self, **kw):
             sent.append(kw)
             items = {"items": [{"title": "Закажите Kitob A", "text": "Хватит на 3 дня.", "tone": "danger"}]}
-            return SimpleNamespace(stop_reason="end_turn", content=[SimpleNamespace(type="text", text=json.dumps(items))])
+            message = SimpleNamespace(content=json.dumps(items), refusal=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")])
 
     monkeypatch.setattr(bf, "api_key", lambda: "test-key")
-    monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=Messages())))
+    monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
     first = client.post("/api/birla/forecast/ai", json={"lang": "en"}).json()
     again = client.post("/api/birla/forecast/ai", json={"lang": "en"}).json()
     assert first["items"][0]["tone"] == "danger" and first == again and len(sent) == 1
     kw = sent[0]
-    assert kw["model"] == "claude-opus-5-5" and kw["fallbacks"] == "default"
-    assert "Answer in English" in kw["messages"][0]["content"]
-    payload = json.loads(kw["messages"][0]["content"].split("\n\n", 1)[1])
+    assert kw["model"] == bf.AI_MODEL and kw["response_format"]["json_schema"]["strict"] is True
+    assert kw["messages"][0]["role"] == "system" and "Answer in English" in kw["messages"][1]["content"]
+    payload = json.loads(kw["messages"][1]["content"].split("\n\n", 1)[1])
     assert set(payload) == {"currency", "last_30_days", "trend_last_4_weeks_vs_previous_4", "forecast_next_30_days", "products"}
     assert client.get("/api/birla/forecast?lang=en").json()["ai"]["result"] == first
     bf._ai_cache.clear()
 
 
-def test_claude_refusal_is_an_error_not_advice(client, monkeypatch):
+def test_chatgpt_refusal_is_an_error_not_advice(client, monkeypatch):
     register(client, "forecast-refusal@example.test")
     seed(tenant_of(client))
     bf._ai_cache.clear()
-    refused = SimpleNamespace(stop_reason="refusal", content=[])
+    refused = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=None, refusal="No."), finish_reason="stop")])
     monkeypatch.setattr(bf, "api_key", lambda: "test-key")
-    monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=lambda **k: refused))))
+    monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **k: refused))))
     assert client.post("/api/birla/forecast/ai", json={}).status_code == 502
     assert bf._ai_cache == {}
 
