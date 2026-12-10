@@ -2,7 +2,7 @@ import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
 import { useSelectedShop } from "./store-scope";
 import { getLocale, t as translate, useLanguage } from "./i18n";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import {
   Area,
@@ -98,6 +98,9 @@ function AttentionList({ items }: { items: Attention[] }) {
   </>;
 }
 
+type TopVariant = { sku: string; name: string; code: string; revenue: number; units: number; share: number };
+type TopBook = { key: string; name: string; skus: string[]; variants: TopVariant[]; revenue: number; units: number; share: number };
+
 function ProductRankIcon({ rank }: { rank: number }) {
   const mask = `url(/icons/product-ranks/${rank}.svg)`;
   return <span className="ov-rank-icon" aria-hidden="true" style={{ maskImage: mask, WebkitMaskImage: mask }} />;
@@ -136,20 +139,28 @@ export default function OverviewPage() {
         x.units += r.qty;
         revenueBySku.set(r.sku, x);
       }
-    const top = [...revenueBySku.entries()]
-      .sort((a, b) => b[1].revenue - a[1].revenue)
-      .slice(0, 10)
-      .map(([sku, x]) => {
-        const variant = bySku.get(sku);
-        return {
-          sku,
-          name: variant?.title || translate("Товар без названия"),
-          detail: variant?.variant.startsWith("SKU ") ? variant.variant :
-            [variant?.variant, `SKU ${sku.split(":").at(-1)}`].filter(Boolean).join(" · "),
-          ...x,
-          share: t.revenue ? x.revenue / t.revenue : 0,
-        };
+    // One row per book; a book whose card has several variants lists them underneath.
+    const books = new Map<string, TopBook>();
+    for (const [sku, x] of revenueBySku) {
+      const variant = bySku.get(sku);
+      const key = variant?.bookId ?? sku;
+      const book = books.get(key) || { key, name: variant?.title || translate("Товар без названия"), skus: [], variants: [], revenue: 0, units: 0, share: 0 };
+      book.skus.push(sku);
+      book.variants.push({
+        sku,
+        name: variant && !variant.variant.startsWith("SKU ") ? variant.variant : "",
+        code: sku.split(":").at(-1) ?? sku,
+        ...x,
+        share: t.revenue ? x.revenue / t.revenue : 0,
       });
+      book.revenue += x.revenue;
+      book.units += x.units;
+      books.set(key, book);
+    }
+    const top = [...books.values()]
+      .map((b) => ({ ...b, share: t.revenue ? b.revenue / t.revenue : 0, variants: b.variants.sort((a, c) => c.revenue - a.revenue) }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10);
     const soldSkus = new Set(rows.filter((r) => r.status === "bought").map((r) => r.sku));
     const noCost = [...soldSkus].filter((sku) => effectiveCost(sku, costs) === null).length;
     const attention: Attention[] = [];
@@ -164,7 +175,7 @@ export default function OverviewPage() {
     if (transit.amount > 0)
       attention.push({ tone: "neutral", title: "Товары в пути", value: formatMessage("{0} шт. · {1} сум", money(transit.units), money(Math.round(transit.amount))), page: "finance" });
     const dropped = top.filter((x) => {
-      const prevRev = before.filter((r) => r.sku === x.sku && r.status === "bought").reduce((a, r) => a + r.qty * r.price, 0);
+      const prevRev = before.filter((r) => x.skus.includes(r.sku) && r.status === "bought").reduce((a, r) => a + r.qty * r.price, 0);
       return prevRev > 0 && x.revenue < prevRev * 0.6;
     });
     if (dropped.length)
@@ -323,13 +334,33 @@ export default function OverviewPage() {
               </thead>
               <tbody>
                 {d.top.map((x, index) => (
-                  <tr key={x.sku}>
-                    <td className="ov-rank-cell"><span className="sr-only">{index + 1}</span><ProductRankIcon rank={index + 1} /></td>
-                    <th scope="row"><div className="ov-name"><span>{x.name}</span><small>{x.detail.split("SKU ")[0]}<span className="ui-sku">SKU {x.detail.split("SKU ").slice(1).join("SKU ")}</span></small></div></th>
-                    <td className="ov-number">{money(x.units)}</td>
-                    <td className="ov-number ov-revenue">{money(x.revenue)}</td>
-                    <td className="ov-number"><div className="ov-share"><span>{percent(x.share * 100)}</span><div className="ov-bar" aria-hidden="true"><i style={{ width: `${x.share * 100}%` }} /></div></div></td>
-                  </tr>
+                  <Fragment key={x.key}>
+                    <tr className={x.variants.length > 1 ? "ov-book-row" : undefined}>
+                      <td className="ov-rank-cell"><span className="sr-only">{index + 1}</span><ProductRankIcon rank={index + 1} /></td>
+                      <th scope="row">
+                        <div className="ov-name">
+                          <span>{x.name}</span>
+                          {x.variants.length > 1 ? (
+                            <small>{formatMessage("{0} варианта", x.variants.length)}</small>
+                          ) : (
+                            <small>{x.variants[0].name && <>{x.variants[0].name} · </>}<span className="ui-sku">SKU {x.variants[0].code}</span></small>
+                          )}
+                        </div>
+                      </th>
+                      <td className="ov-number">{money(x.units)}</td>
+                      <td className="ov-number ov-revenue">{money(x.revenue)}</td>
+                      <td className="ov-number"><div className="ov-share"><span>{percent(x.share * 100)}</span><div className="ov-bar" aria-hidden="true"><i style={{ width: `${x.share * 100}%` }} /></div></div></td>
+                    </tr>
+                    {x.variants.length > 1 && x.variants.map((v) => (
+                      <tr key={v.sku} className="ov-variant-row">
+                        <td className="ov-rank-cell" />
+                        <th scope="row"><div className="ov-name"><span>{v.name || translate("Без названия")}</span><small><span className="ui-sku">SKU {v.code}</span></small></div></th>
+                        <td className="ov-number">{money(v.units)}</td>
+                        <td className="ov-number">{money(v.revenue)}</td>
+                        <td className="ov-number">{percent(v.share * 100)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

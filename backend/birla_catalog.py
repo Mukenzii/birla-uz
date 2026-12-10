@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from .analytics import stamp, today
 from .db import db
+from . import skus
 from .security import current, permit
 
 router = APIRouter(prefix="/api/birla/catalog")
@@ -120,6 +121,7 @@ def _load(tenant, store=""):
             (tenant, since90, store, store))]
         costs = {r["sku"]: r["cost"] for r in c.execute("SELECT sku,cost FROM costs WHERE tenant_id=?", (tenant,))}
         public = _public(c, [p.get("title") for p in products])
+    skus.remap(orders, products)
     return stores, products, orders, costs, public, since30
 
 

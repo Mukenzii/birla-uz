@@ -100,6 +100,14 @@ def project(series, horizon=HORIZON, first=None):
     return rows, (round(trend, 3) if trend is not None else None)
 
 
+def _named(p, card_size):
+    """Product title, with the seller's variant code when its card has several SKUs ("… · Fotiman")."""
+    title = p.get("title") or p.get("sku")
+    variant = str(p.get("variant") or "").strip()
+    several = p.get("product_id") is not None and card_size[(p.get("store_id"), p.get("product_id"))] > 1
+    return f"{title} · {variant}" if variant and several else title
+
+
 def forecast_data(tenant, store=""):
     end = today()
     start = end - timedelta(days=HISTORY_DAYS)
@@ -114,6 +122,9 @@ def forecast_data(tenant, store=""):
         a["units"] = u["value"]
 
     resolve = resolver(products)
+    card_size = defaultdict(int)
+    for p in products:
+        card_size[(p.get("store_id"), p.get("product_id"))] += 1
     # Windows of whole days before today: d > *_from covers the last 28 / 14 / 7 days.
     recent_from = (end - timedelta(days=29)).isoformat()
     week_from = (end - timedelta(days=8)).isoformat()
@@ -142,7 +153,7 @@ def forecast_data(tenant, store=""):
             continue
         days_left = left / per_day if per_day > 0 else None
         skus.append({
-            "sku": p.get("sku"), "title": p.get("title") or p.get("sku"), "store": names.get(p.get("store_id"), ""),
+            "sku": p.get("sku"), "title": _named(p, card_size), "store": names.get(p.get("store_id"), ""),
             "image": p.get("image"), "stock": left, "fbo": _n(p.get("fbo")), "per_day": round(per_day, 2),
             "units_28": s["u28"], "amount_28": s["amount"],
             "days_left": round(days_left, 1) if days_left is not None else None,

@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .db import db, init, ROOT
+from . import skus
 from .security import current, permit, digest, password_hash, verify, rate_limit, cipher, session_token, SESSION_COOKIE, LEGACY_SESSION_COOKIE
 from .analytics import period_range, summarize, market_report, stamp, today
 from .uzum import run_sync
@@ -19,7 +20,10 @@ def uid():return str(uuid.uuid4())
 def log(c,u,action):c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",(u["tenant_id"],u["email"],action,stamp()))
 def records(tenant,kind,store=""):
     with db() as c:
-        return [json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind=? AND (?='' OR store_id=?)",(tenant,kind,store,store))]
+        rows=[json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind=? AND (?='' OR store_id=?)",(tenant,kind,store,store))]
+        if kind=="order":
+            skus.remap(rows,[json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind='product' AND (?='' OR store_id=?)",(tenant,store,store))])
+        return rows
 def scheduler(stop):
     while not stop.wait(15):
         with db() as c:ids=[r[0] for r in c.execute("SELECT id FROM connections WHERE next_run<? AND state NOT IN ('running','disabled')",(time.time(),))]

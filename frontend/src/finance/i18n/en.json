@@ -1667,5 +1667,7 @@
   "ChatGPT не ответил. Попробуйте позже.": "ChatGPT did not answer. Try again later.",
   "ChatGPT не дал совет.": "ChatGPT gave no advice.",
   "ChatGPT не подключён.": "ChatGPT is not connected.",
-  "ChatGPT готовит совет…": "ChatGPT is preparing advice…"
+  "ChatGPT готовит совет…": "ChatGPT is preparing advice…",
+  "{0} варианта": "{0} variants",
+  "Без названия": "Untitled"
 }

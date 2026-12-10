@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .analytics import stamp, today
 from .db import db
+from . import skus
 from .security import current
 
 router = APIRouter(prefix="/api/birla")
@@ -76,6 +77,7 @@ def build(tenant, store=""):
                 (tenant, store, store)):
             rows[r["kind"]].append(json.loads(r["payload"]))
     orders, expenses, products = rows["order"], rows["expense"], rows["product"]
+    skus.remap(orders, products)
     name = lambda sid: stores.get(str(sid)) or (str(sid) if sid else "Без магазина")
     now = today()
     horizon_end = now + timedelta(days=HORIZON - 1)
@@ -139,7 +141,9 @@ def build(tenant, store=""):
         seen.add(sku)
         title = p.get("title") or sku
         variants.append({"id": sku, "bookId": "p:" + title.strip().lower(), "title": title,
-                         "variant": "SKU " + str(sku).split(":")[-1], "shop": name(p.get("store_id")),
+                         # the seller's variant code ("Fotiman", "toplam2") names it among the card's SKUs
+                         "variant": str(p.get("variant") or "").strip() or "SKU " + str(sku).split(":")[-1],
+                         "shop": name(p.get("store_id")),
                          "category": p.get("category") or "Без категории", "price": _num(p.get("price")),
                          "cost": costs.get(sku)})
     buy_orders = []

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .analytics import stamp, today
 from .db import db
+from . import skus
 from .security import current
 
 router = APIRouter(prefix="/api/birla/ops")
@@ -52,13 +53,18 @@ def _load(tenant, kinds, store="", since=None):
                 " AND (kind='product' OR ? IS NULL OR day>=?)",
                 (tenant, *kinds, store, store, since, since)):
             out[r["kind"]].append(json.loads(r["payload"]))
+        if "order" in kinds:
+            products = out["product"] if "product" in kinds else [json.loads(r[0]) for r in c.execute(
+                "SELECT payload FROM records WHERE tenant_id=? AND kind='product' AND (?='' OR store_id=?)", (tenant, store, store))]
+            skus.remap(out["order"], products)
     return out, names
 
 
 def resolver(products):
-    """Order SKU -> product SKU. Orders saved before product-id matching carry `unmapped` SKUs: fall back to a
+    """Order SKU -> product SKU. `unmapped` SKUs match their card's variant (see skus.py), then fall back to a
     unique exact title match."""
     known = {p.get("sku") for p in products}
+    idx = skus.index(products)
     titles = defaultdict(set)
     for p in products:
         titles[(p.get("title") or "").strip().lower()].add(p.get("sku"))
@@ -67,6 +73,9 @@ def resolver(products):
         sku = o.get("sku")
         if sku in known:
             return sku
+        variant = skus.match(sku, idx)
+        if variant:
+            return variant
         hit = titles.get((o.get("title") or "").strip().lower(), set())
         return next(iter(hit)) if len(hit) == 1 else sku
     return resolve

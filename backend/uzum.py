@@ -4,6 +4,7 @@ from email.utils import parsedate_to_datetime
 from collections import defaultdict
 import httpx
 from .db import db
+from . import skus
 from .security import cipher
 from .analytics import stamp, today, TZ
 from . import telegram_bot
@@ -254,7 +255,7 @@ def collect(secret,report=None,days=FULL_DAYS,known=None):
         report("shops",force=True)
         products=[];orders=[];expenses=[];fbs={"rows":[],"shops":[]};windows={}
         for i,shop in enumerate(shops):
-            sid=str(shop["id"]);aliases=defaultdict(set);by_product=defaultdict(set)
+            sid=str(shop["id"]);aliases=defaultdict(set);by_product=defaultdict(set);variants=defaultdict(list)
             windows[sid]=span=days if known is None or sid in known else FULL_DAYS
             for p in pages(client,f"/v1/product/shop/{sid}",{"filter":"ALL","sortBy":"ID","order":"ASC"},"productList","totalProductsAmount",
                      on_page=lambda d,t:report("products",i,d,t)):
@@ -262,7 +263,8 @@ def collect(secret,report=None,days=FULL_DAYS,known=None):
                     sku=sid+":"+str(s["skuId"])
                     for alias in [s.get("skuTitle"),s.get("article"),s.get("sellerItemCode")]:
                         if alias:aliases[str(alias)].add(sku)
-                    if p.get("productId") is not None:by_product[str(p["productId"])].add(sku)
+                    if p.get("productId") is not None:
+                        by_product[str(p["productId"])].add(sku);variants[str(p["productId"])].append((sku,str(s.get("skuTitle") or s.get("characteristics") or "")))
                     block=s.get("skuBlockReason") or {}
                     products.append({"sku":sku,"store_id":sid,"title":p.get("title") or s.get("productTitle") or sku,
                       "category":p.get("category") or "Boshqa","price":s.get("price"),"stock":s.get("quantityFbs"),
@@ -290,6 +292,9 @@ def collect(secret,report=None,days=FULL_DAYS,known=None):
                 sold=max(0,qty-cancel-returned) if r.get("dateIssued") else 0
                 candidates=aliases.get(str(r.get("sellerSkuCode") or r.get("skuTitle","")),set())
                 if len(candidates)!=1:candidates=by_product.get(str(r.get("productId")),set())  # one-SKU product: safe match
+                if len(candidates)!=1:  # several variants: the order code ends with the variant ("FALAQ1-X-Fotiman" -> "Fotiman")
+                    hit=skus.variant_of(r.get("sellerSkuCode") or r.get("skuTitle",""),variants.get(str(r.get("productId")),[]))
+                    candidates={hit} if hit else candidates
                 sku=next(iter(candidates)) if len(candidates)==1 else sid+":unmapped:"+str(r.get("productId"))+":"+str(r.get("skuTitle",""))
                 price=r.get("sellPrice",r.get("sellerPrice"))
                 if sold and price is None:raise ImportFailure("Sotilgan mahsulot narxi yo‘q.")
