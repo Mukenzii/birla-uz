@@ -17,7 +17,7 @@ export function Select({
   label: string;
   caption?: string;
   value: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: ReactNode }[];
   onChange: (value: string) => void;
   icon?: ReactNode;
   className?: string;
@@ -31,7 +31,7 @@ export function Select({
         <Button
           disabled={disabled}
           className={`store-trigger ${className}`}
-          aria-label={`${translate(label)}: ${translate(selected)}`}
+          aria-label={`${translate(label)}: ${translate(typeof selected === "string" ? selected : value)}`}
         >
           {translate(icon)}
           <span>{translate(displayValue || selected)}</span>

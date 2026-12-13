@@ -17,6 +17,10 @@
 body {
   margin: 0;
 }
+/* Keep semantic emphasis within the kit, including nested strong and b. */
+:where(strong, b, h4, h5, h6) {
+  font-weight: var(--weight-medium);
+}
 button,
 input,
 select,
@@ -429,7 +433,7 @@ main {
   background: var(--brand-soft);
   color: var(--brand-strong);
   font-size: var(--text-label);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
 }
 .avatar:hover {
   background: var(--brand-chart-soft);
@@ -1290,7 +1294,7 @@ tbody tr:hover {
   .brand {
     font-size: var(--text-brand);
     padding-inline: var(--space-12);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-number);
     line-height: var(--space-40);
   }
@@ -2013,30 +2017,6 @@ button.ui-button[data-variant="secondary"] > svg {
   border-radius: var(--radius-4);
   white-space: normal;
   text-align: left;
-}
-.custom-checkbox:hover {
-  background: transparent;
-}
-.checkbox-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 19px;
-  height: 19px;
-  flex: 0 0 19px;
-  border: var(--stroke) solid var(--color-border-strong);
-  border-radius: var(--radius-4);
-  background: var(--color-surface);
-}
-.custom-checkbox[aria-checked="true"] .checkbox-box {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--color-surface);
-}
-.checkbox-box svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2;
 }
 .chart-footer summary {
   display: flex;

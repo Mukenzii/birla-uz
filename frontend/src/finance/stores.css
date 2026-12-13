@@ -36,7 +36,7 @@
   align-items: center;
   gap: var(--space-10);
   font-size: var(--text-body-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .sto-public-name > svg,
 .sto-conn-head > svg,
@@ -88,7 +88,7 @@
 }
 .sto-stats dd {
   margin: 0;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .sto-list {
   display: grid;

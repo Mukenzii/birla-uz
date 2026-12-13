@@ -1,3 +1,4 @@
+import { Checkbox } from "./ui/checkbox";
 import { useState } from "react";
 import { Button, Card, Field, Heading, Input } from "./ui/primitives";
 import { ToolState, useToolData, Pager, exportTable } from "./tools-shared";
@@ -211,8 +212,7 @@ export default function GrowthReport({
               />
             </div>
             <label className="tool-check">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={onlyNeed}
                 onChange={(e) => setOnlyNeed(e.target.checked)}
               />
@@ -321,8 +321,7 @@ export default function GrowthReport({
                     <tr key={r.id}>
                       {["pricing", "hits"].includes(kind) && (
                         <td>
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             aria-label={`Сравнить ${r.title}`}
                             checked={selected.includes(String(r.id))}
                             disabled={

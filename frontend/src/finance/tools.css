@@ -17,8 +17,7 @@
 .tool-field textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 .tool-preview { padding: var(--space-16); border: var(--stroke) solid var(--color-border); border-radius: var(--radius-12); margin-block: var(--space-16); overflow-wrap: anywhere; }
 .tool-preview p { white-space: pre-wrap; }
-.tool-check { display: flex; align-items: center; gap: var(--space-8); }
-.tool-check input, .tool-table input[type=checkbox] { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--color-brand); }
+.tool-check { display: flex; }
 .tool-page summary { cursor: pointer; font-weight: var(--weight-medium); }
 .tool-page details p { line-height: 1.6; }
 .tool-empty { padding-block: var(--space-24); color: var(--color-muted); }

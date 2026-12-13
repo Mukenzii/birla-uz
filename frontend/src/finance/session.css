@@ -182,7 +182,7 @@
 .sync-banner-head b,
 .sync-banner-pct {
   font-size: var(--text-body-lg);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .sync-banner-pct {
   flex: none;

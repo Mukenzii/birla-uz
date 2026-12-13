@@ -1,3 +1,4 @@
+import { Checkbox } from "./checkbox";
 import { formatMessage } from "../i18n";
 import { getLocale } from "../locale";
 import { t as translate } from "../i18n";
@@ -16,7 +17,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CalendarDays,
-  Check,
 } from "@/icons";
 import { SHOPS, TODAY, addDays } from "../data";
 
@@ -240,17 +240,9 @@ export function CustomCheckbox({
   children: ReactNode;
 }) {
   return (
-    <Button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      className="custom-checkbox"
-      onClick={() => onChange(!checked)}
-    >
-      <span className="checkbox-box" aria-hidden="true">
-        {checked && <Check />}
-      </span>
+    <label className="custom-checkbox">
+      <Checkbox checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span>{translate(children)}</span>
-    </Button>
+    </label>
   );
 }

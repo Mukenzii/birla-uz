@@ -190,7 +190,7 @@
   min-width: 0;
 }
 .cmp-tips li strong {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .cmp-tips li span {
   color: var(--color-muted);

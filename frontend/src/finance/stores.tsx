@@ -1,3 +1,4 @@
+import { Rating } from "./ui/rating";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
@@ -95,7 +96,7 @@ function PublicStoreCard() {
           <dl className="sto-stats">
             <div>
               <dt>{translate("Рейтинг")}</dt>
-              <dd>{translate(shop.rating == null ? "—" : `★ ${shop.rating}`)}</dd>
+              <dd>{shop.rating == null ? "—" : <Rating value={shop.rating} />}</dd>
             </div>
             <div>
               <dt>{translate("Отзывы")}</dt>

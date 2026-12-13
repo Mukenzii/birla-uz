@@ -218,5 +218,5 @@
   border-bottom: 1px solid var(--stroke);
 }
 .acct-tg-name {
-  font-weight: 600;
+  font-weight: var(--weight-medium);
 }

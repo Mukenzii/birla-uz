@@ -11,7 +11,7 @@ export function Segments<T extends string>({
 }: {
   label: string;
   value: T;
-  items: readonly (readonly [T, string])[];
+  items: readonly (readonly [T, React.ReactNode])[];
   onChange: (v: T) => void;
   tabs?: boolean;
   panelId?: string;
