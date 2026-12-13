@@ -173,7 +173,7 @@ export default function ABCPage() {
         <DataStatus banner />
         <SyncBanner />
       </Card>
-      <Card className="abc-filters">
+      <Card className="abc-filters ui-page-filters">
         <div className="abc-filter-controls">
           <Select
             label="Период"

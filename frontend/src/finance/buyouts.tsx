@@ -213,6 +213,8 @@ export default function BuyoutsPage() {
           </div>
         </div>
         <SyncBanner />
+      </Card>
+      <Card as="section" className="ui-page-filters">
         <div className="toolbar buy-filters">
           <Button
             className="outline"

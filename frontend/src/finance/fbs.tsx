@@ -141,20 +141,24 @@ export default function FbsPage() {
             {data?.ready && <p>{money(data.total)} {translate(" заказов")}</p>}
           </div>
           <div className="fbs-inline">
-            <Segments<Scheme>
-              label={translate("Схема")}
-              value={scheme}
-              onChange={(v) => { setScheme(v); reset(); }}
-              items={[
-                ["all", "Все"],
-                ["FBS", `FBS · ${data?.schemes.FBS ?? 0}`],
-                ["DBS", `DBS · ${data?.schemes.DBS ?? 0}`],
-              ]}
-            />
             <Button variant="outline" loading={loading || syncing} onClick={refresh}>
               {!(loading || syncing) && <RefreshCw aria-hidden="true" />}
               {translate("Обновить")}</Button>
           </div>
+        </div>
+      </Card>
+      <Card className="ui-page-filters">
+        <div className="toolbar">
+          <Segments<Scheme>
+            label={translate("Схема")}
+            value={scheme}
+            onChange={(v) => { setScheme(v); reset(); }}
+            items={[
+              ["all", "Все"],
+              ["FBS", `FBS · ${data?.schemes.FBS ?? 0}`],
+              ["DBS", `DBS · ${data?.schemes.DBS ?? 0}`],
+            ]}
+          />
         </div>
       </Card>
 

@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Button, Card, Heading } from "./ui/primitives";
+import { Select } from "./ui/select";
+import { Segments } from "./ui/segments";
+import { Card, Heading } from "./ui/primitives";
 import { DataStatus } from "./session";
 import { t, useLanguage } from "./i18n";
 import CargoVolume from "./cargo-volume";
@@ -77,21 +79,29 @@ export default function GrowthPage({
   return (
     <div className="ui-page tool-page">
       <Card className="page-heading">
-        <Heading level={1}>{t(g.title)}</Heading>
-        <p>{t(g.description)}</p>
-        <DataStatus banner />
-        <nav className="work-tabs" aria-label={g.title}>
-          {g.tabs.map(([k, label]) => (
-            <Button
-              key={k}
-              variant={tab === k ? "primary" : "ghost"}
-              aria-pressed={tab === k}
-              onClick={() => setTab(k)}
-            >
-              {t(label)}
-            </Button>
-          ))}
-        </nav>
+        <div className="heading-row">
+          <div>
+            <Heading level={1}>{t(g.title)}</Heading>
+            <p>{t(g.description)}</p>
+          </div>
+          <DataStatus banner />
+        </div>
+      </Card>
+      <Card className="ui-page-filters">
+        <div className="work-tabs">
+          <Segments
+            label={g.title}
+            value={tab}
+            items={g.tabs.map(([key, label]) => [key, t(label)] as const)}
+            onChange={setTab}
+          />
+          <Select
+            label={g.title}
+            value={tab}
+            options={g.tabs.map(([value, label]) => ({ value, label: t(label) }))}
+            onChange={setTab}
+          />
+        </div>
       </Card>
       {tab === "volume" ? (
         <CargoVolume />

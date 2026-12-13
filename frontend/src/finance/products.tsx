@@ -297,7 +297,7 @@ function OwnProducts() {
   }
 
   const head = (
-    <Card as="section" className="toolbar prd-filters">
+    <Card as="section" className="toolbar prd-filters ui-page-filters">
       <label className="search-input prd-search">
         <Search />
         <Input
@@ -784,7 +784,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
         <MetricCard icon={<Tag />} name={translate("Средняя скидка")} value={pct(t.avg_discount)} note={translate(formatMessage("со скидкой {0} товаров", pct(t.discount_share)))} />
         <MetricCard icon={<MessageSquare />} name={translate("Без отзывов")} value={num(t.zero_reviews)} note={translate(formatMessage("из {0} товаров", num(t.products_observed)))} />
       </section>
-      <Card as="section" className="toolbar prd-filters">
+      <Card as="section" className="toolbar prd-filters ui-page-filters">
         <label className="search-input prd-search">
           <Search />
           <Input

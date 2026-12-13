@@ -852,6 +852,7 @@ button.ui-button.buy-warning-close[data-variant="text"]:active {
   .buyouts-page .buy-presets,
   .buyouts-page .buy-filter-bottom,
   .buyouts-page .buy-extra-filters,
+  .buyouts-page .ui-page-filters,
   .buy-status {
     display: none !important;
   }

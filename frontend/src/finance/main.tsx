@@ -515,7 +515,8 @@ function App() {
                 <DataStatus banner />
               </div>
               <SyncBanner />
-              <div className="toolbar">
+            </Card>
+            <Card as="section" className="toolbar ui-page-filters">
                 <Button
                   className="outline"
                   onClick={() => {
@@ -529,7 +530,6 @@ function App() {
                 </Button>
                 <StoreSelect value={shop} onChange={setShop} />
                 <span className="toolbar-note">{translate("История операций за выбранный период")}</span>
-              </div>
             </Card>
             <Card as="section" className="forecast" id="forecast">
               <div className="section-heading">

@@ -317,6 +317,8 @@ export default function CompetitorsPage() {
             )}
           </div>
         </div>
+      </Card>
+      <Card className="ui-page-filters">
         <form
           className="cmp-search"
           onSubmit={(e) => {

@@ -35,7 +35,11 @@ export default function ReviewsPage(){
   async function saveSettings(){if(settings)await api('/api/birla/tools/review-settings',{method:'PUT',body:settings});}
   async function generate(){await saveSettings();const r=await api<{created:number}>('/api/birla/tools/review-drafts',{method:'POST'});setMessage(`${t('Создано черновиков')}: ${r.created}. ${t('Ответы не отправлены.')}`);reviewState.reload();setTab('drafts');}
   return <div className="ui-page tool-page">
-    <Card className="page-heading"><Heading level={1}>{t('Отзывы и ответы')}</Heading><p>{t('Готовьте ответы на русском и узбекском в одном месте.')}</p><div className="tool-toolbar"><Segments label="Раздел" value={tab} items={ [['templates','Шаблоны'],['drafts','Отзывы и черновики']] } onChange={setTab}/><Badge tone="warning">{t('Автоотправка не подключена')}</Badge></div><p className="tool-muted">{t('Текущий API-ключ Uzum не поддерживает отзывы. Добавьте отзыв вручную, подготовьте ответ и скопируйте его в кабинет продавца.')}</p></Card>
+    <Card className="page-heading"><div className="heading-row"><div><Heading level={1}>{t('Отзывы и ответы')}</Heading><p>{t('Готовьте ответы на русском и узбекском в одном месте.')}</p></div></div>
+    </Card>
+    <Card className="ui-page-filters">
+      <div className="tool-toolbar"><Segments label="Раздел" value={tab} items={ [['templates','Шаблоны'],['drafts','Отзывы и черновики']] } onChange={setTab}/><Badge tone="warning">{t('Автоотправка не подключена')}</Badge></div><p className="tool-muted">{t('Текущий API-ключ Uzum не поддерживает отзывы. Добавьте отзыв вручную, подготовьте ответ и скопируйте его в кабинет продавца.')}</p>
+    </Card>
     <ToolState {...settingsState}/>{error&&<p role="alert">{t(error)}</p>}{message&&<p role="status">{message}</p>}
     {settings && <>{!canEdit&&<p>{t('Изменения доступны владельцу и редактору.')}</p>}
       {tab==='templates'?<Card><div className="heading-row"><Heading level={2}>{t('Ответы по оценке')}</Heading><Segments label="Язык ответа" value={settings.language} items={ [['ru','Русский'],['uz',"O‘zbekcha"]] } onChange={v=>setSettings({...settings,language:v})}/></div><div className="tool-toolbar"><Segments label="Оценка" value={rating} items={RATINGS} onChange={setRating}/></div>
