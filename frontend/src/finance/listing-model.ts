@@ -14,6 +14,14 @@ export type Attribute = {
   multiple: boolean;
   unit: string;
   complex: boolean;
+  complex_id?: number;
+  description?: string;
+  group?: string;
+  max_count?: number;
+  multiline?: boolean;
+  integer?: boolean;
+  field?: keyof Product;
+  unsupported?: boolean;
 };
 export type Category = {
   id: number;

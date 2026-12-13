@@ -196,3 +196,74 @@ def test_adapter_never_redirects_or_leaks_keys(monkeypatch):
     with pytest.raises(HTTPException) as ex: seller.request('ozon',{'api_key':KEY,'client_id':'123'},'POST','/v3/product/list',{})
     assert KEY not in ex.value.detail
     assert seen[0].url.host=='api-seller.ozon.ru' and seen[0].headers['Api-Key']==KEY
+
+
+@pytest.mark.parametrize('market',['wb','ozon'])
+def test_validation_preflight_never_submits_and_checks_revision(client,fake,market):
+    register(client,'preflight@test.local'); connect(client,market)
+    d=create(client,market)
+    assert client.post(ROOT+'/'+d['id']+'/validate',json={'revision':1}).json()['valid']
+    assert not fake[1]['submitted']
+    assert client.post(ROOT+'/'+d['id']+'/validate',json={'revision':2}).status_code==409
+    missing=create(client,market,attributes={},images=[])
+    r=client.post(ROOT+'/'+missing['id']+'/validate',json={'revision':1})
+    assert r.status_code==422 and 'Фото' in r.text
+    assert not fake[1]['submitted']
+
+
+def test_category_and_dictionary_endpoints_require_key_first(client,fake):
+    register(client,'gate@test.local')
+    for path in ['/categories/wb','/categories/ozon','/attributes/wb?category_id=1',
+                 '/attributes/ozon?category_id=10&type_id=20','/dictionary/wb?category_id=1&attribute_id=5',
+                 '/dictionary?category_id=10&type_id=20&attribute_id=85']:
+        assert client.get(ROOT+path).status_code==409
+    assert fake[0]==[]
+
+
+def test_wb_named_fields_directories_and_unlimited_values(monkeypatch):
+    calls=[]
+    def request(market,cred,method,path,body=None,params=None):
+        calls.append((path,params))
+        if '/object/charcs/' in path:
+            return {'data':[
+                {'charcID':1,'name':'Страна производства','required':True,'charcType':1,'maxCount':1},
+                {'charcID':2,'name':'Автор','charcType':1,'maxCount':0},
+                {'charcID':3,'name':'Бренд','required':True,'charcType':0,'existNamedField':True},
+                {'charcID':4,'name':'Игнорировать','charcType':0}]}
+        return {'data':[{'id':1,'name':'Узбекистан','fullName':'Республика Узбекистан'},{'id':2,'name':'Китай'}]}
+    monkeypatch.setattr(seller,'request',request)
+    attrs=seller.attributes('wb',{},1,0)
+    assert attrs[0]['dictionary'] and attrs[1]['multiple'] and attrs[1]['max_count']==0
+    assert attrs[2]['field']=='brand' and len(attrs)==3
+    d=seller.wb_dictionary({},1,1,'Уз')
+    assert d['result']==[{'id':'Узбекистан','value':'Узбекистан','label':'Узбекистан'}]
+    assert calls[-1][0]=='/content/v2/directory/countries'
+    from backend.birla_listings import Product
+    p=Product(**{**product(),'attributes':{'1':[{'value':'Узбекистан'}],'2':[{'value':'A'},{'value':'B'}]},'brand':'Falaq'}).model_dump()
+    seller.validate(p,attrs)
+    v=seller.payload(p,attrs)[0]['variants'][0]
+    assert v['brand']=='Falaq' and v['characteristics'][0]['value']==['Узбекистан']
+    p['brand']=''
+    with pytest.raises(HTTPException,match='Бренд'): seller.validate(p,attrs)
+
+
+def test_ozon_complex_required_fields_and_value_limits(monkeypatch):
+    raw=[{'id':1,'name':'Модель','type':'String','dictionary_id':7,'is_required':True,'attribute_complex_id':100003,'is_collection':False,'description':'Выберите модель'},
+         {'id':2,'name':'Количество','type':'Integer','is_required':True,'attribute_complex_id':100003},
+         {'id':3,'name':'Состав','type':'String','is_collection':True,'max_value_count':2}]
+    monkeypatch.setattr(seller,'request',lambda *a,**kw:{'result':raw})
+    attrs=seller.attributes('ozon',{},10,20)
+    assert attrs[0]['complex_id']==100003 and attrs[0]['description']=='Выберите модель'
+    assert attrs[1]['numeric'] and attrs[1]['integer']
+    from backend.birla_listings import Product
+    p=Product(**{**product('ozon'),'attributes':{'1':[{'dictionary_value_id':99,'value':'Модель'}],'2':[{'value':'2'}]}}).model_dump()
+    seller.validate(p,attrs)
+    payload=seller.payload(p,attrs)['items'][0]
+    assert [a['id'] for a in payload['complex_attributes'][0]['attributes']]==[1,2]
+    assert all(a['complex_id']==100003 for a in payload['complex_attributes'][0]['attributes'])
+    assert [a['id'] for a in payload['attributes']]==[4191]
+    p['attributes']['2']=[{'value':'2.5'}]
+    with pytest.raises(HTTPException,match='Количество'):seller.validate(p,attrs)
+    p['attributes']['2']=[{'value':'2'}]
+    p['attributes']['3']=[{'value':s} for s in ['A','B','C']]
+    with pytest.raises(HTTPException,match='не больше 2'):seller.validate(p,attrs)

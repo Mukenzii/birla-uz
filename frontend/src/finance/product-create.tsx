@@ -7,6 +7,7 @@ import { Modal } from "./parts";
 import { Badge, Button, Card, Field, Heading, Text } from "./ui/primitives";
 import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
+import { ListingNumberField } from "./listing-number-field";
 import { ListingCategory } from "./listing-category";
 import {
   cabinet,
@@ -36,6 +37,10 @@ export default function ProductCreatePage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [connectOpen, setConnectOpen] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.focus();
+  }, [error]);
   const [review, setReview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pendingOpen, setPendingOpen] = useState<Draft | "new" | "back" | null>(
@@ -135,9 +140,14 @@ export default function ProductCreatePage() {
     setError("");
     setNotice("");
     try {
-      await save();
-      if (thenReview) setReview(true);
-      else setNotice("Черновик сохранён. Можно вернуться к нему позже.");
+      const saved = await save();
+      if (thenReview) {
+        await api(`/api/birla/listings/${saved.id}/validate`, {
+          method: "POST",
+          body: { revision: saved.revision },
+        });
+        setReview(true);
+      } else setNotice("Черновик сохранён. Можно вернуться к нему позже.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -317,7 +327,12 @@ export default function ProductCreatePage() {
       </Card>
       {error && (
         <Card>
-          <p role="alert" className="listing-error">
+          <p
+            ref={errorRef}
+            tabIndex={-1}
+            role="alert"
+            className="listing-error"
+          >
             {error}
           </p>
           <Button
@@ -389,9 +404,36 @@ export default function ProductCreatePage() {
               </Text>
             </Card>
           )}
-          <fieldset className="listing-form" disabled={!canEdit || busy}>
+          {!canEdit && (
+            <Card>
+              <Text role="status">
+                {!allowed
+                  ? "У вас доступ только для просмотра. Добавлять и редактировать товары могут владелец и редактор."
+                  : "Эта карточка уже отправлена. Для нового товара нажмите «Новый товар»."}
+              </Text>
+            </Card>
+          )}
+          <fieldset
+            key={`${product.market}:${draft?.id || "new"}`}
+            className="listing-form"
+            disabled={!canEdit || busy}
+          >
+            {product.market !== "uzum" && (
+              <Card>
+                <ListingCategory
+                  key={`${product.market}:${draft?.id || "new"}`}
+                  product={product}
+                  change={change}
+                />
+              </Card>
+            )}
             <Card className="listing-stack">
               <Heading>Основное</Heading>
+              <Text tone="muted" size="label">
+                {product.market === "uzum"
+                  ? "Для сохранения черновика достаточно названия. Остальное можно заполнить позже."
+                  : "Поля со звёздочкой нужны для отправки из Birla. Незаполненную карточку можно сохранить как черновик."}
+              </Text>
               <div className="listing-fields">
                 <Field
                   label="Название товара *"
@@ -401,7 +443,7 @@ export default function ProductCreatePage() {
                   onChange={(e) => change({ title: e.target.value })}
                 />
                 <Field
-                  label="Артикул продавца *"
+                  label={`Артикул продавца${product.market !== "uzum" ? " *" : ""}`}
                   value={product.offer_id}
                   maxLength={64}
                   hint="Ваш уникальный код товара, например BOOK-001"
@@ -415,13 +457,16 @@ export default function ProductCreatePage() {
                     onChange={(e) => change({ brand: e.target.value })}
                   />
                 )}
-                <Field
-                  label={`Цена, ${product.currency} *`}
-                  type="number"
-                  min="0"
-                  step={product.market === "wb" ? "1" : "0.01"}
-                  value={product.price || ""}
-                  onChange={(e) => change({ price: Number(e.target.value) })}
+                <ListingNumberField
+                  label={`Цена, ${product.currency}${product.market !== "uzum" ? " *" : ""}`}
+                  required={product.market !== "uzum"}
+                  value={product.price}
+                  hint={
+                    product.market === "wb"
+                      ? "Целая сумма в валюте кабинета"
+                      : undefined
+                  }
+                  onValue={(price) => change({ price })}
                 />
               </div>
               {product.market !== "uzum" && (
@@ -444,7 +489,7 @@ export default function ProductCreatePage() {
                 </div>
               )}
               <label className="ui-field">
-                Описание товара *
+                Описание товара{product.market !== "uzum" ? " *" : ""}
                 <textarea
                   className="ui-input listing-textarea"
                   value={product.description}
@@ -479,15 +524,7 @@ export default function ProductCreatePage() {
                 </>
               )}
             </Card>
-            {product.market !== "uzum" && (
-              <Card>
-                <ListingCategory
-                  key={`${product.market}:${draft?.id || "new"}`}
-                  product={product}
-                  change={change}
-                />
-              </Card>
-            )}
+
             <Card className="listing-stack">
               <Heading>Фото</Heading>
               <Text tone="muted" size="label">
@@ -496,6 +533,7 @@ export default function ProductCreatePage() {
               </Text>
               <label className="ui-field">
                 Ссылки на фото — по одной в строке
+                {product.market !== "uzum" ? " *" : ""}
                 <textarea
                   className="ui-input listing-textarea"
                   rows={3}
@@ -521,14 +559,12 @@ export default function ProductCreatePage() {
                     ["weight", "Вес, г"],
                   ] as const
                 ).map(([key, label]) => (
-                  <Field
+                  <ListingNumberField
                     key={key}
-                    label={label}
-                    type="number"
-                    min={key === "weight" ? 1 : 0.1}
-                    step={key === "weight" ? 1 : 0.1}
-                    value={product[key] || ""}
-                    onChange={(e) => change({ [key]: Number(e.target.value) })}
+                    label={`${label}${product.market !== "uzum" ? " *" : ""}`}
+                    required={product.market !== "uzum"}
+                    value={product[key]}
+                    onValue={(value) => change({ [key]: value })}
                   />
                 ))}
               </div>
@@ -537,12 +573,19 @@ export default function ProductCreatePage() {
                 value={product.barcode}
                 maxLength={100}
                 onChange={(e) => change({ barcode: e.target.value })}
-                hint="Если уже есть на упаковке — укажите его."
+                hint={
+                  product.market === "wb"
+                    ? "Необязательно. Если оставить пустым, Wildberries создаст штрихкод."
+                    : "Если уже есть на упаковке — укажите его."
+                }
               />
               {product.market === "wb" && (
                 <details>
                   <summary>Размер товара (для одежды и обуви)</summary>
                   <div className="listing-fields">
+                    <Text tone="muted" size="label">
+                      Для товара без размера оставьте оба поля пустыми.
+                    </Text>
                     <Field
                       label="Размер производителя"
                       value={product.tech_size}
@@ -561,7 +604,7 @@ export default function ProductCreatePage() {
                   label="Ставка НДС *"
                   value={product.vat}
                   placeholder="Например, 0 или 0.1"
-                  hint="Укажите ставку из настроек вашего кабинета Ozon в долях единицы."
+                  hint="Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас."
                   onChange={(e) => change({ vat: e.target.value })}
                 />
               )}

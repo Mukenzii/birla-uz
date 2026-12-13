@@ -120,6 +120,13 @@ def dictionary(category_id: int = Query(gt=0), type_id: int = Query(gt=0), attri
     return seller.dictionary(cred, category_id, type_id, attribute_id, q.strip(), after)
 
 
+@router.get('/dictionary/wb')
+def wb_dictionary(category_id: int = Query(gt=0), attribute_id: int = Query(gt=0),
+                  q: str = Query('', max_length=100), after: int = Query(0, ge=0), u=Depends(current)):
+    _, cred = credentials(u['tenant_id'], 'wb')
+    return seller.wb_dictionary(cred, category_id, attribute_id, q.strip(), after)
+
+
 def public(row):
     return {'id': row['id'], 'state': row['state'], 'revision': row['revision'], 'updated': row['updated'],
             'message': row['message'], 'external_id': row['external_id'], 'product': json.loads(row['payload'])}
@@ -179,6 +186,21 @@ def save(did: str, p: Product, u=Depends(current)):
 
 class Revision(BaseModel):
     revision: int = Field(ge=1)
+
+
+@router.post('/{did}/validate')
+def validate_draft(did: str, version: Revision, u=Depends(current)):
+    permit(u)
+    row = get_draft(u['tenant_id'], did)
+    if row['revision'] != version.revision or row['state'] not in EDITABLE:
+        raise HTTPException(409, 'Черновик изменён или уже отправлен. Откройте его заново.')
+    p = json.loads(row['payload'])
+    _, cred = credentials(u['tenant_id'], p['market'], p['connection_id'])
+    if p['market'] != 'uzum':
+        if not p['category_id'] or (p['market'] == 'ozon' and not p['type_id']):
+            raise HTTPException(422, 'Выберите категорию товара.')
+        seller.validate(p, seller.attributes(p['market'], cred, p['category_id'], p['type_id']))
+    return {'valid': True, 'revision': row['revision']}
 
 
 def update(did, tenant, state, message='', external_id=None):

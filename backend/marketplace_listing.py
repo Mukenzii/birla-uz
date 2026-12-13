@@ -6,6 +6,7 @@ Ozon: docs.ozon.ru/api/seller/ and dev.ozon.ru/start/334-Ispolzovanie-polia-type
 Submission is asynchronous; an accepted request is never reported as a live listing.
 """
 import math
+from collections import defaultdict
 from urllib.parse import urlparse
 import httpx
 from fastapi import HTTPException
@@ -73,20 +74,56 @@ def categories(market, credentials, query=''):
     return []
 
 
+WB_DIRECTORIES = {'цвет': 'colors', 'пол': 'kinds', 'страна производства': 'countries',
+                  'сезон': 'seasons', 'ставка ндс': 'vat', 'тнвэд': 'tnved', 'код тн вэд': 'tnved'}
+WB_NAMED = {'бренд': 'brand', 'наименование': 'title', 'название': 'title', 'описание': 'description',
+            'артикул продавца': 'offer_id', 'размер': 'tech_size', 'российский размер': 'wb_size',
+            'длина упаковки': 'length', 'ширина упаковки': 'width', 'высота упаковки': 'height'}
+
+
 def attributes(market, credentials, category_id, type_id):
     if market == 'wb':
         data = request(market, credentials, 'GET', f'/content/v2/object/charcs/{category_id}', params={'locale': 'ru'})
-        return [{'id': x['charcID'], 'name': x['name'], 'required': x.get('required', False),
-                 'numeric': x.get('charcType') == 4, 'dictionary': False, 'multiple': x.get('maxCount', 1) > 1,
-                 'unit': x.get('unitName') or '', 'complex': False}
-                for x in data.get('data', []) if x.get('charcType') in (1, 4) and not x.get('existNamedField')]
+        out = []
+        for x in data.get('data', []):
+            named = bool(x.get('existNamedField'))
+            field = WB_NAMED.get(x['name'].strip().casefold(), '') if named else ''
+            if not named and x.get('charcType') not in (1, 4): continue
+            directory = WB_DIRECTORIES.get(x['name'].strip().casefold(), '') if not named else ''
+            maximum = max(0, int(x.get('maxCount', 1)))
+            out.append({'id': x['charcID'], 'name': x['name'], 'required': x.get('required', False),
+                        'numeric': x.get('charcType') == 4, 'dictionary': bool(directory),
+                        'multiple': x.get('charcType') == 1 and maximum != 1,
+                        'max_count': maximum, 'unit': x.get('unitName') or '', 'complex': False,
+                        'complex_id': 0, 'description': '', 'directory': directory,
+                        'field': field, 'unsupported': named and not field})
+        return out
     data = request(market, credentials, 'POST', '/v1/description-category/attribute',
                    {'description_category_id': category_id, 'type_id': type_id, 'language': 'RU'})
-    # Type and description come from the selected category and the main form.
     return [{'id': x['id'], 'name': x['name'], 'required': x.get('is_required', False),
-             'numeric': x.get('type') in ('Integer', 'Decimal'), 'dictionary': bool(x.get('dictionary_id')),
-             'multiple': x.get('is_collection', False), 'unit': '', 'complex': bool(x.get('attribute_complex_id'))}
+             'numeric': str(x.get('type', '')).lower() in ('integer', 'decimal', 'number'),
+             'integer': str(x.get('type', '')).lower() == 'integer',
+             'multiline': str(x.get('type', '')).lower() == 'multiline',
+             'dictionary': bool(x.get('dictionary_id')), 'multiple': x.get('is_collection', False),
+             'max_count': x.get('max_value_count', 0), 'unit': '',
+             'complex': bool(x.get('attribute_complex_id')), 'complex_id': x.get('attribute_complex_id', 0),
+             'group': x.get('group_name') or '', 'description': x.get('description') or ''}
             for x in data.get('result', []) if x['id'] not in (8229, 4191)]
+
+
+def wb_dictionary(credentials, category_id, attribute_id, query='', after=0):
+    a = next((x for x in attributes('wb', credentials, category_id, 0) if x['id'] == attribute_id), None)
+    if not a or not a.get('directory'): raise HTTPException(422, 'У характеристики нет справочника.')
+    kind = a['directory']
+    params = {'subjectID': category_id, 'search': query} if kind == 'tnved' else {'locale': 'ru'}
+    data = request('wb', credentials, 'GET', '/content/v2/directory/' + kind, params=params)
+    values = []
+    for x in data.get('data', []):
+        value = str(x.get('tnved') or x.get('name') or '') if isinstance(x, dict) else str(x)
+        label = value + (' — ' + x['description'] if isinstance(x, dict) and x.get('description') else '')
+        if value and (not query or query.casefold() in label.casefold()):
+            values.append({'id': value, 'value': value, 'label': label})
+    return {'result': values[after:after+100], 'has_next': len(values) > after+100}
 
 
 def dictionary(credentials, category_id, type_id, attribute_id, query='', after=0):
@@ -112,24 +149,29 @@ def validate(p, attrs):
     if any(0 < p[k] < 0.1 for k in ('length','width','height')): missing.append('Размеры от 0,1 см')
     if p['market'] == 'ozon' and not p['type_id']: missing.append('Тип товара')
     if p['market'] == 'ozon' and not p.get('vat'): missing.append('НДС')
-    for a in attrs:
-        if a['required'] and a['complex']:
-            raise HTTPException(422, 'Эта категория требует составные характеристики. Завершите карточку в кабинете маркетплейса.')
     if p['market'] == 'wb' and len(p['title']) > 60:
         raise HTTPException(422, 'Для Wildberries название должно быть не длиннее 60 символов.')
     if p['market'] == 'wb' and p['price'] != int(p['price']):
         raise HTTPException(422, 'Цена Wildberries должна быть указана в целых единицах валюты кабинета.')
     for a in attrs:
-        values = p['attributes'].get(str(a['id']), [])
+        if a.get('unsupported'):
+            if a['required']: missing.append(a['name'] + ' (заполните в кабинете маркетплейса)')
+            continue
+        if a.get('field'):
+            if a['required'] and not p.get(a['field']): missing.append(a['name'])
+            continue
+        values = [v for v in p['attributes'].get(str(a['id']), []) if v.get('value', '').strip() or v.get('dictionary_value_id')]
         if a['required'] and not values: missing.append(a['name'])
-        if a['complex'] and values:
-            raise HTTPException(422, 'Составные характеристики этой категории заполните в кабинете маркетплейса.')
+        maximum = a.get('max_count', 0) if a['multiple'] else 1
+        if maximum and len(values) > maximum:
+            raise HTTPException(422, f'{a["name"]}: не больше {maximum} значений.')
         for value in values:
-            if a['dictionary'] and not value.get('dictionary_value_id'):
+            if a['dictionary'] and p['market'] == 'ozon' and not value.get('dictionary_value_id'):
                 raise HTTPException(422, f'Выберите значение из списка: {a["name"]}')
             if a['numeric'] and not a['dictionary']:
                 try:
-                    if not math.isfinite(float(value['value'])): raise ValueError()
+                    n = float(value['value'])
+                    if not math.isfinite(n) or (a.get('integer') and not n.is_integer()): raise ValueError()
                 except (ValueError, KeyError):
                     raise HTTPException(422, f'Введите число: {a["name"]}') from None
     if missing: raise HTTPException(422, 'Заполните: ' + ', '.join(missing))
@@ -144,7 +186,7 @@ def payload(p, attrs):
     if p['market'] == 'wb':
         characteristics = []
         for key, values in p['attributes'].items():
-            if key not in allowed or not values: continue
+            if key not in allowed or not values or allowed[key].get('field') or allowed[key].get('unsupported'): continue
             value = float(values[0]['value']) if allowed[key]['numeric'] else [v['value'] for v in values]
             characteristics.append({'id': int(key), 'value': value})
         size = {'price': int(p['price'])}
@@ -155,13 +197,20 @@ def payload(p, attrs):
             'vendorCode': p['offer_id'], 'title': p['title'], 'description': p['description'], 'brand': p['brand'],
             'dimensions': {'length': p['length'], 'width': p['width'], 'height': p['height'], 'weightBrutto': p['weight'] / 1000},
             'sizes': [size], 'characteristics': characteristics}]}]
-    at = [{'id': int(k), 'complex_id': 0, 'values': v} for k, v in p['attributes'].items() if k in allowed and v]
+    at, groups = [], defaultdict(list)
+    for k, v in p['attributes'].items():
+        if k not in allowed or not v: continue
+        cid = allowed[k].get('complex_id', 0)
+        attr = {'id': int(k), 'complex_id': cid, 'values': v}
+        if cid: groups[cid].append(attr)
+        else: at.append(attr)
     at.append({'id': 4191, 'complex_id': 0, 'values': [{'value': p['description']}]})
     item = {'offer_id': p['offer_id'], 'name': p['title'], 'description_category_id': p['category_id'],
             'type_id': p['type_id'], 'price': str(p['price']), 'vat': p['vat'], 'currency_code': p['currency'],
             'depth': round(p['length'] * 10), 'width': round(p['width'] * 10), 'height': round(p['height'] * 10),
             'dimension_unit': 'mm', 'weight': round(p['weight']), 'weight_unit': 'g',
             'images': p['images'], 'primary_image': p['images'][0], 'attributes': at}
+    if groups: item['complex_attributes'] = [{'attributes': group} for group in groups.values()]
     if p['barcode']: item['barcode'] = p['barcode']
     return {'items': [item]}
 

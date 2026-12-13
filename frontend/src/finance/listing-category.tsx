@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { AttributeField } from "./listing-attribute";
 import { api } from "./api";
 import { Button, Field, Heading, Text } from "./ui/primitives";
 import { Select } from "./ui/select";
@@ -22,26 +23,38 @@ export function ListingCategory({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const searchVersion = useRef(0);
+  useEffect(
+    () => () => {
+      searchVersion.current++;
+    },
+    [],
+  );
   const search = async () => {
+    const seq = ++searchVersion.current;
     setBusy(true);
     setError("");
     try {
       const result = await api<{ items: Category[]; more: boolean }>(
         `/api/birla/listings/categories/${product.market}?q=${encodeURIComponent(query)}`,
       );
+      if (seq !== searchVersion.current) return;
       setCategories(result.items);
       setMore(result.more);
       if (!result.items.length)
         setError("Категории не найдены. Попробуйте другое название.");
     } catch (e) {
-      setError((e as Error).message);
+      if (seq === searchVersion.current) setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (seq === searchVersion.current) setBusy(false);
     }
   };
   useEffect(() => {
     let active = true;
     setAttrs([]);
+    setLoaded(false);
     setError("");
     if (product.category_id && product.market !== "uzum") {
       setBusy(true);
@@ -49,7 +62,10 @@ export function ListingCategory({
         `/api/birla/listings/attributes/${product.market}?category_id=${product.category_id}&type_id=${product.type_id}`,
       )
         .then((data) => {
-          if (active) setAttrs(data);
+          if (active) {
+            setAttrs(data);
+            setLoaded(true);
+          }
         })
         .catch((e) => {
           if (active) setError(e.message);
@@ -61,12 +77,31 @@ export function ListingCategory({
     return () => {
       active = false;
     };
-  }, [product.category_id, product.type_id, product.market]);
-  const setAttribute = (id: number, value: AttributeValue[]) =>
-    change({ attributes: { ...product.attributes, [id]: value } });
+  }, [product.category_id, product.type_id, product.market, retry]);
+  const setAttribute = (a: Attribute, value: AttributeValue[]) => {
+    if (a.field)
+      change({
+        [a.field]: ["length", "width", "height", "weight"].includes(a.field)
+          ? Number(value[0]?.value || 0)
+          : value[0]?.value || "",
+      });
+    else change({ attributes: { ...product.attributes, [a.id]: value } });
+  };
+  const required = attrs.filter((a) => a.required);
+  const filled = required.filter((a) =>
+    a.field
+      ? !!product[a.field]
+      : product.attributes[a.id]?.some(
+          (v) => v.value.trim() || v.dictionary_value_id,
+        ),
+  ).length;
   return (
     <div className="listing-stack">
       <Heading>Категория и характеристики</Heading>
+      <Text tone="muted" size="label">
+        Выберите категорию — обязательные поля загрузятся из{" "}
+        {product.market === "wb" ? "Wildberries" : "Ozon"}.
+      </Text>
       <div className="listing-search">
         <Field
           label="Найти категорию"
@@ -86,7 +121,11 @@ export function ListingCategory({
       </div>
       {(categories.length > 0 || product.category_id > 0) && (
         <Select
-          label="Категория"
+          label={
+            product.market === "ozon"
+              ? "Категория и тип товара *"
+              : "Категория товара *"
+          }
           value={`${product.category_id}:${product.type_id}`}
           displayValue={product.category_name || undefined}
           options={[
@@ -125,13 +164,35 @@ export function ListingCategory({
         </Text>
       )}
       {error && (
-        <p role="alert" className="listing-error">
-          {error}
-        </p>
+        <div>
+          <p role="alert" className="listing-error">
+            {error}
+          </p>
+          {product.category_id > 0 && !loaded && (
+            <Button variant="secondary" onClick={() => setRetry((v) => v + 1)}>
+              Повторить загрузку полей
+            </Button>
+          )}
+        </div>
+      )}
+      {busy && (
+        <Text role="status" tone="muted">
+          Загружаем данные маркетплейса…
+        </Text>
+      )}
+      {loaded && (
+        <Text role="status" size="label">
+          Обязательные характеристики: {filled} из {required.length} заполнено
+        </Text>
       )}
       {product.category_id > 0 && (
         <Text tone="muted" size="label">
           Поля со звёздочкой обязательны для этой категории.
+        </Text>
+      )}
+      {attrs.some((a) => a.complex) && (
+        <Text tone="muted" size="label">
+          Связанные характеристики заполняются одним комплектом значений.
         </Text>
       )}
       <div className="listing-fields">
@@ -139,11 +200,11 @@ export function ListingCategory({
           .filter((a) => a.required)
           .map((a) => (
             <AttributeField
-              key={a.id}
+              key={`${product.category_id}:${product.type_id}:${a.id}`}
               attribute={a}
               product={product}
               value={product.attributes[a.id] || []}
-              onChange={(v) => setAttribute(a.id, v)}
+              onChange={(v) => setAttribute(a, v)}
             />
           ))}
       </div>
@@ -155,173 +216,15 @@ export function ListingCategory({
               .filter((a) => !a.required)
               .map((a) => (
                 <AttributeField
-                  key={a.id}
+                  key={`${product.category_id}:${product.type_id}:${a.id}`}
                   attribute={a}
                   product={product}
                   value={product.attributes[a.id] || []}
-                  onChange={(v) => setAttribute(a.id, v)}
+                  onChange={(v) => setAttribute(a, v)}
                 />
               ))}
           </div>
         </details>
-      )}
-    </div>
-  );
-}
-function AttributeField({
-  attribute: a,
-  product: p,
-  value,
-  onChange,
-}: {
-  attribute: Attribute;
-  product: Product;
-  value: AttributeValue[];
-  onChange: (v: AttributeValue[]) => void;
-}) {
-  const label = `${a.name}${a.unit ? `, ${a.unit}` : ""}${a.required ? " *" : ""}`;
-  if (a.complex)
-    return (
-      <Text tone="muted">
-        {label}: составную характеристику нужно заполнить в кабинете
-        маркетплейса.
-      </Text>
-    );
-  if (a.dictionary)
-    return (
-      <DictionaryField
-        attribute={a}
-        product={p}
-        value={value}
-        onChange={onChange}
-      />
-    );
-  return (
-    <Field
-      label={label}
-      value={value.map((x) => x.value).join("; ")}
-      inputMode={a.numeric ? "decimal" : "text"}
-      hint={
-        a.multiple && !a.numeric
-          ? "Несколько значений — через точку с запятой"
-          : undefined
-      }
-      onChange={(e) =>
-        onChange(
-          e.target.value
-            ? (a.multiple && !a.numeric
-                ? e.target.value.split(";")
-                : [e.target.value]
-              ).map((v) => ({ value: v }))
-            : [],
-        )
-      }
-    />
-  );
-}
-function DictionaryField({
-  attribute: a,
-  product: p,
-  value,
-  onChange,
-}: {
-  attribute: Attribute;
-  product: Product;
-  value: AttributeValue[];
-  onChange: (v: AttributeValue[]) => void;
-}) {
-  const [query, setQuery] = useState("");
-  const [items, setItems] = useState<{ id: number; value: string }[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const search = async (next = false) => {
-    setBusy(true);
-    setError("");
-    try {
-      const d = await api<{
-        result: { id: number; value: string }[];
-        has_next?: boolean;
-      }>(
-        `/api/birla/listings/dictionary?category_id=${p.category_id}&type_id=${p.type_id}&attribute_id=${a.id}&q=${encodeURIComponent(query)}&after=${next ? items.at(-1)?.id || 0 : 0}`,
-      );
-      setItems(next ? [...items, ...d.result] : d.result);
-      setHasMore(!!d.has_next && !query);
-      if (!d.result.length) setError("Ничего не найдено. Измените запрос.");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="listing-stack listing-dictionary">
-      <div className="listing-search">
-        <Field
-          label={`${a.name}${a.required ? " *" : ""}`}
-          value={query}
-          placeholder={
-            value.length
-              ? value.map((v) => v.value).join(", ")
-              : "Найти значение"
-          }
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <Button
-          variant="secondary"
-          loading={busy}
-          aria-label={`Найти: ${a.name}`}
-          onClick={() => search()}
-        >
-          Найти
-        </Button>
-      </div>
-      {items.length > 0 && (
-        <Select
-          label={a.name}
-          value={String(value[0]?.dictionary_value_id || "")}
-          displayValue={value.map((v) => v.value).join(", ") || undefined}
-          options={items.map((x) => ({ value: String(x.id), label: x.value }))}
-          onChange={(id) => {
-            const item = items.find((x) => String(x.id) === id);
-            if (item) {
-              const v = { dictionary_value_id: item.id, value: item.value };
-              onChange(
-                a.multiple
-                  ? [
-                      ...value.filter((v) => v.dictionary_value_id !== item.id),
-                      v,
-                    ]
-                  : [v],
-              );
-            }
-          }}
-        />
-      )}
-      {value.length > 0 && (
-        <div className="listing-inline">
-          {value.map((v) => (
-            <Button
-              size="sm"
-              variant="ghost"
-              key={v.dictionary_value_id}
-              title="Убрать значение"
-              onClick={() => onChange(value.filter((x) => x !== v))}
-            >
-              {v.value} ×
-            </Button>
-          ))}
-        </div>
-      )}
-      {hasMore && (
-        <Button variant="text" loading={busy} onClick={() => search(true)}>
-          Ещё значения
-        </Button>
-      )}
-      {error && (
-        <p role="alert" className="listing-error">
-          {error}
-        </p>
       )}
     </div>
   );
