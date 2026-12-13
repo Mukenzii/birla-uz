@@ -8,6 +8,8 @@ import { dateCell, money, shortDate } from "./data";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading } from "./ui/primitives";
+import ForecastComparison, { signedMoney, signedPercent, type ForecastComparisonData } from "./forecast-comparison";
+import { forecastChartRows, type ForecastChartRow } from "./forecast-chart-data";
 import "./forecast.css";
 
 type Tone = "danger" | "warning" | "success" | "neutral";
@@ -22,6 +24,7 @@ type AiItem = { title: string; text: string; tone: Tone };
 type AiResult = { items: AiItem[]; generated_at: string; model: string };
 type Forecast = {
   generated_at: string;
+  comparison: ForecastComparisonData;
   ready: boolean;
   history: Day[];
   forecast: Point[];
@@ -33,7 +36,7 @@ type Forecast = {
   advice: Advice[];
   ai: { configured: boolean; model: string; result: AiResult | null };
 };
-type Row = { day: string; label: string; actual: number | null; forecast: number | null; band: [number, number] | null };
+type Row = ForecastChartRow & { label: string };
 
 const SHOWN = 12;
 const time = (iso: string) => iso.slice(11, 16);
@@ -96,12 +99,7 @@ export default function ForecastPage() {
 
   const rows = useMemo<Row[]>(() => {
     if (!data) return [];
-    const past = data.history.slice(0, -1); // today is still running
-    const out: Row[] = past.map((d) => ({ day: d.day, label: dateCell(d.day), actual: d.amount, forecast: null, band: null }));
-    const last = out[out.length - 1];
-    if (last) { last.forecast = last.actual; last.band = [last.actual ?? 0, last.actual ?? 0]; }
-    for (const p of data.forecast) out.push({ day: p.day, label: dateCell(p.day), actual: null, forecast: p.value, band: [p.low, p.high] });
-    return out;
+    return forecastChartRows(data).map(r => ({ ...r, label: dateCell(r.day) }));
   }, [data]);
 
   const t = data?.totals;
@@ -131,7 +129,7 @@ export default function ForecastPage() {
         </Card>
       )}
       {!data && !error && <Card className="fc-state" aria-busy="true">{translate("Загрузка…")}</Card>}
-      {data && !data.ready && <Card className="fc-state">{translate("Прогноз появится после синхронизации")}</Card>}
+      {data && !data.ready && <><Card className="fc-state">{translate("Прогноз появится после синхронизации")}</Card><ForecastComparison data={data.comparison} /></>}
 
       {data && data.ready && t && (
         <>
@@ -162,7 +160,12 @@ export default function ForecastPage() {
                       <ChartTooltip>
                         <strong>{shortDate(r.day)}</strong>
                         {r.actual !== null && <span>{translate("Факт ")}<b>{money(r.actual)}{translate(" сум")}</b></span>}
-                        {r.actual === null && r.forecast !== null && <span>{translate("Прогноз ")}<b>{money(r.forecast)}{translate(" сум")}</b></span>}
+                        {r.forecast !== null && <span>{translate("Прогноз ")}<b>{money(r.forecast)}{translate(" сум")}</b></span>}
+                        {r.difference !== null && <span>{translate("Разница")}<b>{signedMoney(r.difference)} {translate("сум")}{r.difference_pct === null ? "" : ` · ${signedPercent(r.difference_pct)}`}</b></span>}
+                        {r.generated_at && <small>{formatMessage("Прогноз от {0}", shortDate(r.generated_at.slice(0, 10)))}</small>}
+                        {r.status === "no_forecast" && <small>{translate("Прогноз не сохранялся")}</small>}
+                        {r.status === "in_progress" && <small>{translate("День ещё идёт")}</small>}
+                        {r.status === "awaiting_sync" && <small>{translate("Ждём синхронизацию")}</small>}
                         {r.actual === null && r.band && <span>{translate("Диапазон ")}<b>{compact(r.band[0])} — {compact(r.band[1])}</b></span>}
                       </ChartTooltip>
                     );
@@ -175,6 +178,8 @@ export default function ForecastPage() {
               </ComposedChart>
             </BirlaChart>
           </Card>
+
+          <ForecastComparison data={data.comparison} />
 
           <div className="ui-card-grid fc-grid">
             <Card as="section" className="fc-card">

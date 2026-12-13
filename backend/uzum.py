@@ -402,6 +402,10 @@ def run_sync(connection_id):
         telegram_bot.run_safely(telegram_bot.sync_alerts,tenant,before,fresh)
         telegram_bot.run_safely(telegram_bot.sync_state,tenant,False,was_failing=was_failing)
         from . import birla_forecast
+        try:
+            birla_forecast.capture_forecasts(tenant)
+        except Exception:
+            log.exception("Forecast history capture failed after sync")
         birla_forecast.prepare_soon(tenant)  # fresh data: have ChatGPT advice ready before the page is opened
     except RateLimited as e:
         with db() as c:

@@ -21,7 +21,7 @@ from pydantic import BaseModel
 from .analytics import stamp, today
 from .birla_ops import _check, _load, _n, resolver
 from .db import DATA, db
-from . import images
+from . import images, forecast_history
 from .security import current
 
 log = logging.getLogger("uvicorn.error")
@@ -116,8 +116,11 @@ def forecast_data(tenant, store=""):
     orders, products = rows["order"], rows["product"]
     daily = _daily(orders, start.isoformat(), end.isoformat())
     learn = [r for r in daily if r["day"] <= last]
-    amount, trend = project([r["amount"] for r in learn])
-    units, _ = project([r["units"] for r in learn])
+    # Learning ends yesterday. Include today's step to preserve real weekday alignment,
+    # then expose tomorrow onward as before.
+    amount, trend = project([r["amount"] for r in learn], HORIZON + 1, first=end)
+    units, _ = project([r["units"] for r in learn], HORIZON + 1, first=end)
+    amount, units = amount[1:], units[1:]
     for a, u in zip(amount, units):
         a["units"] = u["value"]
 
@@ -173,8 +176,13 @@ def forecast_data(tenant, store=""):
         "past_units_30": sum(r["units"] for r in past30), "trend": trend,
         "restock": sum(1 for x in skus if x["days_left"] is not None and x["days_left"] < RESTOCK_DAYS),
     }
-    return {"generated_at": stamp(), "history": daily[-SHOWN_DAYS:], "forecast": amount, "totals": totals,
-            "skus": skus, "advice": advice(skus, totals), "ready": len(learn) >= 14 and any(r["units"] for r in learn)}
+    ready = len(learn) >= 14 and any(r["units"] for r in learn)
+    generated_at = stamp()
+    if ready:
+        forecast_history.save(tenant, store, amount, end.isoformat(), generated_at)
+    return {"generated_at": generated_at, "history": daily[-SHOWN_DAYS:], "forecast": amount, "totals": totals,
+            "skus": skus, "advice": advice(skus, totals), "ready": ready,
+            "comparison": forecast_history.comparison(tenant, store, end.isoformat())}
 
 
 def advice(skus, totals):
@@ -380,3 +388,25 @@ def ai(body: AiRequest, u=Depends(current)):
     if not api_key():
         raise HTTPException(409, "ChatGPT не подключён.")
     return _localized(generate(u["tenant_id"], body.store, body.fresh), body.lang)
+
+
+def capture_forecasts(tenant):
+    """Persist forecasts even if no browser is open and ChatGPT is not configured."""
+    with db() as c:
+        stores = [r[0] for r in c.execute('SELECT id FROM stores WHERE tenant_id=?', (tenant,))]
+    for store in ['', *stores]:
+        forecast_data(tenant, store)
+
+
+def history_worker(stop):
+    # Initial capture on startup, then hourly. Successful syncs also capture immediately.
+    while not stop.is_set():
+        with db() as c:
+            tenants = [r[0] for r in c.execute("SELECT DISTINCT tenant_id FROM records WHERE kind='order'")]
+        for tenant in tenants:
+            if stop.is_set(): return
+            try:
+                capture_forecasts(tenant)
+            except Exception:
+                log.exception('Forecast history capture failed')
+        if stop.wait(3600): return
