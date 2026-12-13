@@ -4,7 +4,15 @@ import { api } from "./api";
 import { useSession } from "./session";
 import { goTo } from "./routes";
 import { Modal } from "./parts";
-import { Badge, Button, Card, Field, Heading, Text } from "./ui/primitives";
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Heading,
+  Text,
+  TextareaField,
+} from "./ui/primitives";
 import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
 import { ListingNumberField } from "./listing-number-field";
@@ -488,16 +496,13 @@ export default function ProductCreatePage() {
                   </Text>
                 </div>
               )}
-              <label className="ui-field">
-                Описание товара{product.market !== "uzum" ? " *" : ""}
-                <textarea
-                  className="ui-input listing-textarea"
-                  value={product.description}
-                  maxLength={10000}
-                  onChange={(e) => change({ description: e.target.value })}
-                  rows={5}
-                />
-              </label>
+              <TextareaField
+                label={`Описание товара${product.market !== "uzum" ? " *" : ""}`}
+                value={product.description}
+                maxLength={10000}
+                onChange={(e) => change({ description: e.target.value })}
+                rows={5}
+              />
               {product.market === "uzum" && (
                 <>
                   <Field
@@ -505,17 +510,12 @@ export default function ProductCreatePage() {
                     value={product.title_uz}
                     onChange={(e) => change({ title_uz: e.target.value })}
                   />
-                  <label className="ui-field">
-                    Описание на узбекском
-                    <textarea
-                      className="ui-input listing-textarea"
-                      rows={3}
-                      value={product.description_uz}
-                      onChange={(e) =>
-                        change({ description_uz: e.target.value })
-                      }
-                    />
-                  </label>
+                  <TextareaField
+                    label="Описание на узбекском"
+                    rows={3}
+                    value={product.description_uz}
+                    onChange={(e) => change({ description_uz: e.target.value })}
+                  />
                   <Field
                     label="Категория"
                     value={product.category_name}
@@ -531,19 +531,13 @@ export default function ProductCreatePage() {
                 Прямые HTTPS-ссылки на изображения без пароля. Первое фото
                 станет главным. До 10 фото.
               </Text>
-              <label className="ui-field">
-                Ссылки на фото — по одной в строке
-                {product.market !== "uzum" ? " *" : ""}
-                <textarea
-                  className="ui-input listing-textarea"
-                  rows={3}
-                  value={product.images.join("\n")}
-                  placeholder="https://example.com/product.jpg"
-                  onChange={(e) =>
-                    change({ images: e.target.value.split("\n") })
-                  }
-                />
-              </label>
+              <TextareaField
+                label={`Ссылки на фото — по одной в строке${product.market !== "uzum" ? " *" : ""}`}
+                rows={3}
+                value={product.images.join("\n")}
+                placeholder="https://example.com/product.jpg"
+                onChange={(e) => change({ images: e.target.value.split("\n") })}
+              />
             </Card>
             <Card className="listing-stack">
               <Heading>Упаковка и штрихкод</Heading>
@@ -678,7 +672,7 @@ export default function ProductCreatePage() {
         ) : (
           <div className="listing-drafts">
             {drafts.map((d) => (
-              <button
+              <Button
                 className="listing-draft"
                 key={d.id}
                 disabled={busy}
@@ -692,7 +686,7 @@ export default function ProductCreatePage() {
                   </small>
                 </span>
                 <Badge>{stateLabels[d.state] || d.state}</Badge>
-              </button>
+              </Button>
             ))}
           </div>
         )}

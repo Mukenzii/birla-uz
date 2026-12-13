@@ -63,13 +63,7 @@
   flex: 1;
   min-width: 0;
 }
-.listing-textarea {
-  min-height: 100px;
-  height: auto;
-  resize: vertical;
-  padding: var(--space-12);
-  line-height: var(--leading-body);
-}
+
 .listing-page .store-trigger {
   max-width: 100%;
 }

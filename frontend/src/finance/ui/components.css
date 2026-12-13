@@ -56,12 +56,30 @@ button.ui-button:disabled {
 }
 .ui-field {
   display: grid;
+  align-content: start;
   gap: var(--space-8);
   min-width: 0;
   font-size: var(--text-label);
 }
-.ui-field input {
+.ui-field .ui-input {
   width: 100%;
+}
+textarea.ui-textarea {
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: var(--stroke) solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-12) var(--space-14);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  min-height: var(--control-lg);
+  min-width: 0;
+  max-width: 100%;
+  resize: vertical;
+}
+.ui-textarea::placeholder {
+  color: var(--color-placeholder);
 }
 .ui-field-hint {
   color: var(--color-muted);

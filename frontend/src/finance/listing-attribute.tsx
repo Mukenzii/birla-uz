@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
-import { Button, Field, Text } from "./ui/primitives";
+import { Button, Field, Text, TextareaField } from "./ui/primitives";
 import { Select } from "./ui/select";
 import type { Attribute, AttributeValue, Product } from "./listing-model";
 
@@ -33,21 +33,16 @@ export function AttributeField({
     );
   if (a.multiline && !a.dictionary)
     return (
-      <label className="ui-field">
-        {label}
-        <textarea
-          className="ui-input listing-textarea"
-          required={a.required}
-          rows={3}
-          value={value.map((v) => v.value).join("; ")}
-          onChange={(e) =>
-            onChange(e.target.value ? [{ value: e.target.value }] : [])
-          }
-        />
-        {a.description && (
-          <span className="ui-field-hint">{a.description}</span>
-        )}
-      </label>
+      <TextareaField
+        label={label}
+        hint={a.description}
+        required={a.required}
+        rows={3}
+        value={value.map((v) => v.value).join("; ")}
+        onChange={(e) =>
+          onChange(e.target.value ? [{ value: e.target.value }] : [])
+        }
+      />
     );
   if (a.dictionary)
     return (

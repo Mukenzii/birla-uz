@@ -42,6 +42,57 @@ export function Input({
 }: ComponentPropsWithRef<"input">) {
   return <input {...props} className={`ui-input ${className}`} />;
 }
+export function Textarea({
+  className = "",
+  rows = 3,
+  ...props
+}: ComponentPropsWithRef<"textarea">) {
+  return (
+    <textarea
+      {...props}
+      rows={rows}
+      className={`ui-input ui-textarea ${className}`}
+    />
+  );
+}
+export function TextareaField({
+  label,
+  hint,
+  error,
+  id: providedId,
+  "aria-describedby": describedBy,
+  ...props
+}: ComponentPropsWithRef<"textarea"> & {
+  label: string;
+  hint?: string;
+  error?: string;
+}) {
+  const uid = useId(),
+    id = providedId || uid;
+  const messageId = error || hint ? `${id}-message` : undefined;
+  return (
+    <div className="ui-field">
+      <label htmlFor={id}>{translate(label)}</label>
+      <Textarea
+        {...props}
+        id={id}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={
+          [describedBy, messageId].filter(Boolean).join(" ") || undefined
+        }
+      />
+      {(error || hint) && (
+        <span
+          id={messageId}
+          className={error ? "ui-field-error" : "ui-field-hint"}
+          role={error ? "alert" : undefined}
+        >
+          {translate(error || hint)}
+        </span>
+      )}
+    </div>
+  );
+}
 export function Field({
   label,
   hint,
@@ -132,8 +183,12 @@ export function Badge({
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
   children: ReactNode;
 }) {
-  return <span className={`ui-badge ui-badge-${tone}`}>{translate(children)}</span>;
+  return (
+    <span className={`ui-badge ui-badge-${tone}`}>{translate(children)}</span>
+  );
 }
 export function ChartTooltip({ children }: { children: ReactNode }) {
-  return <ChartTooltipFrame variant="birla">{translate(children)}</ChartTooltipFrame>;
+  return (
+    <ChartTooltipFrame variant="birla">{translate(children)}</ChartTooltipFrame>
+  );
 }

@@ -8,7 +8,7 @@ Open `#/ui-kit` (or `finance.html#/ui-kit` in the full frontend). The live catal
 
 - `tokens.css`: semantic colors, spacing scale, typography sizes/weights/leading/tracking, display versus table numerals, radii, control/icon sizes, border/focus, shadows, motion, layers and disabled opacity.
 - `fonts.css`: local Onest variable font subsets and license files under `public/fonts/onest`.
-- `primitives.tsx`: Button, Input, Field, Card, Heading, Text, NumberValue, Badge and ChartTooltip.
+- `primitives.tsx`: Button, Input, Field, Textarea, TextareaField, Card, Heading, Text, NumberValue, Badge and ChartTooltip.
 - `select.tsx`, `segments.tsx`, `controls.tsx`, `dialog.tsx`: shared custom selection, calendar, checkbox, segmented controls/tabs and modal.
 - `metric-card.tsx`: equal-zone KPI card used by all six Buyouts metrics.
 - `src/icons/index.ts`: shared Jiggicons vocabulary for every app page and control. Source components are in `src/components/jiggicons`; use the `@/icons` imports. All icons default to Filled (`solid`) through `src/icons/filled.ts`, inherit their existing size/color, and keep sound off. The UI Kit includes the complete used set. Add licensed icons with `npx jiggicons add <id> --format react --dir src/components/jiggicons --variants outline,solid`. Keep the licence key in the CLI configuration, never in source or browser environment variables.

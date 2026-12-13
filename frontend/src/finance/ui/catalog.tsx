@@ -8,6 +8,7 @@ import {
   Heading,
   Text,
   Field,
+  TextareaField,
   Badge,
   NumberValue,
   ChartTooltip,
@@ -242,6 +243,9 @@ export default function UICatalog() {
             error={translate("Значение должно быть не меньше нуля")}
           />
           <Field label={translate("Недоступное поле")} value={translate("Только для чтения")} disabled />
+          <TextareaField label="Описание товара" placeholder="Расскажите о товаре" hint="Многострочное поле с теми же стилями, что и остальные поля." />
+          <TextareaField label="Описание с ошибкой" error="Добавьте описание товара" />
+          <TextareaField label="Недоступное описание" defaultValue="Только для чтения" disabled />
           <div className="ui-field">
             <span>{translate("Магазин")}</span>
             <Select
