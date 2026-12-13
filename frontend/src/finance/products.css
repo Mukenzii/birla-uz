@@ -156,7 +156,7 @@ button.prd-title.ui-button[data-variant="text"]:active {
 }
 .prd-facts b {
   font-size: var(--text-body);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .prd-chart-head {
   display: flex;
@@ -235,7 +235,7 @@ button.prd-title.ui-button[data-variant="text"]:active {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-10);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .prd-shop-name > svg {
   width: var(--icon-md);

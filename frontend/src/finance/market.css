@@ -140,7 +140,7 @@
   color: var(--color-icon-secondary);
 }
 .mk-crumbs strong {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .mk-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
