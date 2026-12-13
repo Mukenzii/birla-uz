@@ -1,3 +1,4 @@
+import { ThemePicker } from "./theme";
 import { formatMessage } from "./i18n";
 import { t as translate } from "./i18n";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -497,6 +498,10 @@ function InterfacePrefs() {
   return (
     <Section title={translate("Интерфейс")} badge={<Badge>{translate("Это устройство")}</Badge>}>
       <div className="acct-prefs">
+        <div className="acct-pref">
+          <span>{translate("Тема")}</span>
+          <ThemePicker />
+        </div>
         <div className="acct-pref">
           <span>{translate("Стартовая страница")}</span>
           <Select

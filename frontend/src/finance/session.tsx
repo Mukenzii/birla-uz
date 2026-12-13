@@ -1,3 +1,4 @@
+import { ThemePicker } from "./theme";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
@@ -222,6 +223,7 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
             {translate(error || serverError)}
           </p>
         )}
+        <ThemePicker />
       </Card>
     </div>
   );

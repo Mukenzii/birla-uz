@@ -59,12 +59,12 @@ button:disabled {
 }
 button.active,
 button.primary {
-  background: var(--brand);
-  color: var(--color-surface);
+  background: var(--color-brand-fill);
+  color: var(--color-on-brand);
 }
 button.active:hover,
 button.primary:hover {
-  background: var(--brand-strong);
+  background: var(--color-brand-hover);
 }
 button svg {
   width: 18px;
@@ -211,7 +211,7 @@ select {
   min-width: 0;
 }
 input[type="date"] {
-  color-scheme: light;
+  color-scheme: inherit;
 }
 input[type="number"] {
   appearance: textfield;
@@ -1972,8 +1972,8 @@ button.ui-button[data-variant="secondary"] > svg {
 }
 .calendar-day.chosen,
 .calendar-day.chosen:hover {
-  background: var(--brand);
-  color: var(--color-surface);
+  background: var(--color-brand-fill);
+  color: var(--color-on-brand);
 }
 .calendar-day:disabled {
   opacity: var(--opacity-disabled);
@@ -2098,4 +2098,8 @@ textarea:focus-visible,
 .search-input input:focus-visible {
   outline: none;
   box-shadow: none;
+}
+
+:root[data-theme="dark"] img[src="/brand/birla-black.svg"] {
+  filter: invert(1);
 }

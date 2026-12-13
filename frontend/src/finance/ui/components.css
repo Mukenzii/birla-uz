@@ -1,7 +1,7 @@
 /* Component contracts. Page layouts do not define component variants. */
 button.ui-button[data-variant="primary"] {
-  background: var(--color-brand);
-  color: var(--color-surface);
+  background: var(--color-brand-fill);
+  color: var(--color-on-brand);
 }
 button.ui-button[data-variant="primary"]:hover {
   background: var(--color-brand-hover);
