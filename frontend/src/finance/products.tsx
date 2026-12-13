@@ -1,3 +1,4 @@
+import { Rating } from "./ui/rating";
 import { goTo } from "./routes";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
@@ -605,7 +606,7 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
             <dt>{translate("Витрина Uzum")}</dt>
             <dd>
               <a className="prd-link" href={d.public.url} target="_blank" rel="noreferrer">
-                ★ {translate(d.public.rating ?? "—")} · {translate(num(d.public.reviews))}{translate(" отзывов")}{translate(d.public.orders != null ? formatMessage(" · {0} заказов", num(d.public.orders)) : "")} <ExternalLink />
+                {d.public.rating == null ? "—" : <Rating value={d.public.rating} />} · {translate(num(d.public.reviews))}{translate(" отзывов")}{translate(d.public.orders != null ? formatMessage(" · {0} заказов", num(d.public.orders)) : "")} <ExternalLink />
               </a>
             </dd>
           </>
@@ -762,7 +763,7 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
           <a className="prd-link" href={data.shop.url} target="_blank" rel="noreferrer">
             {translate(data.shop.title)} <ExternalLink />
           </a>
-          {data.shop.rating != null && <Badge>★ {data.shop.rating}</Badge>}
+          {data.shop.rating != null && <Badge><Rating value={data.shop.rating} /></Badge>}
           <small className="muted-cell">{translate("обновлено ")}{translate(data.shop.observed_at ? new Date(data.shop.observed_at).toLocaleString(getLocale()) : "—")}
           </small>
         </div>
@@ -934,7 +935,7 @@ function PublicDrawer({ row, onClose }: { row: PublicProduct; onClose: () => voi
               ["Цена", formatMessage("{0} сум", num(row.price))],
               ["Без скидки", row.full_price == null ? "—" : formatMessage("{0} сум", num(row.full_price))],
               ["Скидка", row.discount ? pct(row.discount) : "—"],
-              ["Рейтинг", row.rating == null ? "—" : `★ ${row.rating}`],
+              ["Рейтинг", row.rating == null ? "—" : <Rating value={row.rating} />],
               ["Отзывы", num(row.reviews ?? 0)],
               ["Заказы", num(row.orders_counter)],
               ["Остаток", row.stock == null ? "—" : formatMessage("{0} шт.", num(row.stock))],
