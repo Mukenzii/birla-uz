@@ -235,10 +235,14 @@ export default function OverviewPage() {
           </div>
           <div className="ov-inline">
             <DataStatus banner />
-            <Segments<"7" | "30" | "90"> label={translate("Период")} value={days} items={PERIODS} onChange={setDays} />
           </div>
         </div>
         <SyncBanner />
+      </Card>
+      <Card className="ui-page-filters">
+        <div className="toolbar">
+          <Segments<"7" | "30" | "90"> label={translate("Период")} value={days} items={PERIODS} onChange={setDays} />
+        </div>
       </Card>
 
       <section className="ui-metric-grid ov-metrics" aria-label={translate("Ключевые показатели")}>

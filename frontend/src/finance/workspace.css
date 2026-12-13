@@ -1,8 +1,18 @@
 .work-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  margin-block: var(--space-16);
+  container-type: inline-size;
+}
+.work-tabs .store-trigger {
+  display: none;
+}
+@container (max-width: 560px) {
+  .work-tabs .ui-segments.tabs {
+    display: none;
+  }
+  .work-tabs .store-trigger {
+    display: flex;
+    width: 100%;
+    max-width: 100%;
+  }
 }
 .work-select {
   max-width: 100%;
@@ -75,9 +85,6 @@
   .work-actions {
     max-width: none;
   }
-  .work-tabs button {
-    white-space: normal;
-  }
   .work-select {
     width: 100%;
   }
@@ -90,4 +97,18 @@
   color: var(--color-muted);
   min-width: 0;
   max-width: 100%;
+}
+
+.tool-toolbar:has(.work-month) > input.ui-input {
+  flex-basis: 12rem;
+}
+.tool-toolbar > select.work-select {
+  flex: 0 1 auto;
+}
+@media (max-width: 560px) {
+  .tool-toolbar:has(.work-month) > :is(.work-month, .ui-button, input.ui-input) {
+    width: 100%;
+    flex-basis: 100%;
+    max-width: none;
+  }
 }

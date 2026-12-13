@@ -96,3 +96,9 @@
   justify-self: start;
   align-self: start;
 }
+.ui-page-filters > :is(.tool-toolbar, .cmp-search):first-child {
+  margin-top: 0;
+}
+.ui-page-filters > .tool-toolbar:last-child {
+  margin-bottom: 0;
+}

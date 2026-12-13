@@ -31,6 +31,8 @@ export default function DeadStockPage() {
   }
   return <div className="ui-page tool-page">
     <Card className="page-heading"><div className="heading-row"><div><Heading level={1}>{t('Неликвиды')}</Heading><p>{t('Найдите товары, в которых задержались деньги.')}</p></div><Button variant="primary" disabled={!filtered.length} onClick={download}>{t('Скачать Excel')}</Button></div><DataStatus banner />
+    </Card>
+    <Card className="ui-page-filters">
       <div className="tool-toolbar"><Segments label="Период" value={days} items={ [['30','30 дней'],['60','60 дней'],['90','90 дней']] } onChange={v => {setDays(v);setPage(0);}}/><StoreSelect value={shop} onChange={v => {setShop(v);setPage(0);}}/></div>
       {state.data && <p className="tool-muted">{state.data.since} — {state.data.to} · {t('Считаем выкупленные товары по дате заказа.')}</p>}
     </Card>
@@ -38,7 +40,7 @@ export default function DeadStockPage() {
     {exportError && <p role="alert">{t(exportError)}</p>}
     {state.data && <>
       {(!state.data.orders_from || state.data.orders_from > state.data.since) && <Card><p>{t('История продаж может быть неполной. Проверьте период синхронизации перед решением о закупке.')}</p></Card>}
-      <div className="tool-metrics"><MetricCard name="Товаров с остатком" value={number(rows.length)} note={`${number(rows.reduce((s,r)=>s+r.stock,0))} ${t('шт.')}`}/><MetricCard name="Замороженный капитал" value={unknown === rows.length && rows.length ? '—' : number(capital)} unit="сум" note={unknown ? `${t('Без себестоимости')}: ${unknown} SKU` : 'Остаток × себестоимость'}/><MetricCard name="Хранение в день" value={number(rows.reduce((s,r)=>s+(r.storage || 0),0))} unit="сум" note={missingStorage ? 'Известная часть: не все ставки загружены' : 'По данным Uzum'}/></div>
+      <div className="ui-metric-grid ui-metric-grid--three"><MetricCard name="Товаров с остатком" value={number(rows.length)} note={`${number(rows.reduce((s,r)=>s+r.stock,0))} ${t('шт.')}`}/><MetricCard name="Замороженный капитал" value={unknown === rows.length && rows.length ? '—' : number(capital)} unit="сум" note={unknown ? `${t('Без себестоимости')}: ${unknown} SKU` : 'Остаток × себестоимость'}/><MetricCard name="Хранение в день" value={number(rows.reduce((s,r)=>s+(r.storage || 0),0))} unit="сум" note={missingStorage ? 'Известная часть: не все ставки загружены' : 'По данным Uzum'}/></div>
       <Card><div className="tool-toolbar"><Segments label="Товары" value={filter} items={ [['unsold','Без продаж'],['c','Группа C']] } onChange={v => {setFilter(v);setPage(0);}}/><Input type="search" aria-label={t('Поиск по названию или SKU')} placeholder={t('Поиск по названию или SKU')} value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/></div>
         <p className="tool-muted">{t(filter === 'unsold' ? 'Есть остаток, но нет выкупов за выбранный период.' : 'Товары с небольшим вкладом в выручку и положительным остатком.')}</p>
         {!filtered.length ? <p className="tool-empty">{t('По выбранным условиям товаров нет.')}</p> : <div className="tool-scroll"><table className="tool-table"><thead><tr>{['Товар','ABC','Остаток','Продано за период','Замороженный капитал','Хранение в день'].map(x=><th key={x}>{t(x)}</th>)}</tr></thead><tbody>{filtered.slice(current*20,current*20+20).map(r=><tr key={r.sku}><td><strong>{r.title}</strong><small>{r.store} · {r.sku}</small></td><td><Badge>{r.group}</Badge></td><td>{number(r.stock)}</td><td>{number(r.sold)}</td><td>{cash(r.capital)}</td><td>{cash(r.storage)}</td></tr>)}</tbody></table></div>}

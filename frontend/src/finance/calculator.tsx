@@ -158,17 +158,19 @@ export default function CalculatorPage() {
             <Heading level={1}>{translate("Калькулятор")}</Heading>
             <p>{translate("Юнит-экономика товара на Uzum · расчёт на 1 выкупленную единицу")}</p>
           </div>
-          <div className="calc-heading-actions">
-            <Segments<Mode> label={translate("Режим")} value={form.mode}
-              items={[["new", "Новый товар"], ["own", "Мой товар"]]}
-              onChange={(mode) => mode !== form.mode && setForm({
-                ...EMPTY, mode,
-                taxPct: form.taxPct, adsPct: form.adsPct, returnCost: form.returnCost, other: form.other,
-                quantity: form.quantity, targetMarginPct: form.targetMarginPct,
-              })} />
-            {form.mode === "new" && <Button variant="secondary" size="md" className="calc-head-button" onClick={() => update({ ...EMPTY, ...EXAMPLE, filled: [] })}>{translate("Пример")}</Button>}
-            <Button variant="secondary" size="md" className="calc-head-button" onClick={() => setForm({ ...EMPTY, mode: form.mode })}>{translate("Сбросить")}</Button>
-          </div>
+        </div>
+      </Card>
+      <Card className="ui-page-filters">
+        <div className="calc-heading-actions">
+          <Segments<Mode> label={translate("Режим")} value={form.mode}
+            items={[["new", "Новый товар"], ["own", "Мой товар"]]}
+            onChange={(mode) => mode !== form.mode && setForm({
+              ...EMPTY, mode,
+              taxPct: form.taxPct, adsPct: form.adsPct, returnCost: form.returnCost, other: form.other,
+              quantity: form.quantity, targetMarginPct: form.targetMarginPct,
+            })} />
+          {form.mode === "new" && <Button variant="secondary" size="md" className="calc-head-button" onClick={() => update({ ...EMPTY, ...EXAMPLE, filled: [] })}>{translate("Пример")}</Button>}
+          <Button variant="secondary" size="md" className="calc-head-button" onClick={() => setForm({ ...EMPTY, mode: form.mode })}>{translate("Сбросить")}</Button>
         </div>
       </Card>
 

@@ -86,6 +86,10 @@ export default function ReturnsPage() {
             <Heading level={1}>{translate("Возвраты")}</Heading>
             {data && <p>{day(data.since)} — {day(data.today)}</p>}
           </div>
+        </div>
+      </Card>
+      <Card className="ui-page-filters">
+        <div className="toolbar">
           <Segments<Period> label={translate("Период")} value={period} items={PERIODS} onChange={(v) => { setPeriod(v); setPage(0); }} />
         </div>
       </Card>
