@@ -346,9 +346,6 @@ button.ui-button:disabled {
   stroke-linejoin: round;
   opacity: 0;
 }
-.ui-checkbox input:enabled:not(:checked):hover + span {
-  border-color: var(--color-brand);
-}
 .ui-checkbox input:checked + span {
   background: var(--color-brand-fill);
   border-color: var(--color-brand-fill);
@@ -371,6 +368,6 @@ button.ui-button:disabled {
 .ui-rating > svg {
   width: 1em;
   height: 1em;
-  color: currentColor;
+  color: var(--color-icon-secondary);
   flex: none;
 }
