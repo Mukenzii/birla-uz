@@ -289,3 +289,21 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+.cmp-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+.cmp-mine-label {
+  color: var(--muted);
+  margin-right: var(--space-4);
+}
+.cmp-mine-chip {
+  border: 1px solid var(--stroke);
+}
+.cmp-mine-chip.active {
+  border-color: var(--brand);
+  color: var(--brand);
+}

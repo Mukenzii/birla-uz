@@ -91,7 +91,17 @@ def call(method, wait=15, **params):
     if not secret:
         return False, "no token"
     try:
-        body = httpx.post(f"{API}/bot{secret}/{method}", json=params, timeout=wait).json()
+        # Connection failures happen before Telegram receives the request, so retrying
+        # them is safe. Do not retry read/write failures: a message may already be sent.
+        for attempt in range(4):
+            try:
+                body = httpx.post(f"{API}/bot{secret}/{method}", json=params,
+                                  timeout=httpx.Timeout(wait, connect=5)).json()
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if attempt == 3:
+                    raise
+                time.sleep(2 ** attempt)
     except (httpx.HTTPError, ValueError) as e:
         log.warning("Telegram %s failed: %s", method, type(e).__name__)
         return False, type(e).__name__
@@ -162,12 +172,13 @@ def prefs_of(link):
     return out
 
 
-def save_prefs(c, tenant, user, values):
-    link = c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=?", (tenant, user)).fetchone()
+def save_prefs(c, tenant, user, chat_id, values):
+    """Switches belong to one Telegram chat of one login: every person sharing an account keeps their own."""
+    link = c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=? AND chat_id=?", (tenant, user, chat_id)).fetchone()
     prefs = {**prefs_of(link), **{k: bool(v) for k, v in values.items() if k in PREFS or k == "quiet"}}
     extra = {k: v for k, v in prefs.items() if k not in LEGACY}
-    c.execute("UPDATE telegram_links SET orders=?,statuses=?,stock=?,sync=?,settings=? WHERE tenant_id=? AND user_id=?",
-              (*(int(prefs[k]) for k in LEGACY), json.dumps(extra), tenant, user))
+    c.execute("UPDATE telegram_links SET orders=?,statuses=?,stock=?,sync=?,settings=? WHERE tenant_id=? AND user_id=? AND chat_id=?",
+              (*(int(prefs[k]) for k in LEGACY), json.dumps(extra), tenant, user, chat_id))
     return prefs
 
 
@@ -181,10 +192,11 @@ def recipients(tenant, kind):
     assert kind in PREFS
     with db() as c:
         links = c.execute("SELECT * FROM telegram_links WHERE tenant_id=?", (tenant,)).fetchall()
-    out = []
+    out, seen = [], set()
     for link in links:
         prefs = prefs_of(link)
-        if prefs[kind]:
+        if prefs[kind] and link["chat_id"] not in seen:  # a chat linked through two logins gets one copy
+            seen.add(link["chat_id"])
             out.append((link["chat_id"], prefs["quiet"]))
     return out
 
@@ -501,7 +513,7 @@ def link_chat(chat, sender, code):
         else:
             ok = True
             c.execute("""INSERT INTO telegram_links(tenant_id,user_id,chat_id,chat_name,linked_at) VALUES(?,?,?,?,?)
-                         ON CONFLICT(tenant_id,user_id) DO UPDATE SET chat_id=excluded.chat_id,chat_name=excluded.chat_name,linked_at=excluded.linked_at""",
+                         ON CONFLICT(tenant_id,user_id,chat_id) DO UPDATE SET chat_name=excluded.chat_name,linked_at=excluded.linked_at""",
                       (row["tenant_id"], row["user_id"], chat["id"], name[:120], stamp()))
             workspace = c.execute("SELECT name FROM tenants WHERE id=?", (row["tenant_id"],)).fetchone()[0]
             c.execute("INSERT INTO audit(tenant_id,actor,action,at) SELECT ?,email,'Telegram подключён',? FROM users WHERE id=?",
@@ -543,7 +555,7 @@ def toggle_pref(query):
         return call("answerCallbackQuery", callback_query_id=query.get("id"))
     with db() as c:
         for link in c.execute("SELECT tenant_id,user_id FROM telegram_links WHERE chat_id=?", (chat_id,)).fetchall():
-            new = save_prefs(c, link["tenant_id"], link["user_id"], {key: not prefs[key]})
+            new = save_prefs(c, link["tenant_id"], link["user_id"], chat_id, {key: not prefs[key]})
     call("editMessageReplyMarkup", chat_id=chat_id, message_id=message.get("message_id"), reply_markup=settings_markup(new))
     call("answerCallbackQuery", callback_query_id=query.get("id"), text="Включено" if new[key] else "Выключено")
 
@@ -629,18 +641,32 @@ def poller(stop):
 
 
 # ------------------------------------------------------------------ settings API
-def link_of(u):
+# One Birla login can be shared by several people: each connects their own Telegram and keeps their own switches.
+def links_of(u):
     with db() as c:
-        return c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=?", (u["tenant_id"], u["user_id"])).fetchone()
+        return c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=? ORDER BY linked_at",
+                         (u["tenant_id"], u["user_id"])).fetchall()
+
+
+def link_of(u, chat=None):
+    """The chosen chat of this login, or its first one when none is named."""
+    links = links_of(u)
+    if chat is not None:
+        links = [l for l in links if str(l["chat_id"]) == str(chat)]
+    return links[0] if links else None
 
 
 @router.get("")
 def status(u=Depends(current)):
-    link = link_of(u)
-    prefs = prefs_of(link) if link else {**{k: True for k in PREFS}, "quiet": True}
-    return {"configured": bool(token()), "bot": bot_username(), "linked": bool(link),
-            "chat": link["chat_name"] if link else None, "linked_at": link["linked_at"] if link else None,
-            "prefs": {k: prefs[k] for k in PREFS}, "quiet": prefs["quiet"],
+    links = links_of(u)
+    chats = []
+    for l in links:
+        prefs = prefs_of(l)
+        chats.append({"id": str(l["chat_id"]), "name": l["chat_name"], "linked_at": l["linked_at"],
+                      "prefs": {k: prefs[k] for k in PREFS}, "quiet": prefs["quiet"]})
+    first = chats[0] if chats else {"name": None, "linked_at": None, "prefs": {k: True for k in PREFS}, "quiet": True}
+    return {"configured": bool(token()), "bot": bot_username(), "linked": bool(chats), "chats": chats,
+            "chat": first["name"], "linked_at": first["linked_at"], "prefs": first["prefs"], "quiet": first["quiet"],
             "kinds": [{"key": k, "group": g, "label": label} for k, g, label in KINDS],
             "groups": [{"key": k, "label": label} for k, label in GROUPS], "quiet_label": QUIET_LABEL}
 
@@ -653,28 +679,29 @@ def make_link(u=Depends(current)):
     if not name:
         raise HTTPException(502, "Telegram недоступен.")
     code = secrets.token_urlsafe(18)
-    with db() as c:
-        c.execute("DELETE FROM telegram_codes WHERE expires<? OR (tenant_id=? AND user_id=?)", (time.time(), u["tenant_id"], u["user_id"]))
+    with db() as c:  # several people on one login may connect at once: older codes stay valid until they expire
+        c.execute("DELETE FROM telegram_codes WHERE expires<?", (time.time(),))
         c.execute("INSERT INTO telegram_codes VALUES(?,?,?,?)", (code, u["tenant_id"], u["user_id"], time.time() + CODE_TTL))
     return {"url": f"https://t.me/{name}?start={code}", "bot": name, "expires_in": CODE_TTL}
 
 
 @router.patch("/prefs")
-def set_prefs(body: dict[str, bool], u=Depends(current)):
-    if not link_of(u):
+def set_prefs(body: dict[str, bool], chat: str | None = None, u=Depends(current)):
+    link = link_of(u, chat)
+    if not link:
         raise HTTPException(409, "Telegram не подключён.")
     unknown = [k for k in body if k not in PREFS and k != "quiet"]
     if unknown:
         raise HTTPException(422, "Неизвестный тип уведомления.")
     if body:
         with db() as c:
-            save_prefs(c, u["tenant_id"], u["user_id"], body)
+            save_prefs(c, u["tenant_id"], u["user_id"], link["chat_id"], body)
     return status(u)
 
 
 @router.post("/test")
-def test_message(u=Depends(current)):
-    link = link_of(u)
+def test_message(chat: str | None = None, u=Depends(current)):
+    link = link_of(u, chat)
     if not link:
         raise HTTPException(409, "Telegram не подключён.")
     if not send(link["chat_id"], "🔔 Тестовое уведомление Birla. Всё работает.\n\n" + today_text(u["tenant_id"])):
@@ -683,11 +710,13 @@ def test_message(u=Depends(current)):
 
 
 @router.delete("")
-def unlink(u=Depends(current)):
-    link = link_of(u)
-    if link:
-        with db() as c:
-            c.execute("DELETE FROM telegram_links WHERE tenant_id=? AND user_id=?", (u["tenant_id"], u["user_id"]))
+def unlink(chat: str | None = None, u=Depends(current)):
+    """Disconnect one Telegram chat (or, with no chat named, every chat of this login)."""
+    links = [l for l in links_of(u) if chat is None or str(l["chat_id"]) == str(chat)]
+    with db() as c:
+        for link in links:
+            c.execute("DELETE FROM telegram_links WHERE tenant_id=? AND user_id=? AND chat_id=?", (u["tenant_id"], u["user_id"], link["chat_id"]))
             c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)", (u["tenant_id"], u["email"], "Telegram отключён", stamp()))
+    for link in links:
         send(link["chat_id"], "Уведомления Birla отключены.")
     return status(u)

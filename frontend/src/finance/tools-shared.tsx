@@ -1,0 +1,36 @@
+import { useEffect, useState } from 'react';
+import { api } from './api';
+import { useSession } from './session';
+import { Button, Card, Heading } from './ui/primitives';
+import { t } from './i18n';
+import { getLocale } from './locale';
+import { downloadXlsx, tableSheet } from './xlsx';
+import './tools.css';
+
+export function useToolData<T>(path: string) {
+  const { mode } = useSession();
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setData(null); setError(''); setLoading(true);
+    if (mode === 'demo') { setLoading(false); return; }
+    api<T>(path).then(d => alive && setData(d)).catch(e => alive && setError(e.message)).finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, [path, tick, mode]);
+  return { data, error, loading, reload: () => setTick(v => v + 1), demo: mode === 'demo' };
+}
+export function ToolState({ loading, error, demo, reload }: { loading: boolean; error: string; demo: boolean; reload: () => void }) {
+  return loading ? <Card aria-busy="true"><p role="status">{t('Загрузка данных…')}</p></Card> : error ? <Card><p role="alert">{t(error)}</p><Button onClick={reload}>{t('Повторить')}</Button></Card> : demo ? <Card><Heading level={2}>{t('Подключите магазин')}</Heading><p>{t('Этот раздел работает с данными вашего магазина после входа.')}</p></Card> : null;
+}
+export const number = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 0}).format(value);
+export const cash = (value: number | null | undefined) => value == null ? '—' : `${number(value)} ${t('сум')}`;
+export function exportTable(name: string, head: string[], rows: (string | number | null)[][]) {
+  downloadXlsx([tableSheet({name: 'Report', title: name, head: head.map(t), rows})], `birla-${name}.xlsx`);
+}
+export function Pager({page, total, onChange}: {page: number; total: number; onChange: (page: number) => void}) {
+  const pages = Math.max(1, Math.ceil(total / 20));
+  return <div className="tool-pager"><span>{page + 1} / {pages}</span><Button disabled={!page} onClick={() => onChange(page - 1)}>{t('Назад')}</Button><Button disabled={page + 1 >= pages} onClick={() => onChange(page + 1)}>{t('Вперёд')}</Button></div>;
+}

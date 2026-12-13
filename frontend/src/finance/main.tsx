@@ -88,7 +88,13 @@ import PublicFinance from "./public-finance";
 import { ROUTES, pageFromLocation, pathFor, type Page } from "./routes";
 import OverviewPage from "./overview";
 import AnalyticsPage from "./analytics";
+import ABCPage from "./abc";
+import GrowthPage from "./growth";
+import DeadStockPage from "./dead-stock";
+import LossesPage from "./losses";
+import ReviewsPage from "./reviews";
 import ProductsPage from "./products";
+import ProductCreatePage from "./product-create";
 import StoresPage from "./stores";
 import TeamPage from "./team";
 import SettingsPage from "./settings";
@@ -108,12 +114,21 @@ const pageTitles: Record<Page, string> = Object.fromEntries(
   ROUTES.map((r) => [r.page, r.title]),
 ) as Record<Page, string>;
 const NAV_ICONS: Record<Page, typeof Wallet> = {
+  research: Globe,
+  growth: Wand,
+  supply: Truck,
+  planner: Calculator,
   overview: LayoutDashboard,
   analytics: ChartNoAxesCombined,
+  abc: Layers,
+  "dead-stock": Package,
+  losses: Undo2,
+  reviews: Users,
   finance: Wallet,
   buyouts: ShoppingBag,
   competitors: Swords,
   products: Package,
+  "product-create": Package,
   calculator: Calculator,
   forecast: Wand,
   fbs: Truck,
@@ -439,6 +454,16 @@ function App() {
           <OverviewPage />
         ) : page === "analytics" ? (
           <AnalyticsPage />
+        ) : page === "abc" ? (
+          <ABCPage />
+        ) : ["research", "growth", "supply", "planner"].includes(page) ? (
+          <GrowthPage key={page} section={page as "research" | "growth" | "supply" | "planner"} />
+        ) : page === "dead-stock" ? (
+          <DeadStockPage />
+        ) : page === "losses" ? (
+          <LossesPage />
+        ) : page === "reviews" ? (
+          <ReviewsPage />
         ) : page === "calculator" ? (
           <CalculatorPage />
         ) : page === "forecast" ? (
@@ -455,6 +480,8 @@ function App() {
           <MarketShopsPage />
         ) : page === "compare" ? (
           <ComparePage />
+        ) : page === "product-create" ? (
+          <ProductCreatePage />
         ) : page === "products" ? (
           <ProductsPage />
         ) : page === "stores" ? (

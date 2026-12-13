@@ -1,10 +1,19 @@
 // Birla pages and their real addresses. The sidebar, titles and history routing read from here.
 export type Page =
+  | "research"
+  | "growth"
+  | "supply"
+  | "planner"
   | "overview"
   | "analytics"
+  | "abc"
+  | "dead-stock"
+  | "losses"
+  | "reviews"
   | "finance"
   | "buyouts"
   | "competitors"
+  | "product-create"
   | "products"
   | "returns"
   | "warehouse"
@@ -25,15 +34,24 @@ export type Route = { page: Page; path: string; title: string; nav: boolean; div
 export const ROUTES: Route[] = [
   { page: "overview", path: "/overview", title: "Обзор", nav: true, section: "Мой магазин" },
   { page: "analytics", path: "/analytics", title: "Аналитика", nav: true },
+  { page: "abc", path: "/abc", title: "ABC-анализ", nav: true },
   { page: "finance", path: "/finance", title: "Финансы", nav: true },
   { page: "buyouts", path: "/buyouts", title: "Выкупы и прибыль", nav: true },
+  { page: "product-create", path: "/products/new", title: "Добавить товар", nav: false },
   { page: "products", path: "/products", title: "Товары", nav: true },
+  { page: "dead-stock", path: "/dead-stock", title: "Неликвиды", nav: true },
+  { page: "reviews", path: "/reviews", title: "Отзывы и ответы", nav: true },
   { page: "calculator", path: "/calculator", title: "Калькулятор", nav: true },
+  { page: "growth", path: "/growth", title: "Рост магазина", nav: true },
+  { page: "planner", path: "/planner", title: "Бизнес-план", nav: true },
   { page: "forecast", path: "/forecast", title: "Прогноз и советы", nav: true, section: "AI-прогноз" },
-  { page: "fbs", path: "/fbs", title: "FBS/DBS заказы", nav: true, section: "Склад и логистика" },
+  { page: "supply", path: "/supply", title: "Закупки и поставки", nav: true, section: "Склад и логистика" },
+  { page: "fbs", path: "/fbs", title: "FBS/DBS заказы", nav: true },
   { page: "returns", path: "/returns", title: "Возвраты", nav: true },
+  { page: "losses", path: "/losses", title: "Потери и компенсации", nav: true },
   { page: "warehouse", path: "/warehouse", title: "ВГХ и хранение", nav: true },
-  { page: "market", path: "/market", title: "Категории", nav: true, section: "Рынок Uzum" },
+  { page: "research", path: "/research", title: "Исследование рынка", nav: true, section: "Рынок Uzum" },
+  { page: "market", path: "/market", title: "Категории", nav: true },
   { page: "market-shops", path: "/market/shops", title: "Магазины рынка", nav: true },
   { page: "competitors", path: "/competitors", title: "Конкуренты", nav: true },
   { page: "compare", path: "/compare", title: "Сравнение товаров", nav: true },

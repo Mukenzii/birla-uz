@@ -1,6 +1,7 @@
 import json, logging, time
 import httpx, pytest
 from backend import telegram_bot as tg
+from backend.telegram_bot import call as telegram_call
 from backend.db import db
 from backend.analytics import today
 from backend.security import cipher
@@ -72,6 +73,53 @@ def test_prefs_test_message_and_unlink(client, owner, bot):
     assert "Тестовое" in texts(bot)[-1]
     assert client.delete("/api/birla/telegram").json()["linked"] is False
     assert "отключены" in texts(bot)[-1]
+
+
+def test_several_people_on_one_login_each_connect_their_own_telegram(client, owner, bot):
+    """A shared login: connecting a second Telegram adds it instead of replacing the first."""
+    first = client.post("/api/birla/telegram/link").json()["url"].split("start=")[1]
+    second = client.post("/api/birla/telegram/link").json()["url"].split("start=")[1]   # both codes stay valid
+    start(first, chat=555, username="ali")
+    start(second, chat=777, username="vali")
+    s = client.get("/api/birla/telegram").json()
+    assert s["linked"] and [c["id"] for c in s["chats"]] == ["555", "777"]
+    assert {c["name"] for c in s["chats"]} == {"Ali (@ali)", "Ali (@vali)"}
+    # Each person's switches are their own, from the site ...
+    s = client.patch("/api/birla/telegram/prefs?chat=777", json={"orders": False}).json()
+    byid = {c["id"]: c for c in s["chats"]}
+    assert byid["777"]["prefs"]["orders"] is False and byid["555"]["prefs"]["orders"] is True
+    # ... and from the bot's /settings buttons.
+    tg.handle({"update_id": 2, "callback_query": {"id": "q", "data": "pref:stock",
+                                                  "message": {"chat": {"id": 555}, "message_id": 9}}})
+    byid = {c["id"]: c for c in client.get("/api/birla/telegram").json()["chats"]}
+    assert byid["555"]["prefs"]["stock"] is False and byid["777"]["prefs"]["stock"] is True
+    # Alerts go to whoever wants them; a test message goes to the chosen chat.
+    assert [c for c, _ in tg.recipients(owner["tenant_id"], "orders")] == [555]
+    bot.clear()
+    assert client.post("/api/birla/telegram/test?chat=777").status_code == 200
+    assert texts(bot, 777) and not texts(bot, 555)
+    # Disconnecting one person leaves the other connected.
+    s = client.delete("/api/birla/telegram?chat=555").json()
+    assert s["linked"] and [c["id"] for c in s["chats"]] == ["777"]
+
+
+def test_old_one_chat_table_is_migrated_with_its_links(tmp_path, monkeypatch):
+    import sqlite3
+    from backend import db as dbm
+    path = tmp_path / "old.sqlite3"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,chat_name TEXT,"
+                "linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,stock INTEGER NOT NULL "
+                "DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(tenant_id,user_id))")
+    con.execute("INSERT INTO telegram_links(tenant_id,user_id,chat_id,chat_name,linked_at,stock) VALUES('t','u',5,'Ali','x',0)")
+    con.commit(); con.close()
+    monkeypatch.setattr(dbm, "DB", path)
+    dbm.init()
+    con = sqlite3.connect(path)
+    pk = [r[1] for r in sorted(con.execute("PRAGMA table_info(telegram_links)"), key=lambda r: r[5]) if r[5]]
+    assert pk == ["tenant_id", "user_id", "chat_id"]
+    assert con.execute("SELECT chat_id,chat_name,stock FROM telegram_links").fetchall() == [(5, "Ali", 0)]
+    con.execute("INSERT INTO telegram_links(tenant_id,user_id,chat_id,linked_at) VALUES('t','u',6,'y')")   # a second chat fits
 
 
 def order(i, status="PROCESSING", returned=0, price=50000, day=None, sku="1:1", qty=1):
@@ -168,3 +216,34 @@ def test_token_never_logged(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
         assert tg.call("getMe") == (False, "ConnectError")
     assert "SECRET-TOKEN" not in caplog.text
+
+
+def test_a_dropped_connection_is_retried_once(monkeypatch):
+    calls = []
+    def post(url, json=None, timeout=None):
+        calls.append(url)
+        if len(calls) == 1:
+            raise httpx.ConnectError("dropped")
+        return httpx.Response(200, json={"ok": True, "result": {"message_id": 1}})
+    monkeypatch.setattr(tg, "token", lambda: "123:fake")
+    monkeypatch.setattr(tg.httpx, "post", post)
+    monkeypatch.setattr(tg.time, "sleep", lambda s: None)
+    assert tg.call("sendMessage", chat_id=1, text="x") == (True, {"message_id": 1}) and len(calls) == 2
+
+
+def test_today_reply_survives_repeated_connection_failures(client, owner, bot, monkeypatch):
+    link(client, bot)
+    attempts = []
+    monkeypatch.setattr(tg, 'token', lambda: 'fake-token')
+    monkeypatch.setattr(tg.time, 'sleep', lambda _: None)
+    def post(url, **kwargs):
+        attempts.append(kwargs['json'])
+        if len(attempts) < 4:
+            raise httpx.ConnectError('connection reset')
+        return httpx.Response(200, json={'ok': True, 'result': {'message_id': 1}})
+    monkeypatch.setattr(tg.httpx, 'post', post)
+    monkeypatch.setattr(tg, 'call', telegram_call)
+    tg.handle({'message': {'chat': {'id': 555, 'type': 'private'}, 'text': tg.BUTTON_TODAY}})
+    assert len(attempts) == 4
+    assert 'Сегодня' in attempts[-1]['text']
+    assert all(p == attempts[0] for p in attempts)

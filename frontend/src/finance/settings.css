@@ -212,3 +212,11 @@
   text-align: left;
   white-space: normal;
 }
+.acct-tg-chat {
+  padding-bottom: var(--space-16);
+  margin-bottom: var(--space-16);
+  border-bottom: 1px solid var(--stroke);
+}
+.acct-tg-name {
+  font-weight: 600;
+}

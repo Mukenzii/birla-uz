@@ -1,0 +1,841 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Plus, ChevronLeft, ExternalLink } from "@/icons";
+import { api } from "./api";
+import { useSession } from "./session";
+import { goTo } from "./routes";
+import { Modal } from "./parts";
+import { Badge, Button, Card, Field, Heading, Text } from "./ui/primitives";
+import { Select } from "./ui/select";
+import { Segments } from "./ui/segments";
+import { ListingCategory } from "./listing-category";
+import {
+  cabinet,
+  editable,
+  emptyProduct,
+  marketNames,
+  stateLabels,
+  type Connection,
+  type Draft,
+  type Market,
+  type Product,
+} from "./listing-model";
+import { downloadXlsx, tableSheet } from "./xlsx";
+import "./product-create.css";
+
+export default function ProductCreatePage() {
+  const session = useSession();
+  const live = session.mode === "live";
+  const allowed = live && session.user?.role !== "analyst";
+  const owner = session.user?.role === "owner";
+  const [connections, setConnections] = useState<Connection[]>([]);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [product, setProduct] = useState<Product>(() => emptyProduct());
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(live);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [review, setReview] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [pendingOpen, setPendingOpen] = useState<Draft | "new" | "back" | null>(
+    null,
+  );
+  const slots = useRef<
+    Partial<
+      Record<Market, { product: Product; draft: Draft | null; dirty: boolean }>
+    >
+  >({});
+  useEffect(() => {
+    if (
+      !live ||
+      busy ||
+      dirty ||
+      !draft ||
+      ["draft", "rejected", "created"].includes(draft.state)
+    )
+      return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      api<Draft[]>("/api/birla/listings")
+        .then((rows) => {
+          if (!active) return;
+          setDrafts(rows);
+          const current = rows.find((x) => x.id === draft.id);
+          if (current) setDraft(current);
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [live, busy, dirty, draft?.id, draft?.state]);
+  const connection = connections.find((c) => c.market === product.market);
+  const connected = !!connection?.connected;
+  const canEdit = allowed && editable(draft);
+  const refresh = useCallback(async () => {
+    if (!live) return;
+    const [cs, ds] = await Promise.all([
+      api<Connection[]>("/api/birla/listings/connections"),
+      api<Draft[]>("/api/birla/listings"),
+    ]);
+    setConnections(cs);
+    setDrafts(ds);
+  }, [live]);
+  useEffect(() => {
+    refresh()
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [refresh]);
+  useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      if (dirty) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", before);
+    return () => window.removeEventListener("beforeunload", before);
+  }, [dirty]);
+  const change = (patch: Partial<Product>) => {
+    setProduct((p) => ({ ...p, ...patch }));
+    setDirty(true);
+    setNotice("");
+  };
+  const selectMarket = (market: Market) => {
+    if (busy) return;
+    slots.current[product.market] = { product, draft, dirty };
+    const cached = slots.current[market];
+    setProduct(cached?.product || emptyProduct(market));
+    setDraft(cached?.draft || null);
+    setDirty(cached?.dirty || false);
+    setError("");
+    setNotice("");
+  };
+  const apply = (d: Draft) => {
+    setDraft(d);
+    setProduct({ ...d.product, revision: d.revision });
+    setDirty(false);
+    setDrafts((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
+  };
+  const save = async () => {
+    const p = {
+      ...product,
+      images: product.images.map((x) => x.trim()).filter(Boolean),
+      connection_id: product.connection_id || connection?.accounts[0]?.id || "",
+      revision: draft?.revision || 0,
+    };
+    const d = await api<Draft>(
+      `/api/birla/listings${draft ? `/${draft.id}` : ""}`,
+      { method: draft ? "PUT" : "POST", body: p },
+    );
+    apply(d);
+    return d;
+  };
+  const saveClick = async (thenReview = false) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await save();
+      if (thenReview) setReview(true);
+      else setNotice("Черновик сохранён. Можно вернуться к нему позже.");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = async () => {
+    if (!draft) return;
+    setBusy(true);
+    setError("");
+    try {
+      apply(
+        await api<Draft>(`/api/birla/listings/${draft.id}/submit`, {
+          method: "POST",
+          body: { revision: draft.revision },
+        }),
+      );
+      setReview(false);
+    } catch (e) {
+      setError((e as Error).message);
+      setReview(false);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const check = async () => {
+    if (!draft) return;
+    setBusy(true);
+    setError("");
+    try {
+      apply(
+        await api<Draft>(`/api/birla/listings/${draft.id}/check`, {
+          method: "POST",
+        }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openDraft = (d: Draft | "new" | "back") => {
+    if (d === "back") {
+      goTo("products");
+      return;
+    }
+    if (d === "new") {
+      setProduct(emptyProduct(product.market));
+      setDraft(null);
+      setDirty(false);
+    } else apply(d);
+    setError("");
+    setNotice("");
+    setPendingOpen(null);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  };
+  const exportDraft = () => {
+    const fields = [
+      ["Маркетплейс", marketNames[product.market]],
+      ["Название", product.title],
+      ["Название на узбекском", product.title_uz],
+      ["Артикул", product.offer_id],
+      ["Описание", product.description],
+      ["Описание на узбекском", product.description_uz],
+      ["Бренд", product.brand],
+      ["Категория", product.category_name],
+      ["Цена", product.price],
+      ["Валюта", product.currency],
+      ["Штрихкод", product.barcode],
+      ["Вес, г", product.weight],
+      ["Длина, см", product.length],
+      ["Ширина, см", product.width],
+      ["Высота, см", product.height],
+      ...product.images.map((x, i) => [`Фото ${i + 1}`, x]),
+    ];
+    downloadXlsx(
+      [
+        tableSheet({
+          name: "Черновик товара",
+          title: "Данные товара для переноса в кабинет",
+          head: ["Поле", "Значение"],
+          rows: fields,
+        }),
+      ],
+      "birla-product-draft.xlsx",
+    );
+  };
+  const accounts = connection?.accounts || [];
+  return (
+    <div className="ui-page listing-page">
+      <Card>
+        <div className="listing-heading">
+          <div>
+            <Button
+              variant="text"
+              disabled={busy}
+              onClick={() => {
+                if (dirty) setPendingOpen("back");
+                else goTo("products");
+              }}
+            >
+              <ChevronLeft />
+              Товары
+            </Button>
+            <Heading level={1}>Добавить товар</Heading>
+            <Text tone="muted">
+              Выберите площадку и заполните карточку товара.
+            </Text>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => (dirty ? setPendingOpen("new") : openDraft("new"))}
+          >
+            <Plus />
+            Новый товар
+          </Button>
+        </div>
+      </Card>
+      <Card className="listing-stack">
+        <Heading>Где разместить товар</Heading>
+        <Segments<Market>
+          label="Маркетплейс"
+          value={product.market}
+          onChange={selectMarket}
+          items={[
+            ["uzum", "Uzum"],
+            ["wb", "Wildberries"],
+            ["ozon", "Ozon"],
+          ]}
+        />
+        {loading ? (
+          <Text role="status">Проверяем подключения…</Text>
+        ) : connected ? (
+          <div className="listing-inline">
+            <Badge tone="success">Подключено</Badge>
+            {accounts.length > 1 ? (
+              <Select
+                label="Магазин"
+                value={product.connection_id || accounts[0].id}
+                options={accounts.map((c) => ({ value: c.id, label: c.name }))}
+                disabled={!canEdit}
+                onChange={(id) => change({ connection_id: id })}
+              />
+            ) : (
+              <Text tone="muted">{accounts[0]?.name}</Text>
+            )}
+          </div>
+        ) : (
+          <div className="listing-connection">
+            <div>
+              <Heading level={3}>
+                Подключите {marketNames[product.market]}
+              </Heading>
+              <Text tone="muted">
+                После подключения появятся поля для добавления товара.
+              </Text>
+            </div>
+            <Button
+              variant="primary"
+              disabled={!owner || !live}
+              onClick={() => setConnectOpen(true)}
+            >
+              Добавить API-ключ
+            </Button>
+            {!live ? (
+              <Text tone="muted">
+                Войдите в аккаунт, чтобы подключить магазин и сохранить товары.
+              </Text>
+            ) : (
+              !owner && (
+                <Text tone="muted">API-ключ добавляет владелец аккаунта.</Text>
+              )
+            )}
+          </div>
+        )}
+      </Card>
+      {error && (
+        <Card>
+          <p role="alert" className="listing-error">
+            {error}
+          </p>
+          <Button
+            variant="text"
+            onClick={() => {
+              setError("");
+              void refresh().catch((e) => setError(e.message));
+            }}
+          >
+            Обновить данные
+          </Button>
+        </Card>
+      )}
+      {notice && (
+        <Card>
+          <Text role="status">{notice}</Text>
+        </Card>
+      )}
+      {connected && (
+        <>
+          {draft && (
+            <Card className="listing-stack">
+              <div className="listing-inline">
+                <Badge
+                  tone={
+                    draft.state === "created"
+                      ? "success"
+                      : draft.state === "rejected" ||
+                          draft.state === "attention"
+                        ? "warning"
+                        : "neutral"
+                  }
+                >
+                  {stateLabels[draft.state] || draft.state}
+                </Badge>
+                {draft.external_id && (
+                  <Text size="label">ID: {draft.external_id}</Text>
+                )}
+              </div>
+              {draft.message && <Text role="status">{draft.message}</Text>}
+              {!editable(draft) && (
+                <div className="listing-inline">
+                  {draft.state !== "created" && (
+                    <Button variant="secondary" loading={busy} onClick={check}>
+                      Проверить статус
+                    </Button>
+                  )}
+                  <a
+                    className="ui-button"
+                    href={cabinet[product.market]}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Открыть кабинет <ExternalLink />
+                  </a>
+                </div>
+              )}
+            </Card>
+          )}
+          {product.market === "uzum" && (
+            <Card className="listing-note">
+              <Heading level={3}>
+                Подготовьте товар здесь, разместите в Uzum
+              </Heading>
+              <Text tone="muted">
+                Сохраните описание, цену и фото в черновике. Создание карточки
+                пока доступно только в кабинете Uzum. Excel-файл ниже — памятка
+                для переноса данных, не шаблон импорта.
+              </Text>
+            </Card>
+          )}
+          <fieldset className="listing-form" disabled={!canEdit || busy}>
+            <Card className="listing-stack">
+              <Heading>Основное</Heading>
+              <div className="listing-fields">
+                <Field
+                  label="Название товара *"
+                  value={product.title}
+                  maxLength={product.market === "wb" ? 60 : 500}
+                  placeholder="Например, книга «История Самарканда»"
+                  onChange={(e) => change({ title: e.target.value })}
+                />
+                <Field
+                  label="Артикул продавца *"
+                  value={product.offer_id}
+                  maxLength={64}
+                  hint="Ваш уникальный код товара, например BOOK-001"
+                  onChange={(e) => change({ offer_id: e.target.value })}
+                />
+                {product.market !== "ozon" && (
+                  <Field
+                    label="Бренд"
+                    value={product.brand}
+                    maxLength={100}
+                    onChange={(e) => change({ brand: e.target.value })}
+                  />
+                )}
+                <Field
+                  label={`Цена, ${product.currency} *`}
+                  type="number"
+                  min="0"
+                  step={product.market === "wb" ? "1" : "0.01"}
+                  value={product.price || ""}
+                  onChange={(e) => change({ price: Number(e.target.value) })}
+                />
+              </div>
+              {product.market !== "uzum" && (
+                <div className="listing-inline">
+                  <Select
+                    label="Валюта кабинета"
+                    value={product.currency}
+                    options={(product.market === "wb"
+                      ? ["RUB", "UZS", "KZT", "BYN", "KGS", "AMD"]
+                      : ["RUB", "USD", "CNY", "EUR", "KZT", "BYN"]
+                    )
+                      .filter((x) => x !== "UZS")
+                      .map((x) => ({ value: x, label: x }))}
+                    onChange={(currency) => change({ currency })}
+                  />
+                  <Text tone="muted" size="label">
+                    Укажите валюту своего кабинета. Цена не конвертируется
+                    автоматически.
+                  </Text>
+                </div>
+              )}
+              <label className="ui-field">
+                Описание товара *
+                <textarea
+                  className="ui-input listing-textarea"
+                  value={product.description}
+                  maxLength={10000}
+                  onChange={(e) => change({ description: e.target.value })}
+                  rows={5}
+                />
+              </label>
+              {product.market === "uzum" && (
+                <>
+                  <Field
+                    label="Название на узбекском"
+                    value={product.title_uz}
+                    onChange={(e) => change({ title_uz: e.target.value })}
+                  />
+                  <label className="ui-field">
+                    Описание на узбекском
+                    <textarea
+                      className="ui-input listing-textarea"
+                      rows={3}
+                      value={product.description_uz}
+                      onChange={(e) =>
+                        change({ description_uz: e.target.value })
+                      }
+                    />
+                  </label>
+                  <Field
+                    label="Категория"
+                    value={product.category_name}
+                    onChange={(e) => change({ category_name: e.target.value })}
+                  />
+                </>
+              )}
+            </Card>
+            {product.market !== "uzum" && (
+              <Card>
+                <ListingCategory
+                  key={`${product.market}:${draft?.id || "new"}`}
+                  product={product}
+                  change={change}
+                />
+              </Card>
+            )}
+            <Card className="listing-stack">
+              <Heading>Фото</Heading>
+              <Text tone="muted" size="label">
+                Прямые HTTPS-ссылки на изображения без пароля. Первое фото
+                станет главным. До 10 фото.
+              </Text>
+              <label className="ui-field">
+                Ссылки на фото — по одной в строке
+                <textarea
+                  className="ui-input listing-textarea"
+                  rows={3}
+                  value={product.images.join("\n")}
+                  placeholder="https://example.com/product.jpg"
+                  onChange={(e) =>
+                    change({ images: e.target.value.split("\n") })
+                  }
+                />
+              </label>
+            </Card>
+            <Card className="listing-stack">
+              <Heading>Упаковка и штрихкод</Heading>
+              <Text tone="muted" size="label">
+                Размеры и вес товара вместе с упаковкой.
+              </Text>
+              <div className="listing-dimensions">
+                {(
+                  [
+                    ["length", "Длина, см"],
+                    ["width", "Ширина, см"],
+                    ["height", "Высота, см"],
+                    ["weight", "Вес, г"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Field
+                    key={key}
+                    label={label}
+                    type="number"
+                    min={key === "weight" ? 1 : 0.1}
+                    step={key === "weight" ? 1 : 0.1}
+                    value={product[key] || ""}
+                    onChange={(e) => change({ [key]: Number(e.target.value) })}
+                  />
+                ))}
+              </div>
+              <Field
+                label="Штрихкод"
+                value={product.barcode}
+                maxLength={100}
+                onChange={(e) => change({ barcode: e.target.value })}
+                hint="Если уже есть на упаковке — укажите его."
+              />
+              {product.market === "wb" && (
+                <details>
+                  <summary>Размер товара (для одежды и обуви)</summary>
+                  <div className="listing-fields">
+                    <Field
+                      label="Размер производителя"
+                      value={product.tech_size}
+                      onChange={(e) => change({ tech_size: e.target.value })}
+                    />
+                    <Field
+                      label="Российский размер"
+                      value={product.wb_size}
+                      onChange={(e) => change({ wb_size: e.target.value })}
+                    />
+                  </div>
+                </details>
+              )}
+              {product.market === "ozon" && (
+                <Field
+                  label="Ставка НДС *"
+                  value={product.vat}
+                  placeholder="Например, 0 или 0.1"
+                  hint="Укажите ставку из настроек вашего кабинета Ozon в долях единицы."
+                  onChange={(e) => change({ vat: e.target.value })}
+                />
+              )}
+            </Card>
+          </fieldset>
+          <Card className="listing-stack">
+            <div className="listing-inline">
+              {editable(draft) && (
+                <>
+                  <Button
+                    variant={
+                      product.market === "uzum" ? "primary" : "secondary"
+                    }
+                    loading={busy}
+                    disabled={!allowed}
+                    onClick={() => saveClick()}
+                  >
+                    Сохранить черновик
+                  </Button>
+                  {product.market !== "uzum" && (
+                    <Button
+                      variant="primary"
+                      disabled={!allowed}
+                      loading={busy}
+                      onClick={() => saveClick(true)}
+                    >
+                      Проверить и отправить
+                    </Button>
+                  )}
+                </>
+              )}
+              {product.market === "uzum" && (
+                <>
+                  <Button
+                    variant="secondary"
+                    disabled={!product.title}
+                    onClick={exportDraft}
+                  >
+                    Скачать данные товара
+                  </Button>
+                  <a
+                    className="ui-button"
+                    href={cabinet.uzum}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Открыть Uzum <ExternalLink />
+                  </a>
+                </>
+              )}
+            </div>
+            <Text tone="muted" size="label">
+              Одна карточка — один вариант товара. Остатки, документы и поставки
+              настраиваются в кабинете маркетплейса. Черновики не влияют на
+              аналитику продаж.
+            </Text>
+            {!allowed && (
+              <Text tone="muted">
+                Добавлять товары могут владелец и редактор.
+              </Text>
+            )}
+          </Card>
+        </>
+      )}
+      <Card className="listing-stack">
+        <Heading>Ваши новые товары</Heading>
+        {!drafts.length ? (
+          <Text tone="muted">
+            Сохранённые черновики и отправленные карточки появятся здесь.
+          </Text>
+        ) : (
+          <div className="listing-drafts">
+            {drafts.map((d) => (
+              <button
+                className="listing-draft"
+                key={d.id}
+                disabled={busy}
+                onClick={() => (dirty ? setPendingOpen(d) : openDraft(d))}
+              >
+                <span>
+                  <strong>{d.product.title}</strong>
+                  <small>
+                    {marketNames[d.product.market]} ·{" "}
+                    {d.product.offer_id || "Без артикула"}
+                  </small>
+                </span>
+                <Badge>{stateLabels[d.state] || d.state}</Badge>
+              </button>
+            ))}
+          </div>
+        )}
+      </Card>
+      <ConnectionDialog
+        open={connectOpen}
+        market={product.market}
+        onClose={() => setConnectOpen(false)}
+        onConnected={async () => {
+          setConnectOpen(false);
+          await refresh();
+        }}
+      />
+      <Modal
+        open={review}
+        onClose={() => {
+          if (!busy) setReview(false);
+        }}
+        title="Отправить карточку товара?"
+      >
+        <div className="listing-stack">
+          <Text>
+            {marketNames[product.market]} · {product.title}
+          </Text>
+          <Text>Артикул: {product.offer_id || "не заполнен"}</Text>
+          <Text>
+            Цена: {product.price} {product.currency}
+          </Text>
+          <Text tone="muted">
+            Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные
+            и может вернуть ошибки. Это ещё не означает, что товар появился в
+            продаже.
+          </Text>
+          <Button variant="primary" loading={busy} onClick={submit}>
+            Отправить в {marketNames[product.market]}
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => setReview(false)}
+          >
+            Вернуться к редактированию
+          </Button>
+        </div>
+      </Modal>
+      <Modal
+        open={!!pendingOpen}
+        onClose={() => setPendingOpen(null)}
+        title="Сохранить текущий черновик?"
+      >
+        <div className="listing-stack">
+          <Text>В форме есть несохранённые изменения.</Text>
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await save();
+                if (pendingOpen) openDraft(pendingOpen);
+              } catch (e) {
+                setError((e as Error).message);
+                setPendingOpen(null);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Сохранить и продолжить
+          </Button>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              if (pendingOpen) openDraft(pendingOpen);
+            }}
+          >
+            Продолжить без сохранения
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
+function ConnectionDialog({
+  open,
+  market,
+  onClose,
+  onConnected,
+}: {
+  open: boolean;
+  market: Market;
+  onClose: () => void;
+  onConnected: () => Promise<void>;
+}) {
+  const [key, setKey] = useState("");
+  const [client, setClient] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open) {
+      setKey("");
+      setClient("");
+      setName("");
+      setError("");
+    }
+  }, [open]);
+  const connect = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/birla/listings/connections/${market}`, {
+        method: "POST",
+        body: { api_key: key, client_id: client, name },
+      });
+      setKey("");
+      await onConnected();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      title={`Подключить ${marketNames[market]}`}
+    >
+      <form
+        className="listing-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void connect();
+        }}
+      >
+        <Text tone="muted">
+          {market === "wb"
+            ? "Создайте API-токен с доступом «Контент» и правом изменения товаров."
+            : market === "ozon"
+              ? "В кабинете Ozon откройте «Настройки → Seller API». Нужны права на чтение и создание товаров."
+              : "В кабинете продавца Uzum создайте ключ Seller API."}
+        </Text>
+        <Field
+          label="Название магазина"
+          value={name}
+          maxLength={100}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={marketNames[market]}
+        />
+        {market === "ozon" && (
+          <Field
+            label="Client ID"
+            required
+            inputMode="numeric"
+            pattern="[0-9]+"
+            value={client}
+            onChange={(e) => setClient(e.target.value)}
+          />
+        )}
+        <Field
+          label="API-ключ"
+          type="password"
+          required
+          autoComplete="off"
+          minLength={16}
+          maxLength={4096}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+        <Text tone="muted" size="label">
+          Ключ проверяется перед сохранением и хранится на сервере в
+          зашифрованном виде.
+        </Text>
+        {error && (
+          <p role="alert" className="listing-error">
+            {error}
+          </p>
+        )}
+        <Button type="submit" variant="primary" loading={busy}>
+          Проверить и подключить
+        </Button>
+      </form>
+    </Modal>
+  );
+}

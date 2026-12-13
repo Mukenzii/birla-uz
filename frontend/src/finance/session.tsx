@@ -56,6 +56,7 @@ export function SessionRoot({
   const [connections, setConnections] = useState<Connection[]>([]);
 
   const load = useCallback(async () => {
+    if (new URLSearchParams(location.search).has("invite")) sessionStorage.removeItem(DEMO_KEY);
     if (sessionStorage.getItem(DEMO_KEY) === "demo") {
       applyFinance("demo");
       applyBuyouts();
@@ -149,22 +150,38 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
   const done = useRef(onDone);
   done.current = onDone;
 
+  const invitation = new URLSearchParams(location.search).get("invite");
+  const autoStarted = useRef(false);
+
+  function openTelegram(botUrl: string) {
+    const url = new URL(botUrl);
+    const params = new URLSearchParams({ domain: url.pathname.slice(1) });
+    const start = url.searchParams.get("start");
+    if (start) params.set("start", start);
+    // Use the registered app handler in this tab; keep Birla open to poll for approval.
+    window.location.href = `tg://resolve?${params}`;
+  }
+
   async function start() {
     setBusy(true);
     setError("");
-    // Opened before the request so the popup is not blocked; pointed at the bot once the link is ready.
-    const tab = window.open("about:blank", "_blank");
     try {
-      const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: {} });
+      const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: { invite: invitation } });
       setLogin(r);
-      if (tab) tab.location.href = r.bot_url;
+      openTelegram(r.bot_url);
     } catch (err) {
-      tab?.close();
       setError(err instanceof Error ? err.message : "Ошибка");
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (invitation && !autoStarted.current) {
+      autoStarted.current = true;
+      void start();
+    }
+  }, [invitation]);
 
   // Wait for the confirmation in Telegram.
   useEffect(() => {
@@ -172,12 +189,15 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
     let stopped = false;
     const tick = async () => {
       try {
-        const r = await api<{ status: "waiting" | "ok" | "expired" | "cancelled" }>("/api/auth/telegram/poll", {
+        const r = await api<{ status: "waiting" | "ok" | "expired" | "cancelled"; invited?: boolean }>("/api/auth/telegram/poll", {
           method: "POST",
           body: { nonce: login.nonce },
         });
         if (stopped) return;
-        if (r.status === "ok") return done.current();
+        if (r.status === "ok") {
+          if (r.invited) history.replaceState(null, "", "/team");
+          return done.current();
+        }
         if (r.status === "waiting") return void setTimeout(tick, 2000);
         setLogin(null);
         setError(r.status === "expired" ? "Время вышло" : "Вход отменён");
@@ -205,7 +225,7 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
               <RefreshCw />
               {translate("Ожидаем подтверждение в Telegram")}
             </p>
-            <Button variant="primary" className="primary" onClick={() => window.open(login.bot_url, "_blank", "noopener")}>
+            <Button variant="primary" className="primary" onClick={() => openTelegram(login.bot_url)}>
               {translate("Открыть Telegram")}
             </Button>
             <Button variant="ghost" onClick={() => setLogin(null)}>

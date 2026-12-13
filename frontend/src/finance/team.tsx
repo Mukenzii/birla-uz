@@ -1,8 +1,8 @@
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Copy, MailPlus, Search, UserMinus } from "@/icons";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Copy, Users, Search, UserMinus } from "@/icons";
 import { Badge, Button, Card, Field, Heading, Input } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
@@ -13,14 +13,14 @@ import "./team.css";
 
 type Role = "owner" | "editor" | "analyst";
 type Member = { user_id: string; email: string; name: string; role: Role; me: boolean };
-type Invite = { id: string; email: string; role: Role; expires: number };
+type Invite = { id: string; email: string; telegram_phone?: string; role: Role; expires: number };
 type Team = { members: Member[]; invites: Invite[]; role: Role };
 type AuditPage = { rows: { id: number; actor: string; action: string; at: string }[]; total: number; page: number; pages: number };
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Владелец", editor: "Редактор", analyst: "Аналитик" };
 const ROLE_OPTIONS = (Object.keys(ROLE_LABEL) as Role[]).map((r) => ({ value: r, label: ROLE_LABEL[r] }));
 const ACTION_LABEL: Record<string, string> = {
-  "team.invited": "Приглашение отправлено",
+  "team.invited": "Приглашение создано",
   "team.invite.revoked": "Приглашение отозвано",
   "team.removed": "Участник удалён",
   "team.left": "Участник вышел",
@@ -84,7 +84,7 @@ export default function TeamPage() {
           </div>
         </Card>
       )}
-      {!demo && <AcceptInvite onJoined={load} />}
+      {!demo && <AcceptInvite />}
       {error && <Card className="acct-section acct-status error">{translate(error)}</Card>}
       {team && (
         <>
@@ -98,26 +98,27 @@ export default function TeamPage() {
   );
 }
 
-function AcceptInvite({ onJoined }: { onJoined: () => void }) {
+function AcceptInvite() {
+  const session = useSession();
   const token = new URLSearchParams(location.search).get("invite");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const attempted = useRef(false);
+  useEffect(() => {
+    if (token && !attempted.current) {
+      attempted.current = true;
+      void accept();
+    }
+  }, [token]);
   if (!token) return null;
   async function accept() {
     setBusy(true);
     try {
-      const before = await api<{ workspaces: { id: string }[] }>("/api/me");
-      await api("/api/invites/accept", { method: "POST", body: { token } });
-      const after = await api<{ workspaces: { id: string }[] }>("/api/me");
-      const joined = after.workspaces.find((w) => !before.workspaces.some((b) => b.id === w.id));
+      const joined = await api<{ tenant_id: string }>("/api/invites/accept", { method: "POST", body: { token } });
+      await api("/api/workspace", { method: "POST", body: { tenant_id: joined.tenant_id } });
       history.replaceState(null, "", location.pathname);
-      if (joined) {
-        await api("/api/workspace", { method: "POST", body: { tenant_id: joined.id } });
-        window.location.reload();
-        return;
-      }
-      setStatus({ ok: true, text: "Приглашение принято" });
-      onJoined();
+      window.location.reload();
+      return;
     } catch (e) {
       setStatus({ ok: false, text: message(e) });
     } finally {
@@ -140,6 +141,7 @@ function AcceptInvite({ onJoined }: { onJoined: () => void }) {
           }}
         >{translate("Отклонить")}</Button>
         {status && <span className={status.ok ? "acct-status ok" : "acct-status error"}>{translate(status.text)}</span>}
+        {status && !status.ok && <Button variant="outline" onClick={() => session.logout()}>{translate("Войти с другим номером Telegram")}</Button>}
       </div>
     </Card>
   );
@@ -228,18 +230,18 @@ function Members({ team, onChange, onLeft }: { team: Team; onChange: () => void;
 }
 
 function InviteForm({ onSent }: { onSent: () => void }) {
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [role, setRole] = useState<"editor" | "analyst">("analyst");
-  const [link, setLink] = useState<{ url: string; hours: number; email: string } | null>(null);
+  const [link, setLink] = useState<{ url: string; hours: number; phone: string } | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await api<{ token: string; expires_hours: number }>("/api/invites", { method: "POST", body: { email, role } });
-      setLink({ url: `${location.origin}/team?invite=${encodeURIComponent(r.token)}`, hours: r.expires_hours, email });
-      setEmail("");
+      const r = await api<{ token: string; expires_hours: number }>("/api/invites", { method: "POST", body: { telegram_phone: phone, role } });
+      setLink({ url: `${location.origin}/team?invite=${encodeURIComponent(r.token)}`, hours: r.expires_hours, phone });
+      setPhone("");
       setStatus(null);
       onSent();
     } catch (err) {
@@ -263,7 +265,7 @@ function InviteForm({ onSent }: { onSent: () => void }) {
         <Heading level={2}>{translate("Пригласить")}</Heading>
       </div>
       <form className="team-invite" onSubmit={submit}>
-        <Field label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field label={translate("Номер телефона в Telegram")} type="tel" placeholder="+998 90 123 45 67" required value={phone} onChange={(e) => setPhone(e.target.value)} />
         <Segments<"editor" | "analyst">
           label={translate("Роль")}
           value={role}
@@ -273,16 +275,19 @@ function InviteForm({ onSent }: { onSent: () => void }) {
           ]}
           onChange={setRole}
         />
-        <Button variant="primary" type="submit" loading={busy} disabled={!email.trim()}>
-          <MailPlus />{translate("Создать приглашение")}</Button>
+        <Button variant="primary" type="submit" loading={busy} disabled={!phone.trim()}>
+          <Users />{translate("Создать приглашение")}</Button>
       </form>
+      <p className="acct-muted">{translate("Создайте ссылку и отправьте её в Telegram. Принять приглашение можно только с указанным номером.")}</p>
       {link && (
         <div className="team-link">
-          <span className="acct-muted">{translate("Ссылка для ")}{translate(link.email)}{translate(" · действует ")}{link.hours}{translate(" ч")}</span>
+          <span className="acct-muted">{translate("Ссылка для ")}{translate(link.phone)}{translate(" · действует ")}{link.hours}{translate(" ч")}</span>
           <div className="team-link-row">
             <Input readOnly value={link.url} aria-label={translate("Ссылка-приглашение")} onFocus={(e) => e.currentTarget.select()} />
             <Button variant="outline" onClick={copy}>
               <Copy />{translate("Копировать")}</Button>
+            <Button variant="primary" onClick={() => window.open(`https://t.me/share/url?url=${encodeURIComponent(link.url)}&text=${encodeURIComponent(translate("Приглашение в команду Birla. Войдите через Telegram и примите приглашение."))}`, "_blank", "noopener,noreferrer")}>
+              {translate("Отправить в Telegram")}</Button>
           </div>
         </div>
       )}
@@ -311,7 +316,7 @@ function Invites({ invites, onChange }: { invites: Invite[]; onChange: () => voi
         {invites.map((i) => (
           <li key={i.id}>
             <div>
-              <strong>{translate(i.email)}</strong>
+              <strong>{i.telegram_phone || i.email}</strong>
               <span>
                 {translate(ROLE_LABEL[i.role])}{translate(" · осталось ")}{hoursLeft(i.expires)}{translate(" ч")}</span>
             </div>

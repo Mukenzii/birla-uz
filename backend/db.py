@@ -54,6 +54,9 @@ CREATE TABLE IF NOT EXISTS tenants(id TEXT PRIMARY KEY,name TEXT NOT NULL,create
 CREATE TABLE IF NOT EXISTS members(tenant_id TEXT REFERENCES tenants(id),user_id TEXT REFERENCES users(id),role TEXT NOT NULL,PRIMARY KEY(tenant_id,user_id));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),tenant_id TEXT REFERENCES tenants(id),expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS attempts(ip TEXT,at REAL);
+CREATE TABLE IF NOT EXISTS marketplace_connections(tenant_id TEXT NOT NULL REFERENCES tenants(id),market TEXT NOT NULL,id TEXT NOT NULL UNIQUE,name TEXT NOT NULL,secret TEXT NOT NULL,PRIMARY KEY(tenant_id,market));
+CREATE TABLE IF NOT EXISTS listing_drafts(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES tenants(id),market TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'draft',revision INTEGER NOT NULL DEFAULT 1,updated REAL NOT NULL,message TEXT NOT NULL DEFAULT '',external_id TEXT NOT NULL DEFAULT '',task_id TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS listing_drafts_scope ON listing_drafts(tenant_id,updated);
 CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES tenants(id),name TEXT NOT NULL,secret TEXT NOT NULL,state TEXT DEFAULT 'pending',last_success TEXT,error TEXT,next_run REAL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS stores(id TEXT,tenant_id TEXT NOT NULL,connection_id TEXT REFERENCES connections(id),name TEXT NOT NULL,PRIMARY KEY(tenant_id,id));
 CREATE TABLE IF NOT EXISTS records(tenant_id TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,store_id TEXT NOT NULL,day TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(tenant_id,kind,id));
@@ -65,7 +68,16 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS leads(id TEXT PRIMARY KEY,at TEXT NOT NULL,contact TEXT NOT NULL,shop TEXT,shops TEXT,platforms TEXT);
 CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,email TEXT NOT NULL,role TEXT NOT NULL,expires REAL NOT NULL,used INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS reviews(id TEXT,tenant_id TEXT,rating INTEGER,product TEXT,text TEXT,draft TEXT DEFAULT '',state TEXT DEFAULT 'new',PRIMARY KEY(tenant_id,id));
-CREATE TABLE IF NOT EXISTS telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,chat_name TEXT,linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,stock INTEGER NOT NULL DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(tenant_id,user_id));
+CREATE TABLE IF NOT EXISTS birla_claims(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,sku TEXT NOT NULL,store_id TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(tenant_id,sku));
+CREATE TABLE IF NOT EXISTS birla_workspace(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,actor TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS birla_workspace_tenant_kind ON birla_workspace(tenant_id,kind);
+CREATE TABLE IF NOT EXISTS birla_cost_history(id INTEGER PRIMARY KEY,tenant_id TEXT NOT NULL,sku TEXT NOT NULL,before_cost INTEGER,after_cost INTEGER NOT NULL,at TEXT NOT NULL);
+CREATE TRIGGER IF NOT EXISTS birla_cost_insert AFTER INSERT ON costs BEGIN
+INSERT INTO birla_cost_history(tenant_id,sku,before_cost,after_cost,at) VALUES(NEW.tenant_id,NEW.sku,NULL,NEW.cost,strftime('%Y-%m-%dT%H:%M:%SZ','now')); END;
+CREATE TRIGGER IF NOT EXISTS birla_cost_update AFTER UPDATE OF cost ON costs WHEN OLD.cost<>NEW.cost BEGIN
+INSERT INTO birla_cost_history(tenant_id,sku,before_cost,after_cost,at) VALUES(NEW.tenant_id,NEW.sku,OLD.cost,NEW.cost,strftime('%Y-%m-%dT%H:%M:%SZ','now')); END;
+CREATE TABLE IF NOT EXISTS birla_review_settings(tenant_id TEXT PRIMARY KEY,payload TEXT NOT NULL,updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,chat_name TEXT,linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,stock INTEGER NOT NULL DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,settings TEXT,PRIMARY KEY(tenant_id,user_id,chat_id));
 CREATE TABLE IF NOT EXISTS telegram_codes(code TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,expires REAL NOT NULL);
 -- Phone numbers confirmed by sharing the Telegram contact (contact.user_id == sender id).
 CREATE TABLE IF NOT EXISTS telegram_accounts(phone TEXT PRIMARY KEY,tg_user_id INTEGER UNIQUE NOT NULL,chat_id INTEGER NOT NULL,name TEXT,verified_at TEXT NOT NULL);
@@ -105,12 +117,16 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
   max_price INTEGER,full_price INTEGER,available INTEGER,rating REAL,reviews INTEGER,orders_counter INTEGER,skus TEXT,
   PRIMARY KEY(product_id,observed_at,source));
 """)
+        if "telegram_phone" not in {r[1] for r in c.execute("PRAGMA table_info(invites)")}:
+            c.execute("ALTER TABLE invites ADD COLUMN telegram_phone TEXT")
         # One sign-in attempt, confirmed inside the Telegram bot. `browser` is the hash of a cookie only the browser
         # that started it holds, so the t.me link alone cannot claim the session. Short-lived: recreated if its shape changed.
         if "browser" not in {r[1] for r in c.execute("PRAGMA table_info(login_requests)")}:
             c.execute("DROP TABLE IF EXISTS login_requests")
         c.execute("""CREATE TABLE IF NOT EXISTS login_requests(nonce TEXT PRIMARY KEY,browser TEXT NOT NULL,agent TEXT,chat_id INTEGER,
                      tg_user_id INTEGER,user_id TEXT,state TEXT NOT NULL DEFAULT 'new',expires REAL NOT NULL,ip TEXT)""")
+        if "invite_token" not in {r[1] for r in c.execute("PRAGMA table_info(login_requests)")}:
+            c.execute("ALTER TABLE login_requests ADD COLUMN invite_token TEXT")
         # Telegram sign-in: users are found by phone; sessions get an id, time and device for the session list.
         if "phone" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
             c.execute("ALTER TABLE users ADD COLUMN phone TEXT")
@@ -123,6 +139,18 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
         # Telegram notification switches beyond the four original columns, as JSON {kind: bool, "quiet": bool}.
         if "settings" not in {r[1] for r in c.execute("PRAGMA table_info(telegram_links)")}:
             c.execute("ALTER TABLE telegram_links ADD COLUMN settings TEXT")
+        # One login may connect several Telegram chats (people sharing an account), each with its own switches.
+        pk = [r[1] for r in sorted(c.execute("PRAGMA table_info(telegram_links)"), key=lambda r: r[5]) if r[5]]
+        if pk == ["tenant_id", "user_id"]:
+            c.execute("ALTER TABLE telegram_links RENAME TO telegram_links_old")
+            c.execute("""CREATE TABLE telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,
+                         chat_name TEXT,linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,
+                         stock INTEGER NOT NULL DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,settings TEXT,PRIMARY KEY(tenant_id,user_id,chat_id))""")
+            c.execute("""INSERT INTO telegram_links(tenant_id,user_id,chat_id,chat_name,linked_at,orders,statuses,stock,sync,settings)
+                         SELECT tenant_id,user_id,chat_id,chat_name,linked_at,orders,statuses,stock,sync,settings FROM telegram_links_old""")
+            c.execute("DROP TABLE telegram_links_old")
+        if "check_after" not in {r[1] for r in c.execute("PRAGMA table_info(listing_drafts)")}:
+            c.execute("ALTER TABLE listing_drafts ADD COLUMN check_after REAL NOT NULL DEFAULT 0")
         cols = {r[1] for r in c.execute("PRAGMA table_info(connections)")}
         if "progress" not in cols:
             c.execute("ALTER TABLE connections ADD COLUMN progress TEXT")

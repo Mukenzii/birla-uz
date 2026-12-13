@@ -1,0 +1,138 @@
+.abc-heading-actions,
+.abc-filter-controls,
+.abc-dates,
+.abc-pagination > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+.abc-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+.abc-dates > div {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.abc-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+  min-width: 0;
+}
+.abc-results-heading,
+.abc-results-controls,
+.abc-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-16);
+}
+.abc-results-heading > div {
+  display: grid;
+  gap: var(--space-8);
+}
+.abc-results .ui-segments {
+  margin: 0;
+}
+.abc-table {
+  min-width: 700px;
+  width: 100%;
+}
+.abc-table .abc-product {
+  min-width: 240px;
+  max-width: 440px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.abc-product > strong {
+  display: block;
+  font-weight: var(--weight-medium);
+}
+.abc-product > span {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+  margin-top: var(--space-6);
+}
+.abc-product code {
+  font-family: var(--font-code);
+  font-size: inherit;
+}
+.abc-table .abc-numeric {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: var(--number-width-table);
+}
+.abc-table th.abc-numeric .sort-button {
+  justify-content: flex-end;
+}
+.abc-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-12);
+  padding-block: var(--space-24);
+}
+.abc-empty > svg {
+  width: var(--space-32);
+  height: var(--space-32);
+  color: var(--color-icon-secondary);
+}
+.abc-help {
+  display: grid;
+  gap: var(--space-16);
+}
+.abc-footnote {
+  padding-inline: var(--space-24);
+}
+@media (max-width: 1100px) {
+  .abc-heading-actions {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 640px) {
+  .abc-heading-actions {
+    width: 100%;
+  }
+  .abc-filters {
+    align-items: stretch;
+  }
+  .abc-filter-controls {
+    width: 100%;
+  }
+  .abc-filter-controls > * {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .abc-results-heading {
+    align-items: stretch;
+  }
+  .abc-results-heading .search-input {
+    max-width: none;
+  }
+  .abc-results-controls {
+    align-items: flex-start;
+  }
+  .abc-results-controls .ui-segments {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .abc-dates {
+    width: 100%;
+  }
+  .abc-dates > div {
+    flex: 1 1 180px;
+  }
+  .abc-pagination {
+    gap: var(--space-12);
+  }
+  .abc-footnote {
+    padding-inline: var(--space-16);
+  }
+}

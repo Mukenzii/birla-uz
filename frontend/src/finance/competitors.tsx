@@ -89,6 +89,7 @@ type Variant = { variant_key: string; product_id: string; sku_id: number | null;
   reviews: number | null; available: boolean | number | null; stock_type: string | null };
 type Pending = { status: "pending" | "unknown" | "gone" | "error"; slug: string; collection: Collection };
 type Suggestion = { slug: string; title: string | null; orders: number | null; observed: boolean };
+type MyStore = { id: string; name: string; slug: string | null };
 type Choice = { status: "choose"; query: string; choices: Suggestion[] };
 
 const STORAGE = "birla.competitors.shop";
@@ -193,6 +194,7 @@ export default function CompetitorsPage() {
   const [query, setQuery] = useState(shop);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [choices, setChoices] = useState<Suggestion[]>([]);
+  const [mine, setMine] = useState<MyStore[]>([]);
   const [data, setData] = useState<Analysis | Pending | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -211,7 +213,7 @@ export default function CompetitorsPage() {
     }
   }, []);
 
-  async function analyze(value: string, refresh = false) {
+  async function analyze(value: string, refresh = false, own = false) {
     const slug = value.trim();
     if (!slug) return;
     setSuggestions([]);
@@ -225,6 +227,8 @@ export default function CompetitorsPage() {
       const r = await call<Analysis | Pending | Choice>("/api/birla/competitors/analyze", { method: "POST", body: JSON.stringify({ shop: slug, refresh }) });
       if (id !== requestId.current) return;
       if (r.status === "choose") {
+        // One of the user's own stores with a single match by name: that is the store, open it.
+        if (own && r.choices.length === 1) return analyze(shopUrl(r.choices[0].slug));
         setChoices(r.choices);
         return;
       }
@@ -246,6 +250,16 @@ export default function CompetitorsPage() {
   useEffect(() => {
     load(shop);
   }, [shop, load]);
+
+  useEffect(() => {
+    call<{ rows: MyStore[] }>("/api/birla/competitors/mine").then((r) => {
+      setMine(r.rows);
+      // First visit: start from the user's own store instead of an empty search.
+      const first = r.rows.find((x) => x.slug);
+      if (!localStorage.getItem(STORAGE) && first?.slug) analyze(first.slug);
+    }).catch(() => setMine([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [marking, setMarking] = useState("");
   async function markOwn(slug: string, mine: boolean) {
@@ -332,6 +346,23 @@ export default function CompetitorsPage() {
           </div>
           <Button className="primary" type="submit" loading={loading} disabled={!query.trim()}>{translate("Анализировать")}</Button>
         </form>
+        {mine.length > 0 && (
+          <div className="cmp-mine" role="group" aria-label={translate("Мои магазины")}>
+            <span className="cmp-mine-label">{translate("Мои магазины")}</span>
+            {mine.map((m) => (
+              <Button
+                key={m.id}
+                size="sm"
+                variant="ghost"
+                className={"cmp-mine-chip" + (m.slug && m.slug === shop ? " active" : "")}
+                aria-pressed={!!m.slug && m.slug === shop}
+                onClick={() => analyze(m.slug ?? m.name, false, true)}
+              >
+                <Store aria-hidden="true" />{translate(m.name)}
+              </Button>
+            ))}
+          </div>
+        )}
         {error && <p className="cmp-error">{translate(error)}</p>}
       </Card>
 

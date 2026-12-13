@@ -332,21 +332,21 @@ function CompetitorDefault() {
   );
 }
 
+type TelegramChat = { id: string; name: string | null; linked_at: string | null; prefs: Record<string, boolean>; quiet: boolean };
 type TelegramState = {
   configured: boolean;
   bot: string | null;
   linked: boolean;
-  chat: string | null;
-  prefs: Record<string, boolean>;
-  quiet: boolean;
+  chats: TelegramChat[];
   quiet_label: string;
   kinds: { key: string; group: string; label: string }[];
   groups: { key: string; label: string }[];
 };
 
+// One login may be shared: every person connects their own Telegram and keeps their own switches.
 function TelegramSection({ onLogout }: { onLogout: () => void }) {
   const [state, setState] = useState<TelegramState | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ url: string; before: number } | null>(null);
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -354,7 +354,7 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
     try {
       const next = await api<TelegramState>("/api/birla/telegram");
       setState(next);
-      if (next.linked) setLink(null);
+      setLink((l) => (l && next.chats.length > l.before ? null : l));
     } catch (e) {
       setStatus({ ok: false, text: message(e) });
     }
@@ -387,56 +387,59 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
   const connect = () =>
     run("link", async () => {
       const r = await api<{ url: string }>("/api/birla/telegram/link", { method: "POST", body: {} });
-      setLink(r.url);
+      setLink({ url: r.url, before: state?.chats.length ?? 0 });
       window.open(r.url, "_blank", "noopener");
     });
-  const test = () =>
-    run("test", async () => {
-      await api("/api/birla/telegram/test", { method: "POST", body: {} });
+  const chatQuery = (id: string) => `?chat=${encodeURIComponent(id)}`;
+  const test = (id: string) =>
+    run("test:" + id, async () => {
+      await api("/api/birla/telegram/test" + chatQuery(id), { method: "POST", body: {} });
       setStatus({ ok: true, text: "Отправлено" });
     });
-  const disconnect = () =>
-    run("unlink", async () => {
-      setState(await api<TelegramState>("/api/birla/telegram", { method: "DELETE" }));
+  const disconnect = (id: string) =>
+    run("unlink:" + id, async () => {
+      setState(await api<TelegramState>("/api/birla/telegram" + chatQuery(id), { method: "DELETE" }));
     });
-  async function save(body: Record<string, boolean>) {
+  async function save(id: string, body: Record<string, boolean>) {
     if (!state) return;
     const before = state;
     const { quiet, ...prefs } = body;
-    setState({ ...state, prefs: { ...state.prefs, ...prefs }, quiet: quiet ?? state.quiet });
+    setState({
+      ...state,
+      chats: state.chats.map((c) => (c.id === id ? { ...c, prefs: { ...c.prefs, ...prefs }, quiet: quiet ?? c.quiet } : c)),
+    });
     setStatus(null);
     try {
-      setState(await api<TelegramState>("/api/birla/telegram/prefs", { method: "PATCH", body }));
+      setState(await api<TelegramState>("/api/birla/telegram/prefs" + chatQuery(id), { method: "PATCH", body }));
     } catch (e) {
       setState(before);
       setStatus({ ok: false, text: message(e) });
     }
   }
-  const setAll = (on: boolean) => save(Object.fromEntries((state?.kinds ?? []).map((k) => [k.key, on])));
 
   const badge = !state ? null : !state.configured ? (
     <Badge tone="warning">{translate("Бот не настроен")}</Badge>
   ) : state.linked ? (
-    <Badge tone="success">{translate("Подключён")}</Badge>
+    <Badge tone="success">{state.chats.length > 1 ? formatMessage("Подключено: {0}", state.chats.length) : translate("Подключён")}</Badge>
   ) : (
     <Badge>{translate("Не подключён")}</Badge>
   );
   return (
     <Section title="Telegram" badge={badge}>
-      {state?.linked ? (
-        <>
-          <p className="acct-muted">
-            {state.chat}
-            {state.bot ? ` · @${state.bot}` : ""}
+      {state?.chats.map((chat) => (
+        <div className="acct-tg-chat" key={chat.id}>
+          <p className="acct-tg-name">
+            {chat.name}
+            {state.bot ? <span className="acct-muted">{` · @${state.bot}`}</span> : null}
           </p>
           <div className="acct-notify-head">
             <span>
-              {translate("Уведомления · ")}{state.kinds.filter((k) => state.prefs[k.key]).length} {translate(" из ")}{state.kinds.length}
+              {translate("Уведомления · ")}{state.kinds.filter((k) => chat.prefs[k.key]).length} {translate(" из ")}{state.kinds.length}
             </span>
             <span className="acct-notify-all">
-              <Button variant="ghost" onClick={() => setAll(true)}>
+              <Button variant="ghost" onClick={() => save(chat.id, Object.fromEntries(state.kinds.map((k) => [k.key, true])))}>
                 {translate("Включить все")}</Button>
-              <Button variant="ghost" onClick={() => setAll(false)}>
+              <Button variant="ghost" onClick={() => save(chat.id, Object.fromEntries(state.kinds.map((k) => [k.key, false])))}>
                 {translate("Выключить все")}</Button>
             </span>
           </div>
@@ -447,32 +450,32 @@ function TelegramSection({ onLogout }: { onLogout: () => void }) {
                 {state.kinds
                   .filter((k) => k.group === g.key)
                   .map((k) => (
-                    <CustomCheckbox key={k.key} checked={!!state.prefs[k.key]} onChange={(on) => save({ [k.key]: on })}>
+                    <CustomCheckbox key={k.key} checked={!!chat.prefs[k.key]} onChange={(on) => save(chat.id, { [k.key]: on })}>
                       {translate(k.label)}
                     </CustomCheckbox>
                   ))}
               </fieldset>
             ))}
           </div>
-          <CustomCheckbox checked={state.quiet} onChange={(on) => save({ quiet: on })}>
+          <CustomCheckbox checked={chat.quiet} onChange={(on) => save(chat.id, { quiet: on })}>
             {translate(state.quiet_label)}
           </CustomCheckbox>
           <div className="acct-actions">
-            <Button variant="outline" onClick={test} loading={busy === "test"}>
+            <Button variant="outline" onClick={() => test(chat.id)} loading={busy === "test:" + chat.id}>
               {translate("Тестовое сообщение")}</Button>
-            <Button variant="danger" onClick={disconnect} loading={busy === "unlink"}>
+            <Button variant="danger" onClick={() => disconnect(chat.id)} loading={busy === "unlink:" + chat.id}>
               {translate("Отключить")}</Button>
-            <Status value={status} />
           </div>
-        </>
-      ) : state?.configured ? (
+        </div>
+      ))}
+      {state?.configured ? (
         <div className="acct-actions">
-          <Button variant="primary" onClick={connect} loading={busy === "link"}>
-            {translate("Подключить Telegram")}</Button>
+          <Button variant={state.linked ? "outline" : "primary"} onClick={connect} loading={busy === "link"}>
+            {translate(state.linked ? "Подключить ещё Telegram" : "Подключить Telegram")}</Button>
           {link && (
             <>
               <span className="acct-status">{translate("Ожидаем подтверждение в Telegram…")}</span>
-              <a className="acct-link" href={link} target="_blank" rel="noopener noreferrer">
+              <a className="acct-link" href={link.url} target="_blank" rel="noopener noreferrer">
                 {translate("Открыть @")}{state.bot}
               </a>
             </>

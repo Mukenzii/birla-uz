@@ -86,12 +86,16 @@ def chat_for_user(c, user_id):
 
 
 # ------------------------------------------------------------------ browser API
+class Start(BaseModel):
+    invite: str | None = Field(default=None, max_length=200)
+
+
 class Poll(BaseModel):
     nonce: str = Field(min_length=8, max_length=64)
 
 
 @router.post("/start")
-def start(request: Request, response: Response):
+def start(a: Start, request: Request, response: Response):
     rate_limit(request.client.host)
     if not bot.token():
         raise HTTPException(503, "Telegram-бот не настроен.")
@@ -100,9 +104,13 @@ def start(request: Request, response: Response):
         raise HTTPException(503, "Telegram недоступен. Попробуйте позже.")
     nonce, secret = secrets.token_urlsafe(12), secrets.token_urlsafe(24)
     with db() as c:
+        invite_hash = digest(a.invite) if a.invite else None
+        if invite_hash and not c.execute("SELECT 1 FROM invites WHERE token=? AND telegram_phone IS NOT NULL AND used=0 AND expires>?",
+                                         (invite_hash, time.time())).fetchone():
+            raise HTTPException(403, "Приглашение недействительно или срок действия истёк. Попросите новую ссылку.")
         c.execute("DELETE FROM login_requests WHERE expires<?", (time.time(),))
-        c.execute("INSERT INTO login_requests(nonce,browser,agent,expires,ip) VALUES(?,?,?,?,?)",
-                  (nonce, digest(secret), agent_of(request), time.time() + REQUEST_TTL, request.client.host))
+        c.execute("INSERT INTO login_requests(nonce,browser,agent,expires,ip,invite_token) VALUES(?,?,?,?,?,?)",
+                  (nonce, digest(secret), agent_of(request), time.time() + REQUEST_TTL, request.client.host, invite_hash))
     response.set_cookie(COOKIE, secret, httponly=True, samesite="lax", max_age=REQUEST_TTL, path="/api/auth/telegram",
                         secure=request.url.scheme == "https")
     return {"nonce": nonce, "bot_url": f"https://t.me/{name}?start={LOGIN_PREFIX}{nonce}", "expires_in": REQUEST_TTL}
@@ -125,12 +133,31 @@ def poll(a: Poll, request: Request, response: Response):
         # Only one poll can take the approval, even if two arrive at once.
         if not c.execute("DELETE FROM login_requests WHERE nonce=? AND state='approved'", (a.nonce,)).rowcount:
             return {"status": "waiting"}
-        tenant = c.execute("SELECT tenant_id FROM members WHERE user_id=? ORDER BY rowid LIMIT 1", (row["user_id"],)).fetchone()
+        user_id = row["user_id"]
+        if row["invite_token"]:
+            invitation = c.execute("""SELECT i.* FROM invites i JOIN telegram_accounts a ON a.phone=i.telegram_phone
+                                      WHERE i.token=? AND i.used=0 AND i.expires>? AND a.tg_user_id=?""",
+                                   (row["invite_token"], time.time(), row["tg_user_id"])).fetchone()
+            if not invitation or not c.execute("UPDATE invites SET used=1 WHERE token=? AND used=0 AND expires>?",
+                                                (row["invite_token"], time.time())).rowcount:
+                raise HTTPException(403, "Приглашение недействительно или предназначено для другого номера Telegram.")
+            user = c.execute("SELECT id FROM users WHERE phone=?", (invitation["telegram_phone"],)).fetchone()
+            if user:
+                user_id = user[0]
+            else:
+                user_id = secrets.token_hex(16)
+                profile = c.execute("SELECT name FROM telegram_accounts WHERE tg_user_id=?", (row["tg_user_id"],)).fetchone()
+                c.execute("INSERT INTO users(id,email,password,name,phone) VALUES(?,?,?,?,?)",
+                          (user_id, invitation["telegram_phone"], "", profile[0] or "Участник", invitation["telegram_phone"]))
+            c.execute("INSERT OR IGNORE INTO members VALUES(?,?,?)", (invitation["tenant_id"], user_id, invitation["role"]))
+            tenant = (invitation["tenant_id"],)
+        else:
+            tenant = c.execute("SELECT tenant_id FROM members WHERE user_id=? ORDER BY rowid LIMIT 1", (row["user_id"],)).fetchone()
     if not tenant:
         raise HTTPException(403, "У аккаунта нет рабочего пространства.")
     response.delete_cookie(COOKIE, path="/api/auth/telegram")
-    open_session(response, request, row["user_id"], tenant[0], row["chat_id"])
-    return {"status": "ok"}
+    open_session(response, request, user_id, tenant[0], row["chat_id"])
+    return {"status": "ok", "invited": bool(row["invite_token"])}
 
 
 # ------------------------------------------------------------------ bot side
@@ -146,15 +173,24 @@ def next_step(c, req, tg_user_id):
     if not acc:
         c.execute("UPDATE login_requests SET state='contact' WHERE nonce=?", (req["nonce"],))
         return "contact"
+    invitation = None
+    if req["invite_token"]:
+        invitation = c.execute("SELECT * FROM invites WHERE token=? AND used=0 AND expires>? AND telegram_phone=?",
+                               (req["invite_token"], time.time(), acc[0])).fetchone()
+        if not invitation:
+            c.execute("UPDATE login_requests SET state='cancelled' WHERE nonce=?", (req["nonce"],))
+            return "invalid_invite"
     user = c.execute("SELECT id FROM users WHERE phone=?", (acc[0],)).fetchone()
-    if not user:
+    if not user and not invitation:
         c.execute("UPDATE login_requests SET state='company' WHERE nonce=?", (req["nonce"],))
         return "company"
-    c.execute("UPDATE login_requests SET state='confirm',user_id=? WHERE nonce=?", (user[0], req["nonce"]))
+    c.execute("UPDATE login_requests SET state='confirm',user_id=? WHERE nonce=?", (user[0] if user else None, req["nonce"]))
     return "confirm"
 
 
 def say_step(chat_id, step, req, keyboard=None):
+    if step == "invalid_invite":
+        return bot.send(chat_id, "Приглашение истекло, отозвано или создано для другого номера Telegram. Попросите отправителя проверить номер и создать новую ссылку.")
     if step == "contact":
         return bot.call("sendMessage", chat_id=chat_id, reply_markup=SHARE_KEYBOARD,
                         text="Вход в Birla. Подтвердите номер телефона — нажмите кнопку ниже.")

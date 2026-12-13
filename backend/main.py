@@ -38,10 +38,12 @@ async def lifespan(app):
         c.execute("UPDATE jobs SET state='error',message='Server qayta ishga tushdi. Qayta uriniladi.',finished_at=? WHERE state='running'",(stamp(),))
         c.execute("UPDATE connections SET state='error',next_run=0 WHERE state='running'")
     stop=threading.Event()
-    if os.getenv("BIRLA_SCHEDULER","1")=="1":threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_SCHEDULER","1")=="1":
+        threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
+        threading.Thread(target=birla_listings.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
-    if os.getenv("BIRLA_TELEGRAM","1")!="0":
+    if os.getenv("BIRLA_TELEGRAM","1")!="0" and os.getenv("BIRLA_TELEGRAM_REPORTS","1")!="0":
         from . import telegram_reports
         threading.Thread(target=telegram_reports.reporter,args=(stop,),daemon=True).start()
     yield
@@ -60,6 +62,12 @@ from . import telegram_bot
 app.include_router(telegram_bot.router)
 from . import birla_ops, birla_market
 app.include_router(birla_ops.router)
+from . import birla_tools
+app.include_router(birla_tools.router)
+from . import birla_growth
+app.include_router(birla_growth.router)
+from . import birla_listings
+app.include_router(birla_listings.router)
 app.include_router(birla_market.router)
 from . import telegram_auth
 app.include_router(telegram_auth.router)
@@ -181,7 +189,7 @@ class Cost(BaseModel):
 def cost(a:Cost,u=Depends(current)):
     permit(u)
     with db() as c:
-        c.execute("INSERT OR REPLACE INTO costs VALUES(?,?,?)",(u["tenant_id"],a.sku,a.cost));log(c,u,"cost.updated")
+        c.execute("INSERT INTO costs VALUES(?,?,?) ON CONFLICT(tenant_id,sku) DO UPDATE SET cost=excluded.cost",(u["tenant_id"],a.sku,a.cost));log(c,u,"cost.updated")
     return {"ok":True}
 
 class Expense(BaseModel):
@@ -325,12 +333,26 @@ def public_track(a:Track,u=Depends(current)):
 @app.get("/api/team")
 def team(u=Depends(current)):
     with db() as c:return [dict(r) for r in c.execute("SELECT u.email,u.name,m.role FROM members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=?",(u["tenant_id"],))]
-class Invite(BaseModel):email:str;role:Literal["editor","analyst"]="analyst"
+class Invite(BaseModel):
+    email: str | None = None  # Existing email invitations remain compatible.
+    telegram_phone: str | None = Field(default=None, max_length=32)
+    role: Literal["editor", "analyst"] = "analyst"
 @app.post("/api/invites")
 def invite(a:Invite,u=Depends(current)):
     permit(u,("owner",));token=secrets.token_urlsafe(32)
+    phone = None
+    if (a.telegram_phone is None) == (a.email is None):
+        raise HTTPException(422, "Укажите номер Telegram.")
+    if a.telegram_phone is not None:
+        from .telegram_auth import phone_of
+        if not re.fullmatch(r"[+0-9 ()-]+", a.telegram_phone.strip()):
+            raise HTTPException(422, "Введите номер Telegram с кодом страны, например +998901234567.")
+        phone = phone_of(a.telegram_phone)
+        if not phone:
+            raise HTTPException(422, "Введите номер Telegram с кодом страны, например +998901234567.")
     with db() as c:
-        c.execute("INSERT INTO invites VALUES(?,?,?,?,?,0)",(digest(token),u["tenant_id"],email_valid(a.email),a.role,time.time()+86400*3))
+        c.execute("INSERT INTO invites(token,tenant_id,email,role,expires,used,telegram_phone) VALUES(?,?,?,?,?,0,?)",
+                  (digest(token),u["tenant_id"],email_valid(a.email) if a.email is not None else "",a.role,time.time()+86400*3,phone))
         log(c,u,"team.invited")
     return {"token":token,"expires_hours":72}
 class Accept(BaseModel):token:str=Field(max_length=200)
@@ -338,10 +360,18 @@ class Accept(BaseModel):token:str=Field(max_length=200)
 def accept(a:Accept,u=Depends(current)):
     with db() as c:
         r=c.execute("SELECT * FROM invites WHERE token=? AND expires>? AND used=0",(digest(a.token),time.time())).fetchone()
-        if not r or r["email"]!=u["email"]:raise HTTPException(403,"Taklif yaroqsiz yoki boshqa email uchun.")
+        if not r:
+            raise HTTPException(403, "Приглашение недействительно или срок действия истёк.")
+        if r["telegram_phone"]:
+            verified = c.execute("""SELECT 1 FROM users u JOIN telegram_accounts a ON a.phone=u.phone
+                                    WHERE u.id=? AND a.phone=?""", (u["user_id"], r["telegram_phone"])).fetchone()
+            if not verified:
+                raise HTTPException(403, "Войдите через Telegram с номером, на который создано приглашение.")
+        elif r["email"] != u["email"]:
+            raise HTTPException(403, "Приглашение предназначено для другого аккаунта.")
         c.execute("INSERT OR IGNORE INTO members VALUES(?,?,?)",(r["tenant_id"],u["user_id"],r["role"]))
         c.execute("UPDATE invites SET used=1 WHERE token=?",(digest(a.token),))
-    return {"ok":True}
+    return {"ok":True,"tenant_id":r["tenant_id"]}
 @app.get("/api/audit")
 def audit(u=Depends(current)):
     permit(u,("owner",))

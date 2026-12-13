@@ -168,3 +168,66 @@ def test_plain_text_without_a_login_is_help(client, tg):
     assert "Birla" in tg[-1][1]["text"]
     with db() as c:
         assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+
+
+def invite_login(owner, browser, phone="+998901234567"):
+    token = owner.post("/api/invites", json={"telegram_phone": phone, "role": "analyst"}).json()["token"]
+    response = browser.post("/api/auth/telegram/start", json={"invite": token})
+    assert response.status_code == 200
+    return token, response.json()["nonce"]
+
+
+def test_invited_new_user_joins_without_creating_a_business(client, tg):
+    owner = register(client, "owner@example.test")
+    browser = TestClient(app, headers={"X-Birla-Request": "1"})
+    token, nonce = invite_login(client, browser)
+    msg(text=f"/start login_{nonce}")
+    share("+998901234567")
+    assert buttons(tg) == [f"ok:{nonce}", f"no:{nonce}"]
+    # Possessing either link is insufficient without this browser's secret cookie.
+    thief = TestClient(app, headers={"X-Birla-Request": "1"})
+    tap(f"ok:{nonce}")
+    assert thief.post("/api/auth/telegram/poll", json={"nonce": nonce}).status_code == 404
+    response = browser.post("/api/auth/telegram/poll", json={"nonce": nonce})
+    assert response.json() == {"status": "ok", "invited": True}
+    me = browser.get("/api/me").json()
+    assert me["tenant_id"] == owner["tenant_id"] and me["role"] == "analyst"
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM tenants").fetchone()[0] == 1
+        assert c.execute("SELECT COUNT(*) FROM members WHERE user_id=?", (me["user_id"],)).fetchone()[0] == 1
+    assert browser.post("/api/auth/telegram/start", json={"invite": token}).status_code == 403
+
+
+def test_invited_existing_user_opens_invited_workspace(client, tg):
+    owner = register(client, "owner@example.test")
+    existing = TestClient(app, headers={"X-Birla-Request": "1"})
+    account = register(existing, "existing@example.test")
+    with db() as c:
+        c.execute("UPDATE users SET phone=? WHERE id=?", ("+998901234567", account["user_id"]))
+    share("+998901234567")
+    token, nonce = invite_login(client, existing)
+    msg(text=f"/start login_{nonce}")
+    tap(f"ok:{nonce}")
+    assert poll(existing, nonce) == "ok"
+    me = existing.get("/api/me").json()
+    assert me["user_id"] == account["user_id"] and me["tenant_id"] == owner["tenant_id"]
+    assert me["role"] == "analyst"
+
+
+@pytest.mark.parametrize("invalid", ["wrong_phone", "revoked", "expired"])
+def test_invite_login_rejects_invalid_recipient_or_invite(client, tg, invalid):
+    register(client, "owner@example.test")
+    browser = TestClient(app, headers={"X-Birla-Request": "1"})
+    token, nonce = invite_login(client, browser)
+    msg(text=f"/start login_{nonce}")
+    share("+998901234568" if invalid == "wrong_phone" else "+998901234567")
+    if invalid == "wrong_phone":
+        assert poll(browser, nonce) == "cancelled"
+    else:
+        tap(f"ok:{nonce}")
+        with db() as c:
+            c.execute("DELETE FROM invites" if invalid == "revoked" else "UPDATE invites SET expires=0")
+        assert browser.post("/api/auth/telegram/poll", json={"nonce": nonce}).status_code == 403
+    assert browser.get("/api/me").status_code == 401
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM members").fetchone()[0] == 1

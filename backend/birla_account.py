@@ -113,8 +113,8 @@ def team(u=Depends(current)):
             (u["tenant_id"],))]
         invites = []
         if u["role"] == "owner":
-            invites = [{"id": r["token"][:24], "email": r["email"], "role": r["role"], "expires": r["expires"]}
-                       for r in c.execute("""SELECT token,email,role,expires FROM invites
+            invites = [{"id": r["token"][:24], "email": r["email"], "telegram_phone": r["telegram_phone"], "role": r["role"], "expires": r["expires"]}
+                       for r in c.execute("""SELECT token,email,telegram_phone,role,expires FROM invites
                                              WHERE tenant_id=? AND used=0 AND expires>? ORDER BY expires DESC""",
                                           (u["tenant_id"], time.time()))]
     return {"members": members, "invites": invites, "role": u["role"]}
