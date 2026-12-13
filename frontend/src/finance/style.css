@@ -81,13 +81,19 @@ button.outline:hover {
 .sidebar-content {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-content nav {
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 /* The menu scrolls with the wheel, touchpad and keyboard; its scrollbar is hidden. */
-.sidebar-content {
+.sidebar-content nav {
   scrollbar-width: none;
 }
-.sidebar-content::-webkit-scrollbar {
+.sidebar-content nav::-webkit-scrollbar {
   display: none;
 }
 .sidebar-toggle {
@@ -97,10 +103,16 @@ button.outline:hover {
   display: inline-flex;
   color: var(--color-nav-text);
 }
+.brand-home {
+  display: block;
+  border-radius: var(--radius-8);
+}
+.brand-home:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--space-4);
+}
 .sidebar .brand {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  flex: none;
   background: var(--canvas);
   gap: var(--space-8);
   padding-inline: var(--space-4);
@@ -119,14 +131,6 @@ button.outline:hover {
     margin-left: var(--layout-sidebar-rail);
   }
   .finance-app[data-menu="compact"] .sidebar .brand-home {
-  display: block;
-  border-radius: var(--radius-8);
-}
-.brand-home:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: var(--space-4);
-}
-.brand img {
     display: none;
   }
   .finance-app[data-menu="compact"] .sidebar nav button {
@@ -137,12 +141,14 @@ button.outline:hover {
     display: none;
   }
   .finance-app[data-menu="compact"] .sidebar .nav-section {
+    flex: none;
+    overflow: hidden;
     visibility: hidden;
     height: var(--space-12);
     padding: 0;
   }
   .finance-app[data-menu="compact"] .sidebar .nav-foot {
-    visibility: hidden;
+    display: none;
   }
   .finance-app[data-menu="compact"] .sidebar .nav-divider {
     width: auto;

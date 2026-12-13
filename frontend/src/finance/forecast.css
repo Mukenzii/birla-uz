@@ -73,7 +73,8 @@
 .fc-advice strong {
   font-weight: var(--weight-medium);
 }
-.fc-advice span {
+/* Only the advice text is muted; the badge keeps its kit colours. */
+.fc-advice-text {
   color: var(--color-muted);
 }
 .fc-wrap {

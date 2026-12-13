@@ -280,3 +280,23 @@ button.ui-button:disabled {
   color: var(--color-muted);
   overflow-wrap: anywhere;
 }
+
+.ui-tooltip[data-state="closed"] { display: none; }
+.ui-tooltip {
+  z-index: var(--layer-popup);
+  max-width: min(20rem, var(--radix-tooltip-content-available-width));
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-12);
+  background: var(--color-island);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-border), var(--shadow-tooltip);
+  font: var(--weight-regular) var(--text-label)/var(--leading-body) var(--font-ui);
+  overflow-wrap: anywhere;
+  transform-origin: var(--radix-tooltip-content-transform-origin);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-tooltip { animation: birla-tooltip-in var(--motion-fast) ease-out; }
+}
+@keyframes birla-tooltip-in {
+  from { opacity: 0; transform: scale(.96); }
+}

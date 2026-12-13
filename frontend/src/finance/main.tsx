@@ -6,6 +6,7 @@ import { compact as compactNumber } from "./buyouts-data";
 import { useSelectedShop, StoreScope } from "./store-scope";
 import UICatalog from "./ui/catalog";
 import { Card, ChartTooltip } from "./ui/primitives";
+import { Tooltip as MenuTooltip, TooltipProvider } from "./ui/tooltip";
 import { Segments } from "./ui/segments";
 import { Button, Input, Heading } from "./ui/primitives";
 import React, { useEffect, useState, type ReactNode } from "react";
@@ -36,6 +37,7 @@ import {
   ArrowDownLeft,
   Swords,
   LogOut,
+  Tag, FileText, TrendingUp, Clock, AlertCircle, MessageSquare, Plus,
   Calculator,
   Wand,
   Truck,
@@ -114,27 +116,27 @@ const pageTitles: Record<Page, string> = Object.fromEntries(
   ROUTES.map((r) => [r.page, r.title]),
 ) as Record<Page, string>;
 const NAV_ICONS: Record<Page, typeof Wallet> = {
-  research: Globe,
-  growth: Wand,
-  supply: Truck,
-  planner: Calculator,
+  research: Search,
+  growth: TrendingUp,
+  supply: Download,
+  planner: FileText,
   overview: LayoutDashboard,
   analytics: ChartNoAxesCombined,
   abc: Layers,
-  "dead-stock": Package,
-  losses: Undo2,
-  reviews: Users,
+  "dead-stock": Clock,
+  losses: AlertCircle,
+  reviews: MessageSquare,
   finance: Wallet,
   buyouts: ShoppingBag,
   competitors: Swords,
   products: Package,
-  "product-create": Package,
+  "product-create": Plus,
   calculator: Calculator,
   forecast: Wand,
   fbs: Truck,
   returns: Undo2,
   warehouse: PackageCheck,
-  market: Layers,
+  market: Tag,
   "market-shops": Globe,
   compare: Compare,
   stores: Store,
@@ -344,24 +346,25 @@ function App() {
       "birla-" + tab + "-" + TODAY + ".xlsx",
     );
   }
+  const toggleLabel = translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню");
   const nav = (
-    <>
+    <TooltipProvider delayDuration={220} skipDelayDuration={350}>
       <div className="brand">
-        <Button
-          className="sidebar-toggle icon-button"
-          aria-label={translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню")}
-          title={translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню")}
-          aria-controls="desktop-navigation"
-          aria-expanded={menuMode !== "compact"}
-          onClick={() => setMenuMode(menuMode === "compact" ? "expanded" : "compact")}
-        >
-          <Menu />
-        </Button>
+        <MenuTooltip label={toggleLabel} side="right">
+          <Button
+            className="sidebar-toggle icon-button"
+            aria-label={toggleLabel}
+            aria-controls="desktop-navigation"
+            aria-expanded={menuMode !== "compact"}
+            onClick={() => setMenuMode(menuMode === "compact" ? "expanded" : "compact")}
+          >
+            <Menu />
+          </Button>
+        </MenuTooltip>
         <a
           className="brand-home"
           href="/overview"
           aria-label={translate("Birla — на главную")}
-          title={translate("На главную")}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
             e.preventDefault();
@@ -378,22 +381,23 @@ function App() {
             <React.Fragment key={r.page}>
               {r.dividerBefore && <div className="nav-divider" />}
               {r.section && <div className="nav-section">{translate(r.section)}</div>}
-              <Button
-                className={page === r.page ? "selected" : ""}
-                aria-current={page === r.page ? "page" : undefined}
-                aria-label={translate(r.title)}
-                title={translate(r.title)}
-                onClick={() => navigate(r.page)}
-              >
-                <Icon variant="solid" animate="hover" />
-                <span className="nav-label">{translate(r.title)}</span>
-                {r.badge && <span className="nav-badge">{r.badge}</span>}
-              </Button>
+              <MenuTooltip label={translate(r.title)} side="right" enabled={menuMode === "compact" && !mobile}>
+                <Button
+                  className={page === r.page ? "selected" : ""}
+                  aria-current={page === r.page ? "page" : undefined}
+                  aria-label={translate(r.title)}
+                  onClick={() => navigate(r.page)}
+                >
+                  <Icon variant="solid" animate="hover" />
+                  <span className="nav-label">{translate(r.title)}</span>
+                  {r.badge && <span className="nav-badge">{r.badge}</span>}
+                </Button>
+              </MenuTooltip>
             </React.Fragment>
           );
         })}
       </nav>
-    </>
+    </TooltipProvider>
   );
   const navFooter = (
       <div className="nav-foot">

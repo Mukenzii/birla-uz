@@ -190,7 +190,7 @@ export default function ForecastPage() {
                     <li key={`${a.code}-${a.sku ?? i}`}>
                       <Badge tone={a.tone}>{translate(a.title)}</Badge>
                       {a.product && <strong>{a.product}</strong>}
-                      <span>{formatMessage(a.text, ...a.values.map((v) => money(v)))}</span>
+                      <span className="fc-advice-text">{formatMessage(a.text, ...a.values.map((v) => money(v)))}</span>
                     </li>
                   ))}
                 </ul>
@@ -212,7 +212,7 @@ export default function ForecastPage() {
                     {ai.items.map((a, i) => (
                       <li key={i}>
                         <Badge tone={a.tone}>{a.title}</Badge>
-                        <span>{a.text}</span>
+                        <span className="fc-advice-text">{a.text}</span>
                       </li>
                     ))}
                   </ul>
