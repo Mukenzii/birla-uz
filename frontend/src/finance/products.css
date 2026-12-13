@@ -314,6 +314,12 @@ button.prd-title.ui-button[data-variant="text"]:active {
   .prd-export {
     margin-left: 0;
   }
+  /* The toolbar stacks in a column here, so the 260px basis would become the field's height. */
+  .prd-search {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+  }
 }
 .prd-filters .ui-segments.tabs {
   min-height: calc(var(--control-md) + 2 * var(--stroke));

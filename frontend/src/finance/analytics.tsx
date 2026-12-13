@@ -393,7 +393,8 @@ export default function AnalyticsPage() {
           </div>
         </div>
         <SyncBanner />
-        <div className="toolbar an-toolbar">
+      </Card>
+      <Card as="section" className="toolbar an-toolbar ui-page-filters">
           <Segments<PeriodKey> label={translate("Период")} value={period} items={PERIODS} onChange={(v) => { setPeriod(v); setPage(0); }} />
           <StoreSelect value={shop} onChange={(v) => { setShop(v); setPage(0); }} />
           <Segments<Granularity>
@@ -406,7 +407,6 @@ export default function AnalyticsPage() {
             ]}
             onChange={setGran}
           />
-        </div>
       </Card>
 
       <section className="ui-metric-grid ui-metric-grid--three an-metrics" aria-label={translate("Итоги периода")}>
