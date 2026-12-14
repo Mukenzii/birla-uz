@@ -1854,5 +1854,12 @@
   "Дополнительные отчёты": "Additional reports",
   "По расписанию: {0} · {1} · Ташкент": "Scheduled: {0} · {1} · Tashkent",
   "Время Ташкента · UTC+5. Тихие часы меняют звук уведомлений, а не время отправки сводок.": "Tashkent time · UTC+5. Quiet hours change notification sound, not summary delivery times.",
-  "Продажи за ночь · 00:00–08:00": "Overnight sales · 00:00–08:00"
+  "Продажи за ночь · 00:00–08:00": "Overnight sales · 00:00–08:00",
+  "Своё время отправки · 24 часа": "Custom delivery time · 24-hour clock",
+  "Часы": "Hour",
+  "Минуты": "Minute",
+  "Часы: {0}": "Hour: {0}",
+  "Минуты: {0}": "Minute: {0}",
+  "Выбрано время: {0} · Ташкент (UTC+5)": "Selected time: {0} · Tashkent (UTC+5)",
+  "Выберите любые часы и минуты для каждой сводки, затем сохраните. Время Ташкента · UTC+5.": "Choose any hour and minute for each summary, then save. Tashkent time · UTC+5."
 }

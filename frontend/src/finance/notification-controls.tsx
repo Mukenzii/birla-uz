@@ -65,7 +65,7 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
       </section>
       <section className="notify-block">
         <Heading level={3}>{t("Главные сводки для бизнеса")}</Heading>
-        <Text size="label" tone="muted">{t("Включите нужные сводки и выберите точное время и дни для каждой. Время Ташкента · UTC+5.")}</Text>
+        <Text size="label" tone="muted">{t("Выберите любые часы и минуты для каждой сводки, затем сохраните. Время Ташкента · UTC+5.")}</Text>
         <div className="notify-report-cards">
           {dailyReports.map(k =>
             <section className="notify-scheduled-card" key={k.key}>
@@ -75,8 +75,8 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
                   onChange={on => save({ [k.key]: on })} />
               </div>
               <Text size="label" tone="muted">{t(DAILY_SUMMARIES[k.key])}</Text>
-              {chat.prefs[k.key] && chat.schedules[k.key] && <ReportScheduleEditor label={t(k.label)} value={chat.schedules[k.key]}
-                save={schedule => save({ schedules: { [k.key]: schedule } })} />}
+              {chat.schedules[k.key] && <ReportScheduleEditor label={t(k.label)} value={chat.schedules[k.key]} enableOnSave={!chat.prefs[k.key]}
+                save={schedule => save({ ...(chat.prefs[k.key] ? {} : { [k.key]: true }), schedules: { [k.key]: schedule } })} />}
             </section>)}
         </div>
         <Text size="caption" tone="muted">{t("Измените время и нажмите «Сохранить расписание». Если данные задерживаются, отправка возможна позже выбранного времени.")}</Text>

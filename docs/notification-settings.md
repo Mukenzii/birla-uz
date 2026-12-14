@@ -39,3 +39,9 @@ Additional reports (hourly, overnight, last seven days) and market reports use c
 Selection rationale: yesterday's results show completed-day revenue and payouts, store tasks bring together FBS acceptance, replenishment and storage actions, and today's snapshot supports an end-of-day check. Uzum's official FBS guide emphasizes regularly maintaining stock to avoid interrupting sales: https://seller.uzum.uz/manual/8.fbs/ . Immediate operational alerts therefore retain their event-based delivery.
 
 Verification of the simplified controls: with all 20 kinds enabled, the browser exposed exactly three report time inputs (plus two separate quiet-hour inputs). Store tasks saved at 09:17 and survived reload; yesterday's 14:37 choice remained unchanged. Additional reports displayed read-only schedules. The 320px layout had no horizontal overflow. The 32 Telegram/report tests, production build and UI token audit passed. Telegram calls were stubbed during browser testing.
+
+## Explicit custom hour and minute controls
+
+Each essential summary now always exposes separate UI-kit Hour (00–23) and Minute (00–59) selectors, including when its individual switch is off. The selected HH:MM is printed below the controls. For a disabled summary, Enable and save submits its chosen time/days and enables that summary together. The notification master still controls whether the full options section is shown.
+
+Browser verification selected 17:43 for a disabled store-task summary, enabled/saved it and confirmed persistence after reload. All hours and all minutes were available. The selectors and dropdown were checked at 320px; document width and scroll width both measured 320px after correcting inherited Select minimum widths. Production build and UI-kit audit passed. No real Telegram message was sent.

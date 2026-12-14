@@ -197,3 +197,8 @@
 .notify-scheduled-card { display: grid; align-content: start; gap: var(--space-16); padding: var(--space-20); background: var(--color-surface-subtle); border-radius: var(--radius-16); min-width: 0; }
 .notify-scheduled-card .ui-field { max-width: 240px; }
 @media (max-width: 760px) { .notify-report-cards { grid-template-columns: minmax(0, 1fr); } }
+
+.report-custom-time { display: flex; align-items: flex-end; gap: var(--space-12); }
+.report-custom-time > div { display: grid; gap: var(--space-4); min-width: 0; flex: 1; }
+.report-custom-time .store-trigger, .report-custom-time .store-trigger > span { min-width: 0; }
+.report-custom-time .store-trigger { width: 100%; }
