@@ -1,3 +1,4 @@
+import { TranslatePair } from "./listing-translate";
 import { Button, Card, Field, Heading, Text } from "./ui/primitives";
 import { Select } from "./ui/select";
 import { ListingNumberField } from "./listing-number-field";
@@ -132,6 +133,7 @@ export function Groups({
               }
             />
           </div>
+          <TranslatePair label={`Характеристика ${i + 1}`} value={g.name} onChange={name => update(i, { name })} />
           {g.values.map((v, j) => (
             <div className="listing-property-row" key={j}>
               <Field
@@ -156,6 +158,9 @@ export function Groups({
                   })
                 }
               />
+              <TranslatePair label={`Значение ${j + 1}`} value={v} onChange={next => update(i, {
+                values: g.values.map((x, n) => n === j ? { ...x, ...next } : x),
+              })} />
               <Button
                 variant="text"
                 aria-label={`Убрать значение ${j + 1}`}

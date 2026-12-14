@@ -1,3 +1,4 @@
+import { TranslatePair } from "./listing-translate";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { Button, Field, Text } from "./ui/primitives";
@@ -158,6 +159,9 @@ export function UzumProperties({
                       }
                     />
                   )}
+                  {f.type === "string" && f.localizable && <TranslatePair label={f.name}
+                    value={{ ru: row.value, uz: row.value_uz }}
+                    onChange={next => update(i, { ...row, value: next.ru, value_uz: next.uz })} />}
                   {rows.length > 1 && (
                     <Button
                       size="sm"

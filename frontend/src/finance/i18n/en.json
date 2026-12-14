@@ -1861,5 +1861,21 @@
   "Часы: {0}": "Hour: {0}",
   "Минуты: {0}": "Minute: {0}",
   "Выбрано время: {0} · Ташкент (UTC+5)": "Selected time: {0} · Tashkent (UTC+5)",
-  "Выберите любые часы и минуты для каждой сводки, затем сохраните. Время Ташкента · UTC+5.": "Choose any hour and minute for each summary, then save. Tashkent time · UTC+5."
+  "Выберите любые часы и минуты для каждой сводки, затем сохраните. Время Ташкента · UTC+5.": "Choose any hour and minute for each summary, then save. Tashkent time · UTC+5.",
+  "Перевести: {0} → {1}": "Translate: {0} → {1}",
+  "Исходный текст изменился. Нажмите перевод ещё раз.": "The source text changed. Translate again.",
+  "Перевод добавлен в поле {0}. Проверьте текст и сохраните карточку.": "Translation added to the {0} field. Review it and save the card.",
+  "В другом языке уже есть текст. Заменить его переводом?": "The other language already has text. Replace it with this translation?",
+  "Предпросмотр перевода": "Translation preview",
+  "Заменить переводом": "Replace with translation",
+  "Перевод заполняет поле другого языка. Исходный текст остаётся. Проверьте перевод перед сохранением.": "Translation fills the other language field and keeps the original. Review the translation before saving.",
+  "Сначала заполните текст для перевода.": "Enter some text to translate first.",
+  "Текст превышает лимит поля Uzum.": "The text exceeds the Uzum field limit.",
+  "Перевод не настроен: добавьте ключ OpenAI в настройку сервера Birla.": "Translation is not configured. Add an OpenAI key to the Birla server configuration.",
+  "Сервис перевода занят. Попробуйте позже.": "The translation service is busy. Try again later.",
+  "Не удалось перевести текст. Попробуйте ещё раз.": "Could not translate the text. Please try again.",
+  "Сервис вернул неполный перевод. Попробуйте ещё раз.": "The service returned an incomplete translation. Please try again.",
+  "Перевод длиннее лимита поля. Сократите исходный текст и повторите.": "The translation exceeds the field limit. Shorten the original text and try again.",
+  "Неподдерживаемое форматирование описания.": "Unsupported description formatting.",
+  "Недопустимая ссылка на изображение.": "Invalid image URL."
 }

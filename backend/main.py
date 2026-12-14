@@ -71,6 +71,8 @@ from . import birla_listings
 app.include_router(birla_listings.router)
 from . import listing_media
 app.include_router(listing_media.router)
+from . import listing_translation
+app.include_router(listing_translation.router)
 app.include_router(birla_market.router)
 from . import telegram_auth
 app.include_router(telegram_auth.router)
