@@ -44,7 +44,7 @@ function BilingualFields({
           onChange={e => onChange({ ...value, [lang]: e.target.value })} />
         <ListingTranslate label={`${label} · ${lang.toUpperCase()}`} field={field} source={lang}
           text={value[lang]} targetText={value[lang === "uz" ? "ru" : "uz"]}
-          apply={text => onChange({ ...value, [lang === "uz" ? "ru" : "uz"]: text })} />
+          apply={(target, text) => onChange({ ...value, [target]: text })} />
       </div>)}
     </div>
   );
@@ -115,10 +115,10 @@ export function UzumCardForm({
                   onChange={e => change({ [lang === "uz" ? "title_uz" : "title"]: e.target.value })} />
                 <ListingTranslate label={`Название товара · ${lang.toUpperCase()}`} field="title" source={lang}
                   text={lang === "uz" ? p.title_uz : p.title} targetText={lang === "uz" ? p.title : p.title_uz}
-                  apply={text => change({ [lang === "uz" ? "title" : "title_uz"]: text })} />
+                  apply={(target, text) => change({ [target === "uz" ? "title_uz" : "title"]: text })} />
               </div>)}
             </div>
-            <Text size="caption" tone="muted">{t("Перевод заполняет поле другого языка. Исходный текст остаётся. Проверьте перевод перед сохранением.")}</Text>
+            <Text size="caption" tone="muted">{t("Нажмите «Перевести»: язык определяется по тексту автоматически. Узбекский переводится на русский, русский — на узбекский.")}</Text>
           </Card>
           {p.category_id > 0 && (
             <Card className="listing-stack">
@@ -218,7 +218,7 @@ export function UzumCardForm({
               />
               <ListingTranslate label={`Описание товара · ${lang}`} field="description" source={lang === "UZ" ? "uz" : "ru"}
                 text={p[key]} targetText={p[key === "description" ? "description_uz" : "description"]}
-                apply={text => change({ [key === "description" ? "description_uz" : "description"]: text })} />
+                apply={(target, text) => change({ [target === "uz" ? "description_uz" : "description"]: text })} />
               </div>
             ))}
           </Card>

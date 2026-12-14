@@ -9,12 +9,12 @@ from backend.db import db
 URL = "/api/birla/listing-translation"
 
 
-def provider(monkeypatch, translations, finish="stop"):
+def provider(monkeypatch, translations, finish="stop", detected="ru"):
     calls = []
     def create(**kwargs):
         calls.append(kwargs)
         return NS(choices=[NS(finish_reason=finish, message=NS(
-            content=json.dumps({"translations": translations}), refusal=None))])
+            content=json.dumps({"translations": translations, "detected_language": detected}), refusal=None))])
     monkeypatch.setattr(tr.ai, "api_key", lambda: "test-only")
     monkeypatch.setattr(tr.ai, "client", lambda: NS(chat=NS(completions=NS(create=create))))
     return calls
@@ -25,10 +25,10 @@ def provider(monkeypatch, translations, finish="stop"):
     ("uz", "ru", "Kitob, 64 bet", "Книга, 64 страницы"),
 ])
 def test_translation_directions(client, owner, monkeypatch, source, target, text, result):
-    calls = provider(monkeypatch, [result])
-    response = client.post(URL, json={"text": text, "source": source, "field": "title"})
+    calls = provider(monkeypatch, [result], detected=source)
+    response = client.post(URL, json={"text": text, "field": "title"})
     assert response.status_code == 200
-    assert response.json() == {"text": result, "target": target}
+    assert response.json() == {"text": result, "target": target, "detected_language": source}
     assert json.loads(calls[0]["messages"][1]["content"]) == {"segments": [text]}
     assert "Latin" in calls[0]["messages"][0]["content"] if target == "uz" else "Cyrillic" in calls[0]["messages"][0]["content"]
 
@@ -79,3 +79,29 @@ def test_provider_failure_hides_private_error(client, owner, monkeypatch):
     response = client.post(URL, json={"text": "Книга", "source": "ru", "field": "title"})
     assert response.status_code == 502
     assert "private" not in response.text
+
+
+@pytest.mark.parametrize("hint,detected,text,result", [
+    ("ru", "uz", "Болалар учун китоб, 64 бет.", "Детская книга, 64 страницы."),
+    ("uz", "ru", "Книга для детей, 64 страницы.", "Bolalar uchun kitob, 64 bet."),
+])
+def test_detection_overrides_field_language(client, owner, monkeypatch, hint, detected, text, result):
+    calls = provider(monkeypatch, [result], detected=detected)
+    response = client.post(URL, json={"text": text, "source": hint, "field": "title"})
+    assert response.status_code == 200
+    assert response.json()["detected_language"] == detected
+    assert response.json()["target"] != detected
+    assert json.loads(calls[0]["messages"][1]["content"]) == {"segments": [text]}
+    assert "Source language hint" not in calls[0]["messages"][0]["content"]
+
+
+def test_uncertain_language_does_not_return_translation(client, owner, monkeypatch):
+    provider(monkeypatch, [], detected="unknown")
+    response = client.post(URL, json={"text": "ABC-123", "field": "title"})
+    assert response.status_code == 422
+    assert "определить язык" in response.json()["detail"]
+
+
+def test_invalid_detected_language_is_rejected(client, owner, monkeypatch):
+    provider(monkeypatch, ["text"], detected="en")
+    assert client.post(URL, json={"text": "Книга", "field": "title"}).status_code == 502

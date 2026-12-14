@@ -1877,5 +1877,13 @@
   "Сервис вернул неполный перевод. Попробуйте ещё раз.": "The service returned an incomplete translation. Please try again.",
   "Перевод длиннее лимита поля. Сократите исходный текст и повторите.": "The translation exceeds the field limit. Shorten the original text and try again.",
   "Неподдерживаемое форматирование описания.": "Unsupported description formatting.",
-  "Недопустимая ссылка на изображение.": "Invalid image URL."
+  "Недопустимая ссылка на изображение.": "Invalid image URL.",
+  "Перевести автоматически: {0}": "Auto-translate: {0}",
+  "Перевести": "Translate",
+  "Отменить перевод": "Undo translation",
+  "Отменить перевод: {0}": "Undo translation: {0}",
+  "Язык определён: {0} → {1}": "Language detected: {0} → {1}",
+  "Язык определён: {0} → {1}. Проверьте перевод и сохраните карточку.": "Language detected: {0} → {1}. Review the translation and save the card.",
+  "Не удалось определить язык. Добавьте текст на русском или узбекском.": "Could not identify the language. Add some Russian or Uzbek text.",
+  "Нажмите «Перевести»: язык определяется по тексту автоматически. Узбекский переводится на русский, русский — на узбекский.": "Press Translate to detect the text language automatically. Uzbek translates into Russian; Russian translates into Uzbek."
 }
