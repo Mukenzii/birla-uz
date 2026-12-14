@@ -60,6 +60,10 @@ PREFS = tuple(k for k, _, _ in KINDS)
 LEGACY = ("orders", "statuses", "stock", "sync")  # these four also keep their own columns
 QUIET_LABEL = "Ночью без звука · 23:00–08:00"
 DELIVERY_DEFAULTS = {"enabled": True, "quiet": True, "quiet_start": "23:00", "quiet_end": "08:00", "urgent": False}
+REPORT_LABELS = {
+    "morning": "Обзор магазина", "daily": "Продажи за вчера", "plan": "Задачи магазина",
+    "evening": "Продажи за сегодня", "weekly": "Продажи за последние 7 дней",
+}
 REPORT_DEFAULTS = {
     "morning": {"days": list(range(7)), "time": "08:00"},
     "daily": {"days": list(range(7)), "time": "08:05"},
@@ -559,7 +563,7 @@ def settings_markup(prefs):
         if k in REPORT_DEFAULTS:
             schedule = prefs["schedules"][k]
             days = "ежедневно" if len(schedule["days"]) == 7 else ", ".join(weekdays[d] for d in sorted(schedule["days"]))
-            label = f"{label.split(' · ')[0]} · {days} {schedule['time']}"
+            label = f"{REPORT_LABELS.get(k, label.split(' · ')[0])} · {days} {schedule['time']}"
         rows.append([{"text": ("✅ " if prefs[k] else "▫️ ") + label, "callback_data": f"pref:{k}"}])
     master = [{"text": "🔔 Уведомления включены" if prefs["enabled"] else "⏸ Уведомления выключены", "callback_data": "pref:enabled"}]
     rows = [master] + rows if prefs["enabled"] else [master]
@@ -703,7 +707,7 @@ def status(u=Depends(current)):
     first = chats[0] if chats else {"name": None, "linked_at": None, "prefs": {k: True for k in PREFS}, "quiet": True}
     return {"configured": bool(token()), "bot": bot_username(), "linked": bool(chats), "chats": chats,
             "chat": first["name"], "linked_at": first["linked_at"], "prefs": first["prefs"], "quiet": first["quiet"],
-            "kinds": [{"key": k, "group": g, "label": label.split(" · ")[0] if k in REPORT_DEFAULTS else label} for k, g, label in KINDS],
+            "kinds": [{"key": k, "group": g, "label": REPORT_LABELS.get(k, label.split(" · ")[0]) if k in REPORT_DEFAULTS else label} for k, g, label in KINDS],
             "groups": [{"key": k, "label": label} for k, label in GROUPS], "quiet_label": QUIET_LABEL}
 
 

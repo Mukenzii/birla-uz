@@ -4,6 +4,7 @@ import { t, formatMessage } from "./i18n";
 import { Button, Field, Heading, Text } from "./ui/primitives";
 import { CustomCheckbox } from "./ui/controls";
 import { Switch } from "./ui/switch";
+import { Select } from "./ui/select";
 
 export type TelegramChat = {
   id: string; name: string | null; linked_at: string | null;
@@ -27,6 +28,9 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
   busy: boolean; save: (patch: NotificationPatch) => void;
 }) {
   const id = useId();
+  const [newReport, setNewReport] = useState("daily");
+  const scheduled = kinds.filter(k => chat.schedules?.[k.key]);
+  const activeReports = scheduled.filter(k => chat.prefs[k.key]);
   const [start, setStart] = useState(chat.quiet_start);
   const [end, setEnd] = useState(chat.quiet_end);
   useEffect(() => { setStart(chat.quiet_start); setEnd(chat.quiet_end); }, [chat.quiet_start, chat.quiet_end]);
@@ -55,12 +59,42 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
               onClick={() => preset(p.keys)}>{t(p.label)}</Button>)}
         </div>
         <Text size="caption" tone="muted">{formatMessage("Выбрано уведомлений: {0} из {1}", kinds.filter(k => chat.prefs[k.key]).length, kinds.length)}</Text>
+      </section>
+      <section className="notify-block">
+        <Heading level={3}>{t("Точное время отправки отчётов")}</Heading>
+        <Text size="label" tone="muted">{t("Укажите часы и минуты для каждого сообщения, затем выберите дни отправки. Время Ташкента · UTC+5.")}</Text>
+        <div className="notify-report-cards">
+          {activeReports.map(k =>
+            <section className="notify-scheduled-card" key={k.key}>
+              <div className="notify-master">
+                <Heading level={3}>{t(k.label)}</Heading>
+                <Switch label={formatMessage("Отправлять: {0}", t(k.label))} checked={true} onChange={on => save({ [k.key]: on })} />
+              </div>
+              <ReportScheduleEditor label={t(k.label)} value={chat.schedules[k.key]}
+                save={schedule => save({ schedules: { [k.key]: schedule } })} />
+            </section>)}
+        </div>
+        {!activeReports.length && chat.schedules?.[newReport] && <div className="notify-scheduled-card">
+          <Heading level={3}>{t("Настроить отправку")}</Heading>
+          <Select label={t("Что отправлять")} value={newReport} options={scheduled.map(k => ({ value: k.key, label: t(k.label) }))} onChange={setNewReport} />
+          <ReportScheduleEditor label={t(scheduled.find(k => k.key === newReport)?.label || "Отчёт")} value={chat.schedules[newReport]} enableOnSave
+            save={schedule => save({ [newReport]: true, schedules: { [newReport]: schedule } })} />
+        </div>}
+        {activeReports.length > 0 && scheduled.some(k => !chat.prefs[k.key]) && <Select
+          label={t("Добавить отчёт")}
+          value="" options={[{ value: "", label: t("Выберите, что получать") }, ...kinds.filter(k => chat.schedules?.[k.key] && !chat.prefs[k.key]).map(k => ({ value: k.key, label: t(k.label) }))]}
+          onChange={key => { if (key) save({ [key]: true }); }} />}
+        <Text size="caption" tone="muted">{t("Измените время и нажмите «Сохранить расписание». Если данные задерживаются, отправка возможна позже выбранного времени.")}</Text>
+      </section>
+      <section className="notify-block">
+        <Heading level={3}>{t("Уведомления о событиях")}</Heading>
         <div className="notify-groups">
           {groups.map(g => {
-            const items = kinds.filter(k => k.group === g.key);
+            const items = kinds.filter(k => k.group === g.key && !chat.schedules?.[k.key]);
+            if (!items.length) return null;
             const count = items.filter(k => chat.prefs[k.key]).length;
             return <details className="notify-group" key={g.key}>
-              <summary><span>{t(g.label)}</span><span className="notify-count">{count}/{items.length}</span></summary>
+              <summary><span>{t(g.key === "reports" ? "Автоматические обновления" : g.label)}</span><span className="notify-count">{count}/{items.length}</span></summary>
               <div className="notify-group-content">
                 <Text size="label" tone="muted">{t(DESCRIPTIONS[g.key] || g.label)}</Text>
                 <div className="notify-group-toggle">
@@ -70,11 +104,8 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
                 </div>
                 {items.map(k => <div className="notify-report-row" key={k.key}>
                   <CustomCheckbox checked={!!chat.prefs[k.key]} onChange={on => save({ [k.key]: on })}>{t(k.label)}</CustomCheckbox>
-                  {chat.prefs[k.key] && chat.schedules?.[k.key] && <ReportScheduleEditor label={t(k.label)} value={chat.schedules[k.key]}
-                    save={schedule => save({ schedules: { [k.key]: schedule } })} />}
                   {k.key === "hourly" && chat.prefs[k.key] && <Text size="caption" tone="muted">{t("Каждый час после обновления данных. Учитываются тихие часы.")}</Text>}
                 </div>)}
-                {items.some(k => chat.schedules?.[k.key]) && <Text size="caption" tone="muted">{t("Время Ташкента · UTC+5. При задержке данных отчёт придёт позже, в пределах 3 часов и того же дня.")}</Text>}
               </div>
             </details>;
           })}

@@ -189,8 +189,11 @@
 @media (max-width: 760px) { .notify-groups { grid-template-columns: minmax(0, 1fr); } }
 
 .notify-report-row { display: grid; gap: var(--space-8); }
-.report-schedule { min-width: 0; }
-.report-schedule > summary { padding: var(--space-8) 0; font-size: var(--text-label); font-weight: var(--weight-regular); color: var(--color-brand); }
-.report-schedule-body { display: grid; gap: var(--space-12); padding: var(--space-12) 0; }
+.report-schedule { display: grid; gap: var(--space-12); min-width: 0; }
 .report-days { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .report-days .ui-button[aria-pressed="true"] { background: var(--color-brand); color: var(--color-on-brand); }
+
+.notify-report-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }
+.notify-scheduled-card { display: grid; align-content: start; gap: var(--space-16); padding: var(--space-20); background: var(--color-surface-subtle); border-radius: var(--radius-16); min-width: 0; }
+.notify-scheduled-card .ui-field { max-width: 240px; }
+@media (max-width: 760px) { .notify-report-cards { grid-template-columns: minmax(0, 1fr); } }
