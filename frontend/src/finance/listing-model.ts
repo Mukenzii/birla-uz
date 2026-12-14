@@ -1,3 +1,4 @@
+import type { UzumCard } from "./uzum-card-model";
 export type Market = "uzum" | "wb" | "ozon";
 export const marketNames: Record<Market, string> = {
   uzum: "Uzum",
@@ -30,6 +31,7 @@ export type Category = {
   path: string;
 };
 export type Product = {
+  uzum_card?: UzumCard;
   market: Market;
   title: string;
   title_uz: string;

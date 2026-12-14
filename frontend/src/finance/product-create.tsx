@@ -16,6 +16,8 @@ import {
 import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
 import { ListingNumberField } from "./listing-number-field";
+import { UzumCardForm } from "./uzum-card-form";
+import { uzumExportRows } from "./uzum-card-model";
 import { ListingCategory } from "./listing-category";
 import {
   cabinet,
@@ -44,6 +46,7 @@ export default function ProductCreatePage() {
   const [loading, setLoading] = useState(live);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [cardIssues, setCardIssues] = useState<string[] | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -109,11 +112,13 @@ export default function ProductCreatePage() {
     return () => window.removeEventListener("beforeunload", before);
   }, [dirty]);
   const change = (patch: Partial<Product>) => {
+    setCardIssues(null);
     setProduct((p) => ({ ...p, ...patch }));
     setDirty(true);
     setNotice("");
   };
   const selectMarket = (market: Market) => {
+    setCardIssues(null);
     if (busy) return;
     slots.current[product.market] = { product, draft, dirty };
     const cached = slots.current[market];
@@ -162,6 +167,27 @@ export default function ProductCreatePage() {
       setBusy(false);
     }
   };
+  const checkCard = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await save();
+      const result = await api<{ valid: boolean; issues: string[] }>(
+        `/api/birla/listings/${saved.id}/validate`,
+        { method: "POST", body: { revision: saved.revision } },
+      );
+      setCardIssues(result.issues);
+      if (result.valid)
+        setNotice(
+          "Основные поля заполнены. Проверьте свойства категории и требования Uzum перед публикацией в кабинете.",
+        );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const submit = async () => {
     if (!draft) return;
     setBusy(true);
@@ -198,6 +224,7 @@ export default function ProductCreatePage() {
     }
   };
   const openDraft = (d: Draft | "new" | "back") => {
+    setCardIssues(null);
     if (d === "back") {
       goTo("products");
       return;
@@ -226,21 +253,38 @@ export default function ProductCreatePage() {
       ["Валюта", product.currency],
       ["Штрихкод", product.barcode],
       ["Вес, г", product.weight],
-      ["Длина, см", product.length],
-      ["Ширина, см", product.width],
-      ["Высота, см", product.height],
+      [
+        product.market === "uzum" ? "Длина, мм" : "Длина, см",
+        product.length * (product.market === "uzum" ? 10 : 1),
+      ],
+      [
+        product.market === "uzum" ? "Ширина, мм" : "Ширина, см",
+        product.width * (product.market === "uzum" ? 10 : 1),
+      ],
+      [
+        product.market === "uzum" ? "Высота, мм" : "Высота, см",
+        product.height * (product.market === "uzum" ? 10 : 1),
+      ],
+      ...(product.market === "uzum" ? uzumExportRows(product) : []),
       ...product.images.map((x, i) => [`Фото ${i + 1}`, x]),
     ];
     downloadXlsx(
       [
         tableSheet({
-          name: "Черновик товара",
+          name: "Карточка товара",
           title: "Данные товара для переноса в кабинет",
           head: ["Поле", "Значение"],
-          rows: fields,
+          rows: fields.map((row) =>
+            row.map((value) =>
+              typeof value === "string" &&
+              value.startsWith("/api/birla/listing-media/")
+                ? new URL(value, window.location.origin).href
+                : value,
+            ),
+          ),
         }),
       ],
-      "birla-product-draft.xlsx",
+      "birla-product-card.xlsx",
     );
   };
   const accounts = connection?.accounts || [];
@@ -260,9 +304,9 @@ export default function ProductCreatePage() {
               <ChevronLeft />
               Товары
             </Button>
-            <Heading level={1}>Добавить товар</Heading>
+            <Heading level={1}>Создать карточку товара</Heading>
             <Text tone="muted">
-              Выберите площадку и заполните карточку товара.
+              Подготовьте карточку товара для выбранного маркетплейса.
             </Text>
           </div>
           <Button
@@ -271,7 +315,7 @@ export default function ProductCreatePage() {
             onClick={() => (dirty ? setPendingOpen("new") : openDraft("new"))}
           >
             <Plus />
-            Новый товар
+            Новая карточка
           </Button>
         </div>
       </Card>
@@ -359,6 +403,16 @@ export default function ProductCreatePage() {
           <Text role="status">{notice}</Text>
         </Card>
       )}
+      {cardIssues && cardIssues.length > 0 && (
+        <Card className="listing-stack">
+          <Heading>Что ещё заполнить</Heading>
+          <ul>
+            {cardIssues.map((issue, i) => (
+              <li key={i}>{issue}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {connected && (
         <>
           {draft && (
@@ -402,13 +456,11 @@ export default function ProductCreatePage() {
           )}
           {product.market === "uzum" && (
             <Card className="listing-note">
-              <Heading level={3}>
-                Подготовьте товар здесь, разместите в Uzum
-              </Heading>
+              <Heading level={3}>Карточка Uzum в Birla</Heading>
               <Text tone="muted">
-                Сохраните описание, цену и фото в черновике. Создание карточки
-                пока доступно только в кабинете Uzum. Excel-файл ниже — памятка
-                для переноса данных, не шаблон импорта.
+                Заполните карточку и сохраните её в Birla. Публикация в Uzum
+                выполняется в кабинете продавца. Выгрузка содержит данные
+                карточки для переноса, это не шаблон импорта Uzum.
               </Text>
             </Card>
           )}
@@ -417,7 +469,7 @@ export default function ProductCreatePage() {
               <Text role="status">
                 {!allowed
                   ? "У вас доступ только для просмотра. Добавлять и редактировать товары могут владелец и редактор."
-                  : "Эта карточка уже отправлена. Для нового товара нажмите «Новый товар»."}
+                  : "Эта карточка уже отправлена. Для нового товара нажмите «Новая карточка»."}
               </Text>
             </Card>
           )}
@@ -426,183 +478,173 @@ export default function ProductCreatePage() {
             className="listing-form"
             disabled={!canEdit || busy}
           >
-            {product.market !== "uzum" && (
-              <Card>
-                <ListingCategory
-                  key={`${product.market}:${draft?.id || "new"}`}
-                  product={product}
-                  change={change}
-                />
-              </Card>
-            )}
-            <Card className="listing-stack">
-              <Heading>Основное</Heading>
-              <Text tone="muted" size="label">
-                {product.market === "uzum"
-                  ? "Для сохранения черновика достаточно названия. Остальное можно заполнить позже."
-                  : "Поля со звёздочкой нужны для отправки из Birla. Незаполненную карточку можно сохранить как черновик."}
-              </Text>
-              <div className="listing-fields">
-                <Field
-                  label="Название товара *"
-                  value={product.title}
-                  maxLength={product.market === "wb" ? 60 : 500}
-                  placeholder="Например, книга «История Самарканда»"
-                  onChange={(e) => change({ title: e.target.value })}
-                />
-                <Field
-                  label={`Артикул продавца${product.market !== "uzum" ? " *" : ""}`}
-                  value={product.offer_id}
-                  maxLength={64}
-                  hint="Ваш уникальный код товара, например BOOK-001"
-                  onChange={(e) => change({ offer_id: e.target.value })}
-                />
-                {product.market !== "ozon" && (
-                  <Field
-                    label="Бренд"
-                    value={product.brand}
-                    maxLength={100}
-                    onChange={(e) => change({ brand: e.target.value })}
+            {product.market === "uzum" ? (
+              <UzumCardForm
+                product={product}
+                change={change}
+                onBusy={setBusy}
+                onError={setError}
+              />
+            ) : (
+              <>
+                <Card>
+                  <ListingCategory
+                    key={`${product.market}:${draft?.id || "new"}`}
+                    product={product}
+                    change={change}
                   />
-                )}
-                <ListingNumberField
-                  label={`Цена, ${product.currency}${product.market !== "uzum" ? " *" : ""}`}
-                  required={product.market !== "uzum"}
-                  value={product.price}
-                  hint={
-                    product.market === "wb"
-                      ? "Целая сумма в валюте кабинета"
-                      : undefined
-                  }
-                  onValue={(price) => change({ price })}
-                />
-              </div>
-              {product.market !== "uzum" && (
-                <div className="listing-inline">
-                  <Select
-                    label="Валюта кабинета"
-                    value={product.currency}
-                    options={(product.market === "wb"
-                      ? ["RUB", "UZS", "KZT", "BYN", "KGS", "AMD"]
-                      : ["RUB", "USD", "CNY", "EUR", "KZT", "BYN"]
-                    )
-                      .filter((x) => x !== "UZS")
-                      .map((x) => ({ value: x, label: x }))}
-                    onChange={(currency) => change({ currency })}
-                  />
+                </Card>
+                <Card className="listing-stack">
+                  <Heading>Основное</Heading>
                   <Text tone="muted" size="label">
-                    Укажите валюту своего кабинета. Цена не конвертируется
-                    автоматически.
+                    Поля со звёздочкой нужны для отправки из Birla.
+                    Незаполненную карточку можно сохранить как черновик.
                   </Text>
-                </div>
-              )}
-              <TextareaField
-                label={`Описание товара${product.market !== "uzum" ? " *" : ""}`}
-                value={product.description}
-                maxLength={10000}
-                onChange={(e) => change({ description: e.target.value })}
-                rows={5}
-              />
-              {product.market === "uzum" && (
-                <>
-                  <Field
-                    label="Название на узбекском"
-                    value={product.title_uz}
-                    onChange={(e) => change({ title_uz: e.target.value })}
-                  />
-                  <TextareaField
-                    label="Описание на узбекском"
-                    rows={3}
-                    value={product.description_uz}
-                    onChange={(e) => change({ description_uz: e.target.value })}
-                  />
-                  <Field
-                    label="Категория"
-                    value={product.category_name}
-                    onChange={(e) => change({ category_name: e.target.value })}
-                  />
-                </>
-              )}
-            </Card>
-
-            <Card className="listing-stack">
-              <Heading>Фото</Heading>
-              <Text tone="muted" size="label">
-                Прямые HTTPS-ссылки на изображения без пароля. Первое фото
-                станет главным. До 10 фото.
-              </Text>
-              <TextareaField
-                label={`Ссылки на фото — по одной в строке${product.market !== "uzum" ? " *" : ""}`}
-                rows={3}
-                value={product.images.join("\n")}
-                placeholder="https://example.com/product.jpg"
-                onChange={(e) => change({ images: e.target.value.split("\n") })}
-              />
-            </Card>
-            <Card className="listing-stack">
-              <Heading>Упаковка и штрихкод</Heading>
-              <Text tone="muted" size="label">
-                Размеры и вес товара вместе с упаковкой.
-              </Text>
-              <div className="listing-dimensions">
-                {(
-                  [
-                    ["length", "Длина, см"],
-                    ["width", "Ширина, см"],
-                    ["height", "Высота, см"],
-                    ["weight", "Вес, г"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <ListingNumberField
-                    key={key}
-                    label={`${label}${product.market !== "uzum" ? " *" : ""}`}
-                    required={product.market !== "uzum"}
-                    value={product[key]}
-                    onValue={(value) => change({ [key]: value })}
-                  />
-                ))}
-              </div>
-              <Field
-                label="Штрихкод"
-                value={product.barcode}
-                maxLength={100}
-                onChange={(e) => change({ barcode: e.target.value })}
-                hint={
-                  product.market === "wb"
-                    ? "Необязательно. Если оставить пустым, Wildberries создаст штрихкод."
-                    : "Если уже есть на упаковке — укажите его."
-                }
-              />
-              {product.market === "wb" && (
-                <details>
-                  <summary>Размер товара (для одежды и обуви)</summary>
                   <div className="listing-fields">
-                    <Text tone="muted" size="label">
-                      Для товара без размера оставьте оба поля пустыми.
-                    </Text>
                     <Field
-                      label="Размер производителя"
-                      value={product.tech_size}
-                      onChange={(e) => change({ tech_size: e.target.value })}
+                      label="Название товара *"
+                      value={product.title}
+                      maxLength={product.market === "wb" ? 60 : 500}
+                      placeholder="Например, книга «История Самарканда»"
+                      onChange={(e) => change({ title: e.target.value })}
                     />
                     <Field
-                      label="Российский размер"
-                      value={product.wb_size}
-                      onChange={(e) => change({ wb_size: e.target.value })}
+                      label={`Артикул продавца *`}
+                      value={product.offer_id}
+                      maxLength={64}
+                      hint="Ваш уникальный код товара, например BOOK-001"
+                      onChange={(e) => change({ offer_id: e.target.value })}
+                    />
+                    {product.market !== "ozon" && (
+                      <Field
+                        label="Бренд"
+                        value={product.brand}
+                        maxLength={100}
+                        onChange={(e) => change({ brand: e.target.value })}
+                      />
+                    )}
+                    <ListingNumberField
+                      label={`Цена, ${product.currency} *`}
+                      required
+                      value={product.price}
+                      hint={
+                        product.market === "wb"
+                          ? "Целая сумма в валюте кабинета"
+                          : undefined
+                      }
+                      onValue={(price) => change({ price })}
                     />
                   </div>
-                </details>
-              )}
-              {product.market === "ozon" && (
-                <Field
-                  label="Ставка НДС *"
-                  value={product.vat}
-                  placeholder="Например, 0 или 0.1"
-                  hint="Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас."
-                  onChange={(e) => change({ vat: e.target.value })}
-                />
-              )}
-            </Card>
+                  <div className="listing-inline">
+                    <Select
+                      label="Валюта кабинета"
+                      value={product.currency}
+                      options={(product.market === "wb"
+                        ? ["RUB", "UZS", "KZT", "BYN", "KGS", "AMD"]
+                        : ["RUB", "USD", "CNY", "EUR", "KZT", "BYN"]
+                      )
+                        .filter((x) => x !== "UZS")
+                        .map((x) => ({ value: x, label: x }))}
+                      onChange={(currency) => change({ currency })}
+                    />
+                    <Text tone="muted" size="label">
+                      Укажите валюту своего кабинета. Цена не конвертируется
+                      автоматически.
+                    </Text>
+                  </div>
+                  <TextareaField
+                    label={`Описание товара *`}
+                    value={product.description}
+                    maxLength={10000}
+                    onChange={(e) => change({ description: e.target.value })}
+                    rows={5}
+                  />
+                </Card>
+
+                <Card className="listing-stack">
+                  <Heading>Фото</Heading>
+                  <Text tone="muted" size="label">
+                    Прямые HTTPS-ссылки на изображения без пароля. Первое фото
+                    станет главным. До 10 фото.
+                  </Text>
+                  <TextareaField
+                    label={`Ссылки на фото — по одной в строке *`}
+                    rows={3}
+                    value={product.images.join("\n")}
+                    placeholder="https://example.com/product.jpg"
+                    onChange={(e) =>
+                      change({ images: e.target.value.split("\n") })
+                    }
+                  />
+                </Card>
+                <Card className="listing-stack">
+                  <Heading>Упаковка и штрихкод</Heading>
+                  <Text tone="muted" size="label">
+                    Размеры и вес товара вместе с упаковкой.
+                  </Text>
+                  <div className="listing-dimensions">
+                    {(
+                      [
+                        ["length", "Длина, см"],
+                        ["width", "Ширина, см"],
+                        ["height", "Высота, см"],
+                        ["weight", "Вес, г"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <ListingNumberField
+                        key={key}
+                        label={`${label} *`}
+                        required
+                        value={product[key]}
+                        onValue={(value) => change({ [key]: value })}
+                      />
+                    ))}
+                  </div>
+                  <Field
+                    label="Штрихкод"
+                    value={product.barcode}
+                    maxLength={100}
+                    onChange={(e) => change({ barcode: e.target.value })}
+                    hint={
+                      product.market === "wb"
+                        ? "Необязательно. Если оставить пустым, Wildberries создаст штрихкод."
+                        : "Если уже есть на упаковке — укажите его."
+                    }
+                  />
+                  {product.market === "wb" && (
+                    <details>
+                      <summary>Размер товара (для одежды и обуви)</summary>
+                      <div className="listing-fields">
+                        <Text tone="muted" size="label">
+                          Для товара без размера оставьте оба поля пустыми.
+                        </Text>
+                        <Field
+                          label="Размер производителя"
+                          value={product.tech_size}
+                          onChange={(e) =>
+                            change({ tech_size: e.target.value })
+                          }
+                        />
+                        <Field
+                          label="Российский размер"
+                          value={product.wb_size}
+                          onChange={(e) => change({ wb_size: e.target.value })}
+                        />
+                      </div>
+                    </details>
+                  )}
+                  {product.market === "ozon" && (
+                    <Field
+                      label="Ставка НДС *"
+                      value={product.vat}
+                      placeholder="Например, 0 или 0.1"
+                      hint="Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас."
+                      onChange={(e) => change({ vat: e.target.value })}
+                    />
+                  )}
+                </Card>
+              </>
+            )}
           </fieldset>
           <Card className="listing-stack">
             <div className="listing-inline">
@@ -616,7 +658,9 @@ export default function ProductCreatePage() {
                     disabled={!allowed}
                     onClick={() => saveClick()}
                   >
-                    Сохранить черновик
+                    {product.market === "uzum"
+                      ? "Сохранить карточку"
+                      : "Сохранить черновик"}
                   </Button>
                   {product.market !== "uzum" && (
                     <Button
@@ -632,6 +676,14 @@ export default function ProductCreatePage() {
               )}
               {product.market === "uzum" && (
                 <>
+                  <Button
+                    variant="secondary"
+                    disabled={!canEdit}
+                    loading={busy}
+                    onClick={checkCard}
+                  >
+                    Проверить карточку
+                  </Button>
                   <Button
                     variant="secondary"
                     disabled={!product.title}
@@ -651,9 +703,9 @@ export default function ProductCreatePage() {
               )}
             </div>
             <Text tone="muted" size="label">
-              Одна карточка — один вариант товара. Остатки, документы и поставки
-              настраиваются в кабинете маркетплейса. Черновики не влияют на
-              аналитику продаж.
+              {product.market === "uzum"
+                ? "Одна карточка может содержать несколько вариантов SKU. Карточки в Birla не меняют остатки и аналитику продаж."
+                : "Одна карточка — один вариант товара. Остатки и поставки настраиваются в кабинете маркетплейса."}
             </Text>
             {!allowed && (
               <Text tone="muted">
@@ -664,7 +716,7 @@ export default function ProductCreatePage() {
         </>
       )}
       <Card className="listing-stack">
-        <Heading>Ваши новые товары</Heading>
+        <Heading>Ваши карточки товаров</Heading>
         {!drafts.length ? (
           <Text tone="muted">
             Сохранённые черновики и отправленные карточки появятся здесь.

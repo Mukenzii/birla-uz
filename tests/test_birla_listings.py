@@ -267,3 +267,66 @@ def test_ozon_complex_required_fields_and_value_limits(monkeypatch):
     p['attributes']['2']=[{'value':'2'}]
     p['attributes']['3']=[{'value':s} for s in ['A','B','C']]
     with pytest.raises(HTTPException,match='не больше 2'):seller.validate(p,attrs)
+
+
+def test_uzum_card_all_sections_round_trip(client, fake):
+    register(client, 'uzum-card@test.local'); connect(client, 'uzum')
+    card = {
+        'short_description': {'ru': 'Кратко', 'uz': 'Qisqa'},
+        'composition': {'ru': 'Бумага', 'uz': 'Qog‘oz'},
+        'care': {'ru': 'Хранить сухим', 'uz': 'Quruq saqlang'},
+        'size_grid': {'ru': 'A5', 'uz': 'A5'},
+        'certificates': ['https://example.com/cert.pdf'], 'video': 'https://example.com/book.mp4',
+        'shop_sku': 'FALAQ', 'ikpu': '12345678901234567', 'discount': 50,
+        'groups': [{'id': 'cover', 'kind': 'custom', 'name': {'ru': 'Обложка', 'uz': 'Muqova'},
+                    'values': [{'id': 'hard', 'ru': 'Твёрдая', 'uz': 'Qattiq'}]}],
+        'variants': [{'id': '/cover:hard', 'name': 'Твёрдая', 'sku': 'BOOK1', 'price': 550, 'discount': 50,
+                      'ikpu': '12345678901234567', 'length': 220, 'width': 150, 'height': 30, 'weight': 300,
+                      'images': [], 'properties': [{'name': 'Язык', 'value': 'Узбекский'}]}],
+        'properties': [{'name': 'Автор', 'value': 'Автор книги'}],
+    }
+    d = create(client, 'uzum', uzum_card=card, title_uz='Kitob', description_uz='Tavsif', category_name='Книги')
+    loaded = client.get(ROOT).json()[0]['product']['uzum_card']
+    for key in ('composition','care','size_grid','short_description','certificates','video','shop_sku','properties'):
+        assert loaded[key] == card[key]
+    assert loaded['groups'][0]['values'][0]['id'] == 'hard'
+    assert loaded['variants'][0]['length'] == 220
+    r = client.post(ROOT+'/'+d['id']+'/validate', json={'revision': 1})
+    assert r.json()['valid'], r.text
+    payload = {**d['product'], 'revision': 1}
+    payload['uzum_card']['variants'][0]['discount'] = 600
+    saved = client.put(ROOT+'/'+d['id'], json=payload).json()
+    r = client.post(ROOT+'/'+d['id']+'/validate', json={'revision': saved['revision']})
+    assert not r.json()['valid'] and any('скидка' in x for x in r.json()['issues'])
+    assert client.post(ROOT+'/'+d['id']+'/submit',json={'revision':saved['revision']}).status_code == 422
+    assert not any('/upload' in call[2] or '/import' in call[2] for call in fake[0])
+
+
+def test_uzum_old_draft_and_incomplete_checklist(client, fake):
+    register(client, 'uzum-old@test.local'); connect(client, 'uzum')
+    d = create(client, 'uzum')
+    assert d['product']['uzum_card'] is None
+    response = client.post(ROOT+'/'+d['id']+'/validate', json={'revision': 1})
+    assert response.status_code == 200 and not response.json()['valid']
+    assert 'Краткое описание на русском' in response.json()['issues']
+    assert client.post(ROOT, json={**product('uzum'), 'uzum_card': {'discount': -1}}).status_code == 422
+
+
+def test_card_media_private_and_verified(client, tmp_path, monkeypatch):
+    import base64
+    from backend import listing_media
+    monkeypatch.setattr(listing_media, 'DATA', tmp_path)
+    register(client, 'media-owner@test.local')
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==')
+    r = client.post('/api/birla/listing-media', content=png, headers={'Content-Type':'image/png'})
+    assert r.status_code == 200, r.text
+    url = r.json()['url']
+    assert client.get(url).content == png
+    assert 'no-store' in client.get(url).headers['cache-control']
+    assert client.post('/api/birla/listing-media', content=b'<script/>', headers={'Content-Type':'image/png'}).status_code == 422
+    assert client.post('/api/birla/listing-media', content=png, headers={'Content-Type':'image/svg+xml'}).status_code == 422
+    assert client.post('/api/birla/listing-media', content=b'x'*(5*1024*1024+1), headers={'Content-Type':'image/png'}).status_code == 413
+    register(client, 'other-media@test.local')
+    assert client.get(url).status_code == 404
+    with db() as c: c.execute("UPDATE members SET role='analyst' WHERE user_id=(SELECT id FROM users WHERE email='other-media@test.local')")
+    assert client.post('/api/birla/listing-media', content=png, headers={'Content-Type':'image/png'}).status_code == 403

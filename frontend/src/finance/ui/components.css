@@ -389,3 +389,9 @@ textarea.ui-textarea {
   color: var(--color-icon-secondary);
   flex: none;
 }
+input.ui-input[type="file"] { height: auto; padding: var(--space-8); }
+input.ui-input[type="file"]::file-selector-button {
+  font: inherit; color: var(--color-ink); background: var(--color-canvas);
+  border: var(--stroke) solid var(--color-border); border-radius: var(--radius-8);
+  padding: var(--space-8) var(--space-12); margin-inline-end: var(--space-12); cursor: pointer;
+}

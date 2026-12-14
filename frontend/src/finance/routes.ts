@@ -37,7 +37,7 @@ export const ROUTES: Route[] = [
   { page: "abc", path: "/abc", title: "ABC-анализ", nav: true },
   { page: "finance", path: "/finance", title: "Финансы", nav: true },
   { page: "buyouts", path: "/buyouts", title: "Выкупы и прибыль", nav: true },
-  { page: "product-create", path: "/products/new", title: "Добавить товар", nav: false },
+  { page: "product-create", path: "/products/new", title: "Создать карточку товара", nav: false },
   { page: "products", path: "/products", title: "Товары", nav: true },
   { page: "dead-stock", path: "/dead-stock", title: "Неликвиды", nav: true },
   { page: "reviews", path: "/reviews", title: "Отзывы и ответы", nav: true },

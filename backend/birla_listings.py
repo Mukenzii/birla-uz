@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from .db import db
 from .security import current, permit, cipher
 from . import marketplace_listing as seller
+from .uzum_card import UzumCard, issues as uzum_card_issues
 
 router = APIRouter(prefix='/api/birla/listings')
 Market = Literal['uzum', 'wb', 'ozon']
@@ -51,6 +52,7 @@ class Product(BaseModel):
     wb_size: str = Field(default='', max_length=30)
     connection_id: str = Field(default='', max_length=64)
     revision: int = Field(default=0, ge=0)
+    uzum_card: UzumCard | None = None
 
 
 def credentials(tenant, market, connection_id=''):
@@ -200,6 +202,9 @@ def validate_draft(did: str, version: Revision, u=Depends(current)):
         if not p['category_id'] or (p['market'] == 'ozon' and not p['type_id']):
             raise HTTPException(422, 'Выберите категорию товара.')
         seller.validate(p, seller.attributes(p['market'], cred, p['category_id'], p['type_id']))
+    if p['market'] == 'uzum':
+        missing = uzum_card_issues(p)
+        return {'valid': not missing, 'issues': missing, 'revision': row['revision']}
     return {'valid': True, 'revision': row['revision']}
 
 

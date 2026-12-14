@@ -1770,5 +1770,6 @@
   "Прогноз не сохранялся": "No saved forecast",
   "Ждём синхронизацию": "Waiting for sync",
   "День ещё идёт": "Day in progress",
-  "Прогноз фиксируется до начала дня по времени Ташкента. Факт появляется после завершения дня и синхронизации; поздние отмены могут его изменить.": "Forecasts are frozen before the day begins in Tashkent time. Actuals appear after the day ends and data syncs; later cancellations may change them."
+  "Прогноз фиксируется до начала дня по времени Ташкента. Факт появляется после завершения дня и синхронизации; поздние отмены могут его изменить.": "Forecasts are frozen before the day begins in Tashkent time. Actuals appear after the day ends and data syncs; later cancellations may change them.",
+  "Создать карточку товара": "Create product card"
 }

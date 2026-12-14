@@ -181,7 +181,7 @@ export default function ProductsPage() {
         <div className="heading-row">
           <Heading level={1}>{translate("Товары")}</Heading>
           <div className="prd-inline">
-            <Button variant="primary" onClick={() => goTo("product-create")}>Добавить товар</Button>
+            <Button variant="primary" onClick={() => goTo("product-create")}>Создать карточку товара</Button>
             {view === "own" ? (
               <DataStatus banner />
             ) : (

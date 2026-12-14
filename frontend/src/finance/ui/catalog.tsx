@@ -243,6 +243,7 @@ export default function UICatalog() {
             error={translate("Значение должно быть не меньше нуля")}
           />
           <Field label={translate("Недоступное поле")} value={translate("Только для чтения")} disabled />
+          <Field label="Загрузить фотографии" type="file" accept="image/jpeg,image/png,image/webp" multiple hint="Выберите фотографии с устройства" />
           <TextareaField label="Описание товара" placeholder="Расскажите о товаре" hint="Многострочное поле с теми же стилями, что и остальные поля." />
           <TextareaField label="Описание с ошибкой" error="Добавьте описание товара" />
           <TextareaField label="Недоступное описание" defaultValue="Только для чтения" disabled />
