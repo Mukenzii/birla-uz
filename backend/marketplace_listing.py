@@ -51,6 +51,9 @@ def verify(market, credentials):
 
 
 def categories(market, credentials, query=''):
+    if market == 'uzum':
+        from .uzum_catalog import categories as uzum_categories
+        return uzum_categories(query)
     if market == 'wb':
         data = request(market, credentials, 'GET', '/content/v2/object/all',
                        params={'name': query, 'locale': 'ru', 'limit': 1000, 'offset': 0})

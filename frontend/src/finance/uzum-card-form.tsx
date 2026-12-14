@@ -11,7 +11,11 @@ import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
 import { ListingNumberField } from "./listing-number-field";
 import { ListingMedia } from "./listing-media";
-import { Groups, Properties, VariantFields } from "./uzum-card-variants";
+import { UzumProperties } from "./uzum-properties";
+import { ListingCategory } from "./listing-category";
+import { Checkbox } from "./ui/checkbox";
+import { RichTextField } from "./ui/rich-text-field";
+import { Groups, VariantFields } from "./uzum-card-variants";
 import { cardOf, type Bilingual, type UzumCard } from "./uzum-card-model";
 import type { Product } from "./listing-model";
 
@@ -20,27 +24,31 @@ function BilingualFields({
   value,
   onChange,
   rows = 3,
+  maxLength = 28000,
 }: {
   label: string;
   value: Bilingual;
   onChange: (v: Bilingual) => void;
   rows?: number;
+  maxLength?: number;
 }) {
   return (
     <div className="listing-fields">
       <TextareaField
-        label={`${label} · RU`}
-        rows={rows}
-        value={value.ru}
-        maxLength={10000}
-        onChange={(e) => onChange({ ...value, ru: e.target.value })}
-      />
-      <TextareaField
         label={`${label} · UZ`}
         rows={rows}
         value={value.uz}
-        maxLength={10000}
+        maxLength={maxLength}
+        hint={`${value.uz.length} / ${maxLength}`}
         onChange={(e) => onChange({ ...value, uz: e.target.value })}
+      />
+      <TextareaField
+        label={`${label} · RU`}
+        rows={rows}
+        value={value.ru}
+        maxLength={maxLength}
+        hint={`${value.ru.length} / ${maxLength}`}
+        onChange={(e) => onChange({ ...value, ru: e.target.value })}
       />
     </div>
   );
@@ -79,70 +87,144 @@ export function UzumCardForm({
       {step === "content" && (
         <>
           <Card className="listing-stack">
-            <Heading>Категория и название</Heading>
+            <ListingCategory
+              product={p}
+              change={(next) =>
+                change({
+                  ...next,
+                  uzum_card: {
+                    ...c,
+                    groups: [],
+                    variants: [],
+                    properties: [],
+                    specifications: {},
+                  },
+                })
+              }
+            />
+            <Text size="label" tone="muted">
+              При изменении категории характеристики и варианты очищаются.
+            </Text>
+          </Card>
+          <Card className="listing-stack">
+            <Heading>Название товара</Heading>
             <Text size="label" tone="muted">
               Заполните название на двух языках. Для сохранения черновика
               достаточно русского названия.
             </Text>
-            <Field
-              label="Категория товара *"
-              value={p.category_name}
-              placeholder="Например: Книги / Художественная литература"
-              hint="Укажите полный путь категории из каталога Uzum Seller."
-              onChange={(e) => change({ category_name: e.target.value })}
-            />
             <div className="listing-fields">
-              <Field
-                label="Название товара · RU *"
-                value={p.title}
-                maxLength={500}
-                onChange={(e) => change({ title: e.target.value })}
-              />
               <Field
                 label="Название товара · UZ *"
                 value={p.title_uz}
-                maxLength={500}
+                maxLength={90}
+                hint={`${p.title_uz.length} / 90`}
                 onChange={(e) => change({ title_uz: e.target.value })}
               />
               <Field
-                label="Бренд"
-                value={p.brand}
-                maxLength={100}
-                onChange={(e) => change({ brand: e.target.value })}
+                label="Название товара · RU *"
+                value={p.title}
+                maxLength={90}
+                hint={`${p.title.length} / 90`}
+                onChange={(e) => change({ title: e.target.value })}
               />
-              <div className="ui-field">
-                <span>НДС *</span>
-                <Select
-                  label="НДС"
-                  value={p.vat}
-                  displayValue={p.vat ? undefined : "Выберите ставку"}
-                  options={[
-                    { value: "0", label: "0%" },
-                    { value: "0.12", label: "12%" },
-                  ]}
-                  onChange={(vat) => change({ vat })}
-                />
-              </div>
             </div>
           </Card>
+          {p.category_id > 0 && (
+            <Card className="listing-stack">
+              <Heading>Производство и бренд</Heading>
+              <div className="listing-fields">
+                <div className="listing-stack">
+                  <Field
+                    label="Страна производства"
+                    value={c.country}
+                    disabled={c.no_country}
+                    onChange={(e) => patch({ country: e.target.value })}
+                  />
+                  <label className="listing-inline">
+                    <Checkbox
+                      checked={c.no_country}
+                      onChange={(e) => patch({ no_country: e.target.checked })}
+                    />
+                    Отсутствует страна производства
+                  </label>
+                </div>
+                <div className="listing-stack">
+                  <Field
+                    label="Бренд *"
+                    value={p.brand}
+                    disabled={c.no_brand}
+                    onChange={(e) => change({ brand: e.target.value })}
+                  />
+                  <label className="listing-inline">
+                    <Checkbox
+                      checked={c.no_brand}
+                      onChange={(e) => patch({ no_brand: e.target.checked })}
+                    />
+                    Отсутствует бренд
+                  </label>
+                </div>
+                <div className="listing-stack">
+                  <Field
+                    label="Модель"
+                    value={c.model}
+                    disabled={c.no_model}
+                    onChange={(e) => patch({ model: e.target.value })}
+                  />
+                  <label className="listing-inline">
+                    <Checkbox
+                      checked={c.no_model}
+                      onChange={(e) => patch({ no_model: e.target.checked })}
+                    />
+                    Отсутствует модель
+                  </label>
+                </div>
+                <ListingNumberField
+                  label="Гарантия, месяцев"
+                  value={c.warranty}
+                  onValue={(warranty) =>
+                    patch({ warranty: Math.floor(warranty) })
+                  }
+                />
+              </div>
+            </Card>
+          )}
           <Card className="listing-stack">
             <Heading>Описание товара</Heading>
             <BilingualFields
-              label="Краткое описание *"
+              label="Краткое описание"
+              maxLength={390}
               value={c.short_description}
               onChange={(short_description) => patch({ short_description })}
             />
             <Text size="label" tone="muted">
               Кратко опишите товар в 1–2 предложениях.
             </Text>
-            <BilingualFields
-              label="Полное описание *"
-              rows={5}
-              value={{ ru: p.description, uz: p.description_uz }}
-              onChange={(v) =>
-                change({ description: v.ru, description_uz: v.uz })
-              }
-            />
+            {(
+              [
+                ["description_uz", "UZ"],
+                ["description", "RU"],
+              ] as const
+            ).map(([key, lang]) => (
+              <RichTextField
+                key={key}
+                label={`Описание товара · ${lang} *`}
+                value={p[key]}
+                onChange={(v) => change({ [key]: v })}
+                imageControl={(insert) => (
+                  <details>
+                    <summary>Добавить изображение в описание</summary>
+                    <ListingMedia
+                      label={`Изображение в описание · ${lang}`}
+                      kind="description"
+                      limit={1}
+                      value={[]}
+                      onChange={(urls) => urls[0] && insert(urls[0])}
+                      {...media}
+                    />
+                  </details>
+                )}
+              />
+            ))}
           </Card>
           <Card className="listing-stack">
             <Heading>Фотографии и видео</Heading>
@@ -160,8 +242,24 @@ export function UzumCardForm({
               onChange={(v) => patch({ video: v[0] || "" })}
               {...media}
             />
+            <ListingMedia
+              label="Фото 360"
+              kind="photo360"
+              limit={1}
+              value={c.photo360 ? [c.photo360] : []}
+              onChange={(v) => patch({ photo360: v[0] || "" })}
+              {...media}
+            />
           </Card>
-          <Groups card={c} change={patch} />
+          {p.category_id > 0 ? (
+            <Groups card={c} change={patch} />
+          ) : (
+            <Card>
+              <Text tone="muted">
+                Добавить характеристику можно после выбора категории.
+              </Text>
+            </Card>
+          )}
           <Card className="listing-stack">
             <Heading>Дополнительные поля</Heading>
             <Text size="label" tone="muted">
@@ -229,6 +327,19 @@ export function UzumCardForm({
                 inputMode="numeric"
                 onChange={(e) => patch({ ikpu: e.target.value })}
               />
+              <div className="ui-field">
+                <span>НДС *</span>
+                <Select
+                  label="НДС"
+                  value={p.vat}
+                  displayValue={p.vat ? undefined : "Выберите ставку"}
+                  options={[
+                    { value: "0", label: "0%" },
+                    { value: "0.12", label: "12%" },
+                  ]}
+                  onChange={(vat) => change({ vat })}
+                />
+              </div>
             </div>
             <Text size="label" tone="muted">
               ИКПУ и ставку НДС выбирает продавец по своему товару.
@@ -300,21 +411,28 @@ export function UzumCardForm({
       {step === "properties" && (
         <Card className="listing-stack">
           <Heading>Свойства товара для фильтров</Heading>
-          <Text size="label" tone="muted">
-            Свойства зависят от категории. Перенесите названия и значения из
-            третьего шага Uzum Seller: например, язык книги, автор, переплёт.
-            Категорийный справочник Uzum пока не подключён.
-          </Text>
-          <Properties
-            value={c.properties}
-            onChange={(properties) => patch({ properties })}
+          <UzumProperties
+            category={p.category_id}
+            value={c.specifications}
+            onChange={(specifications) => patch({ specifications })}
+            legacy={c.properties}
+            onLegacy={(properties) => patch({ properties })}
           />
           {c.variants.map((v, i) => (
             <details key={v.id}>
               <summary>{v.name}: свойства варианта</summary>
-              <Properties
-                value={v.properties}
-                onChange={(properties) =>
+              <UzumProperties
+                category={p.category_id}
+                value={{ ...c.specifications, ...v.specifications }}
+                onChange={(specifications) =>
+                  patch({
+                    variants: c.variants.map((x, n) =>
+                      n === i ? { ...x, specifications } : x,
+                    ),
+                  })
+                }
+                legacy={v.properties}
+                onLegacy={(properties) =>
                   patch({
                     variants: c.variants.map((x, n) =>
                       n === i ? { ...x, properties } : x,

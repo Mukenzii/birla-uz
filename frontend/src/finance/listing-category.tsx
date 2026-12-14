@@ -97,10 +97,15 @@ export function ListingCategory({
   ).length;
   return (
     <div className="listing-stack">
-      <Heading>Категория и характеристики</Heading>
+      <Heading>
+        {product.market === "uzum"
+          ? "Категория товара"
+          : "Категория и характеристики"}
+      </Heading>
       <Text tone="muted" size="label">
-        Выберите категорию — обязательные поля загрузятся из{" "}
-        {product.market === "wb" ? "Wildberries" : "Ozon"}.
+        {product.market === "uzum"
+          ? "Найдите категорию по названию на русском или узбекском. Каталог Uzum Seller от 14 декабря 2026."
+          : `Выберите категорию — обязательные поля загрузятся из ${product.market === "wb" ? "Wildberries" : "Ozon"}.`}
       </Text>
       <div className="listing-search">
         <Field
@@ -148,7 +153,7 @@ export function ListingCategory({
           ]}
           onChange={(value) => {
             const c = categories.find((x) => `${x.id}:${x.type_id}` === value);
-            if (c)
+            if (c && (c.id !== product.category_id || c.type_id !== product.type_id))
               change({
                 category_id: c.id,
                 type_id: c.type_id,
@@ -168,7 +173,7 @@ export function ListingCategory({
           <p role="alert" className="listing-error">
             {error}
           </p>
-          {product.category_id > 0 && !loaded && (
+          {product.market !== "uzum" && product.category_id > 0 && !loaded && (
             <Button variant="secondary" onClick={() => setRetry((v) => v + 1)}>
               Повторить загрузку полей
             </Button>

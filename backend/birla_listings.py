@@ -32,8 +32,8 @@ class Product(BaseModel):
     title: str = Field(default='', max_length=500)
     title_uz: str = Field(default='', max_length=500)
     offer_id: str = Field(default='', max_length=64)
-    description: str = Field(default='', max_length=10000)
-    description_uz: str = Field(default='', max_length=10000)
+    description: str = Field(default='', max_length=120000)
+    description_uz: str = Field(default='', max_length=120000)
     brand: str = Field(default='', max_length=100)
     price: float = Field(default=0, ge=0, le=1e12)
     currency: Literal['UZS', 'RUB', 'USD', 'CNY', 'EUR', 'KZT', 'BYN', 'KGS', 'AMD'] = 'UZS'
@@ -115,6 +115,13 @@ def attribute_list(market: Literal['wb', 'ozon'], category_id: int = Query(gt=0)
     return seller.attributes(market, cred, category_id, type_id)
 
 
+@router.get('/uzum-schema')
+def uzum_schema(category_id: int = Query(gt=0), u=Depends(current)):
+    credentials(u['tenant_id'], 'uzum')
+    from .uzum_catalog import schema
+    return schema(category_id)
+
+
 @router.get('/dictionary')
 def dictionary(category_id: int = Query(gt=0), type_id: int = Query(gt=0), attribute_id: int = Query(gt=0),
                q: str = Query('', max_length=100), after: int = Query(0, ge=0), u=Depends(current)):
@@ -157,7 +164,12 @@ def checked_product(p, tenant):
     if not d['title']: raise HTTPException(422, 'Укажите название товара.')
     cid, _ = credentials(tenant, p.market, p.connection_id)
     d['connection_id'] = cid
-    if p.market == 'uzum': d['currency'] = 'UZS'
+    if p.market == 'uzum':
+        d['currency'] = 'UZS'
+        from .uzum_card import validate_text_limits
+        validate_text_limits(d)
+    elif len(p.description) > 10000 or len(p.description_uz) > 10000:
+        raise HTTPException(422, 'Описание: не более 10 000 символов.')
     elif p.currency == 'UZS': raise HTTPException(422, 'Выберите валюту кабинета маркетплейса.')
     return d
 

@@ -47,3 +47,7 @@ npm run build
 The audit rejects raw colors, raw spacing/typographic dimensions, undefined CSS tokens and direct native button/input/heading use outside the UI package. It does not replace visual/accessibility testing. Check Finance, Buyouts and the catalogue at 320/768/1024/1440px, plus the six-column KPI layout on a wide screen.
 
 Chart updates use the UI motion token (200 ms) with reduced-motion support. Horizontal rankings use one-line ellipsis labels and end values; all-null series render an empty state, while zero and negative values remain data. The Overview attention card shows three priority items without an inner scrollbar; all items and full product names are available in the shared dialog. Tooltip labels and values use regular weight. Filter-button icons use `--color-icon-secondary`.
+
+### Rich text
+
+`RichTextField` wraps Tiptap with the same field, border, surface, focus and button tokens. It stores HTML, limits visible characters, provides accessible labeling and uses the shared Select for paragraph styles. Its optional image control lets a caller apply marketplace upload rules. Keep its controlled example in `catalog.tsx`; use it for formatted marketplace descriptions instead of a raw textarea.

@@ -395,3 +395,45 @@ input.ui-input[type="file"]::file-selector-button {
   border: var(--stroke) solid var(--color-border); border-radius: var(--radius-8);
   padding: var(--space-8) var(--space-12); margin-inline-end: var(--space-12); cursor: pointer;
 }
+
+.ui-rich-text {
+  border: var(--stroke) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.ui-rich-text-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-8);
+  border-bottom: var(--stroke) solid var(--color-border);
+}
+.ui-rich-text-toolbar .ui-button[aria-pressed="true"] {
+  background: var(--color-surface-subtle);
+}
+.ui-rich-text-content {
+  min-height: 160px;
+  padding: var(--space-12);
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.ui-rich-text:focus-within {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.ui-rich-text-content p {
+  margin: 0 0 var(--space-8);
+}
+.ui-rich-text-content p:last-child {
+  margin-bottom: 0;
+}
+.ui-rich-text-content img {
+  max-width: 100%;
+  height: auto;
+}
+.ui-rich-text-content ul,
+.ui-rich-text-content ol {
+  padding-inline-start: var(--space-24);
+}

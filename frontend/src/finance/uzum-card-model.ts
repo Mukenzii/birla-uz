@@ -1,6 +1,12 @@
 import type { Product } from "./listing-model";
 export type Bilingual = { ru: string; uz: string };
 export type CardProperty = { name: string; value: string };
+export type SpecificationValue = {
+  code: string;
+  value: string;
+  value_uz: string;
+};
+export type Specifications = Record<string, SpecificationValue[]>;
 export type CardGroup = {
   id: string;
   kind: "color" | "size" | "custom";
@@ -21,6 +27,7 @@ export type CardVariant = {
   weight: number;
   images: string[];
   properties: CardProperty[];
+  specifications?: Specifications;
 };
 export type UzumCard = {
   short_description: Bilingual;
@@ -29,12 +36,20 @@ export type UzumCard = {
   size_grid: Bilingual;
   certificates: string[];
   video: string;
+  photo360: string;
+  country: string;
+  model: string;
+  no_country: boolean;
+  no_brand: boolean;
+  no_model: boolean;
+  warranty: number;
   shop_sku: string;
   ikpu: string;
   discount: number;
   groups: CardGroup[];
   variants: CardVariant[];
   properties: CardProperty[];
+  specifications: Specifications;
 };
 export const emptyUzumCard = (): UzumCard => ({
   short_description: { ru: "", uz: "" },
@@ -43,12 +58,20 @@ export const emptyUzumCard = (): UzumCard => ({
   size_grid: { ru: "", uz: "" },
   certificates: [],
   video: "",
+  photo360: "",
+  country: "",
+  model: "",
+  no_country: false,
+  no_brand: false,
+  no_model: false,
+  warranty: 6,
   shop_sku: "",
   ikpu: "",
   discount: 0,
   groups: [],
   variants: [],
   properties: [],
+  specifications: {},
 });
 export function cardOf(p: Product): UzumCard {
   return { ...emptyUzumCard(), ...p.uzum_card };
@@ -106,6 +129,11 @@ export function uzumExportRows(p: Product): (string | number)[][] {
     ["ИКПУ", c.ikpu],
     ["Скидка, сум", c.discount],
     ["Видео", c.video],
+    ["Фото 360", c.photo360],
+    ["Страна производства", c.no_country ? "Не указана" : c.country],
+    ["Бренд отсутствует", c.no_brand ? "Да" : "Нет"],
+    ["Модель", c.no_model ? "Отсутствует модель" : c.model],
+    ["Гарантия, месяцев", c.warranty],
   ];
   for (const [key, label] of [
     ["short_description", "Краткое описание"],
@@ -123,6 +151,14 @@ export function uzumExportRows(p: Product): (string | number)[][] {
     ]),
   );
   c.properties.forEach((v) => rows.push([`Свойство · ${v.name}`, v.value]));
+  Object.entries(c.specifications).forEach(([code, values]) =>
+    rows.push([
+      code,
+      values
+        .map((v) => [v.value, v.value_uz].filter(Boolean).join(" / "))
+        .join("; "),
+    ]),
+  );
   c.variants.forEach((v) => {
     for (const key of [
       "sku",
@@ -141,6 +177,14 @@ export function uzumExportRows(p: Product): (string | number)[][] {
       ]);
     v.images.forEach((url, i) => rows.push([`${v.name} · Фото ${i + 1}`, url]));
     v.properties.forEach((x) => rows.push([`${v.name} · ${x.name}`, x.value]));
+    Object.entries(v.specifications || {}).forEach(([code, values]) =>
+      rows.push([
+        `${v.name} · ${code}`,
+        values
+          .map((x) => [x.value, x.value_uz].filter(Boolean).join(" / "))
+          .join("; "),
+      ]),
+    );
   });
   return rows;
 }

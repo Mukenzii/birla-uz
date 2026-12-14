@@ -13,7 +13,7 @@ export function ListingMedia({
   label: string;
   value: string[];
   onChange: (v: string[]) => void;
-  kind?: "image" | "video" | "certificate";
+  kind?: "image" | "video" | "certificate" | "photo360" | "description";
   limit?: number;
   onBusy: (busy: boolean) => void;
   onError: (message: string) => void;
@@ -22,9 +22,13 @@ export function ListingMedia({
   const accept =
     kind === "video"
       ? "video/mp4"
-      : kind === "certificate"
-        ? "image/jpeg,image/png,image/webp,application/pdf"
-        : "image/jpeg,image/png,image/webp";
+      : kind === "photo360"
+        ? ".zip,.p3d"
+        : kind === "description"
+          ? "image/jpeg,image/webp"
+          : kind === "certificate"
+            ? "image/jpeg,image/png"
+            : "image/jpeg,image/png,image/webp";
   async function upload(files: File[]) {
     if (!files.length) return;
     if (files.length + value.length > limit) {
@@ -37,18 +41,30 @@ export function ListingMedia({
     try {
       for (const file of files) {
         const maximum =
-          (file.type === "video/mp4" || file.type === "application/pdf"
+          (kind === "photo360"
             ? 10
-            : 5) *
+            : kind === "video" || kind === "description"
+              ? 3
+              : 5) *
           1024 *
           1024;
         if (file.size > maximum)
-          throw new Error("Фото — до 5 МБ. Видео и PDF — до 10 МБ.");
-        const r = await fetch("/api/birla/listing-media", {
+          throw new Error(
+            `Файл должен быть не больше ${maximum / 1024 / 1024} МБ.`,
+          );
+        const mime =
+          kind === "photo360"
+            ? file.name.toLowerCase().endsWith(".p3d")
+              ? "application/x-p3d"
+              : "application/zip"
+            : file.type;
+        if (kind !== "photo360" && !accept.split(",").includes(mime))
+          throw new Error("Выберите файл указанного формата.");
+        const r = await fetch(`/api/birla/listing-media?kind=${kind}`, {
           method: "POST",
           signal: AbortSignal.timeout(30000),
           credentials: "same-origin",
-          headers: { "x-birla-request": "1", "Content-Type": file.type },
+          headers: { "x-birla-request": "1", "Content-Type": mime },
           body: file,
         });
         const data = await r.json();
@@ -77,10 +93,14 @@ export function ListingMedia({
         disabled={value.length >= limit}
         hint={
           kind === "image"
-            ? "JPG, PNG или WebP до 5 МБ. Uzum: от 750 × 1000 px, пропорции 3:4."
+            ? "JPG, PNG или WebP до 5 МБ. Не менее 800 px по каждой стороне. Пропорции 3:4."
             : kind === "video"
-              ? "MP4 до 10 МБ. Uzum: от 1080 × 1440 px, пропорции 3:4."
-              : "PDF или изображение сертификата."
+              ? "MP4 до 3 МБ, 1080 × 1440 px."
+              : kind === "photo360"
+                ? "Архив P3D или ZIP до 10 МБ."
+                : kind === "description"
+                  ? "JPG или WebP до 3 МБ."
+                  : "JPG или PNG до 5 МБ. Для PDF загрузите скриншоты страниц."
         }
         onChange={(e) => {
           const files = Array.from(e.target.files || []);
@@ -105,7 +125,7 @@ export function ListingMedia({
                   ? i
                     ? `Фото ${i + 1}`
                     : "Главное фото"
-                  : `${kind === "video" ? "Видео" : "Сертификат"} ${i + 1}`}
+                  : `${kind === "video" ? "Видео" : kind === "photo360" ? "Фото 360" : kind === "description" ? "Изображение" : "Сертификат"} ${i + 1}`}
               </a>
               <div className="listing-inline">
                 {kind === "image" && i > 0 && (

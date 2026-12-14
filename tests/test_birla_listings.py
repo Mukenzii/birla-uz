@@ -276,7 +276,8 @@ def test_uzum_card_all_sections_round_trip(client, fake):
         'composition': {'ru': 'Бумага', 'uz': 'Qog‘oz'},
         'care': {'ru': 'Хранить сухим', 'uz': 'Quruq saqlang'},
         'size_grid': {'ru': 'A5', 'uz': 'A5'},
-        'certificates': ['https://example.com/cert.pdf'], 'video': 'https://example.com/book.mp4',
+        'certificates': ['https://example.com/cert.png'], 'photo360': 'https://example.com/book.zip',
+        'country': 'Узбекистан', 'model': 'Книга', 'warranty': 6, 'no_brand': True, 'video': 'https://example.com/book.mp4',
         'shop_sku': 'FALAQ', 'ikpu': '12345678901234567', 'discount': 50,
         'groups': [{'id': 'cover', 'kind': 'custom', 'name': {'ru': 'Обложка', 'uz': 'Muqova'},
                     'values': [{'id': 'hard', 'ru': 'Твёрдая', 'uz': 'Qattiq'}]}],
@@ -287,7 +288,7 @@ def test_uzum_card_all_sections_round_trip(client, fake):
     }
     d = create(client, 'uzum', uzum_card=card, title_uz='Kitob', description_uz='Tavsif', category_name='Книги')
     loaded = client.get(ROOT).json()[0]['product']['uzum_card']
-    for key in ('composition','care','size_grid','short_description','certificates','video','shop_sku','properties'):
+    for key in ('composition','care','size_grid','short_description','certificates','video','photo360','country','model','warranty','no_brand','shop_sku','properties'):
         assert loaded[key] == card[key]
     assert loaded['groups'][0]['values'][0]['id'] == 'hard'
     assert loaded['variants'][0]['length'] == 220
@@ -308,7 +309,8 @@ def test_uzum_old_draft_and_incomplete_checklist(client, fake):
     assert d['product']['uzum_card'] is None
     response = client.post(ROOT+'/'+d['id']+'/validate', json={'revision': 1})
     assert response.status_code == 200 and not response.json()['valid']
-    assert 'Краткое описание на русском' in response.json()['issues']
+    assert not any('Краткое описание' in x for x in response.json()['issues'])
+    assert 'Название на узбекском' in response.json()['issues']
     assert client.post(ROOT, json={**product('uzum'), 'uzum_card': {'discount': -1}}).status_code == 422
 
 
@@ -330,3 +332,76 @@ def test_card_media_private_and_verified(client, tmp_path, monkeypatch):
     assert client.get(url).status_code == 404
     with db() as c: c.execute("UPDATE members SET role='analyst' WHERE user_id=(SELECT id FROM users WHERE email='other-media@test.local')")
     assert client.post('/api/birla/listing-media', content=png, headers={'Content-Type':'image/png'}).status_code == 403
+
+
+def test_uzum_live_form_limits_and_optional_short_description(client, fake):
+    register(client, 'uzum-limits@test.local'); connect(client, 'uzum')
+    data = {**product('uzum'), 'title_uz': 'Kitob', 'category_id': 12421, 'category_name': 'Современная проза',
+            'description': '<p>' + 'a' * 28000 + '</p>', 'description_uz': '<p>Kitob</p>',
+            'uzum_card': {'no_brand': True, 'ikpu': '12345678901234567', 'specifications': {
+                'isbn': [{'value':'9780000000000'}], 'book_type':[{'code':'book_type1'}],
+                'author':[{'value':'Автор','value_uz':'Muallif'}], 'number_of_pages1':[{'value':'172'}],
+                'filter_3267':[{'code':'filter_value_504549'}]}}}
+    r = client.post(ROOT, json=data)
+    assert r.status_code == 200, r.text
+    checked = client.post(ROOT + '/' + r.json()['id'] + '/validate', json={'revision': 1}).json()
+    assert checked['valid'], checked
+    for patch in ({'title': 'a'*91}, {'title_uz': 'a'*91}, {'description': '<p>'+'a'*28001+'</p>'},
+                  {'uzum_card': {'short_description': {'ru': 'a'*391}}}):
+        assert client.post(ROOT, json={**data, **patch}).status_code == 422
+    assert client.post(ROOT, json={**data, 'uzum_card': {'short_description': {'ru': 'a'*390}}}).status_code == 200
+
+
+def test_uzum_catalog_is_searchable_and_uses_only_leaf_categories(client, fake):
+    register(client, 'uzum-category@test.local')
+    assert client.get(ROOT + '/categories/uzum?q=книги').status_code == 409
+    connect(client, 'uzum')
+    result = client.get(ROOT + '/categories/uzum?q=современная проза').json()
+    assert any(x['id'] == 12421 and x['path'].startswith('Книги /') for x in result['items'])
+    from backend.uzum_catalog import catalog
+    rows = catalog()
+    assert len(rows) > 4000 and len({x['id'] for x in rows}) == len(rows)
+    assert all(x['path_uz'] and x['name'] for x in rows)
+    leaf = next(x for x in rows if x['id'] == 12421)
+    assert leaf in client.get(ROOT + '/categories/uzum', params={'q': leaf['path_uz'].split(' / ')[-1]}).json()['items']
+
+
+def test_uzum_media_rules_are_field_specific(client, monkeypatch, tmp_path):
+    from backend import listing_media
+    monkeypatch.setattr(listing_media, 'DATA', tmp_path)
+    register(client, 'uzum-files@test.local')
+    assert client.post('/api/birla/listing-media?kind=certificate', content=b'%PDF-test', headers={'Content-Type':'application/pdf'}).status_code == 422
+    assert client.post('/api/birla/listing-media?kind=video', content=b'x' * (3*1024*1024+1), headers={'Content-Type':'video/mp4'}).status_code == 413
+    assert client.post('/api/birla/listing-media?kind=description', content=b'x' * (3*1024*1024+1), headers={'Content-Type':'image/jpeg'}).status_code == 413
+    r = client.post('/api/birla/listing-media?kind=photo360', content=b'PK\x05\x06' + b'\0'*18, headers={'Content-Type':'application/zip'})
+    assert r.status_code == 200
+    assert 'attachment' in client.get(r.json()['url']).headers['content-disposition']
+    assert client.post('/api/birla/listing-media?kind=photo360', content=b'not a zip', headers={'Content-Type':'application/zip'}).status_code == 422
+
+
+def test_uzum_book_schema_uses_real_dictionary_codes(client, fake):
+    register(client, 'uzum-schema@test.local'); connect(client,'uzum')
+    schema = client.get(ROOT+'/uzum-schema?category_id=12421').json()
+    assert schema['available']
+    fields = {x['code']:x for x in schema['fields']}
+    assert len(fields) == 10
+    assert fields['author']['required'] and fields['author']['max_values'] == 10
+    assert fields['number_of_pages1']['min'] == 1 and fields['number_of_pages1']['max'] == 10000
+    assert len(fields['filter_3269']['options']) == 79
+    assert not client.get(ROOT+'/uzum-schema?category_id=1').json()['available']
+    from backend.uzum_card import issues
+    bad = {**product('uzum'), 'category_id':12421,'uzum_card':{'specifications':{
+        'book_type':[{'code':'invented'}], 'number_of_pages1':[{'value':'10001'}],
+        'author':[{'value':'Only one language'}]}}}
+    result = issues(bad)
+    assert any('Формат книги: выберите' in x for x in result)
+    assert any('Количество страниц: проверьте' in x for x in result)
+    assert any('Автор: заполните оба' in x for x in result)
+
+
+def test_uzum_empty_rich_text_is_not_ready_and_specification_limits(client, fake):
+    from backend.uzum_card import issues
+    assert 'Описание на русском' in issues({**product('uzum'), 'description': '<p><br></p>'})
+    register(client, 'uzum-spec-limits@test.local'); connect(client, 'uzum')
+    data = {**product('uzum'), 'uzum_card': {'specifications': {'author':[{'value':'a'}] * 11}}}
+    assert client.post(ROOT, json=data).status_code == 422

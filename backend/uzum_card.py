@@ -1,18 +1,28 @@
 """Locally prepared Uzum cards; never publishes through private seller endpoints."""
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Literal
+from typing import Annotated, Literal
 from itertools import product as combinations
+from html.parser import HTMLParser
+from fastapi import HTTPException
 
 class CardModel(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, allow_inf_nan=False)
 
 class Bilingual(CardModel):
-    ru: str = Field(default='', max_length=10000)
-    uz: str = Field(default='', max_length=10000)
+    ru: str = Field(default='', max_length=28000)
+    uz: str = Field(default='', max_length=28000)
 
 class Property(CardModel):
     name: str = Field(default='', max_length=200)
     value: str = Field(default='', max_length=1000)
+
+
+class SpecificationValue(CardModel):
+    code: str = Field(default='', max_length=100)
+    value: str = Field(default='', max_length=1000)
+    value_uz: str = Field(default='', max_length=1000)
+
+Specifications = Annotated[dict[str, Annotated[list[SpecificationValue], Field(max_length=10)]], Field(max_length=100)]
 
 class CharacteristicValue(Bilingual):
     id: str = Field(default="", max_length=64)
@@ -37,6 +47,7 @@ class Variant(CardModel):
     weight: float = Field(default=0, ge=0, le=1e7)
     images: list[str] = Field(default_factory=list, max_length=10)
     properties: list[Property] = Field(default_factory=list, max_length=100)
+    specifications: Specifications = Field(default_factory=dict)
 
 class UzumCard(CardModel):
     short_description: Bilingual = Field(default_factory=Bilingual)
@@ -45,12 +56,41 @@ class UzumCard(CardModel):
     size_grid: Bilingual = Field(default_factory=Bilingual)
     certificates: list[str] = Field(default_factory=list, max_length=10)
     video: str = Field(default='', max_length=2048)
+    photo360: str = Field(default='', max_length=2048)
+    country: str = Field(default='', max_length=200)
+    model: str = Field(default='', max_length=200)
+    no_country: bool = False
+    no_brand: bool = False
+    no_model: bool = False
+    warranty: int = Field(default=6, ge=0, le=1200)
     shop_sku: str = Field(default='', max_length=50)
     ikpu: str = Field(default='', max_length=30)
     discount: float = Field(default=0, ge=0, le=1e12)
     groups: list[Characteristic] = Field(default_factory=list, max_length=5)
     variants: list[Variant] = Field(default_factory=list, max_length=100)
     properties: list[Property] = Field(default_factory=list, max_length=100)
+    specifications: Specifications = Field(default_factory=dict)
+
+
+def text_content(value):
+    class Text(HTMLParser):
+        def __init__(self):
+            super().__init__(); self.parts = []
+        def handle_data(self, data): self.parts.append(data)
+    parser = Text(); parser.feed(value)
+    return ''.join(parser.parts)
+
+
+def validate_text_limits(p):
+    for field in ('title', 'title_uz'):
+        if len(p.get(field, '')) > 90:
+            raise HTTPException(422, 'Название Uzum: не более 90 символов на каждом языке.')
+    c = p.get('uzum_card') or {}
+    if any(len(v) > 390 for v in c.get('short_description', {}).values()):
+        raise HTTPException(422, 'Краткое описание Uzum: не более 390 символов на каждом языке.')
+    for field in ('description', 'description_uz'):
+        if len(text_content(p.get(field, ''))) > 28000:
+            raise HTTPException(422, 'Описание Uzum: не более 28 000 символов на каждом языке.')
 
 
 def issues(p):
@@ -60,9 +100,8 @@ def issues(p):
     for key, label in [('title', 'Название на русском'), ('title_uz', 'Название на узбекском'),
                        ('category_name', 'Категория'), ('description', 'Описание на русском'),
                        ('description_uz', 'Описание на узбекском'), ('offer_id', 'SKU товара')]:
-        if not p.get(key): missing.append(label)
-    for lang, name in [('ru', 'русском'), ('uz', 'узбекском')]:
-        if not c.get('short_description', {}).get(lang): missing.append('Краткое описание на ' + name)
+        if not (text_content(p.get(key, '')).strip() if key.startswith('description') else p.get(key)): missing.append(label)
+    if not p.get('brand') and not c.get('no_brand'): missing.append('Выберите бренд или отметьте «Отсутствует бренд»')
     if p.get('vat') not in ('0', '0.12'): missing.append('Ставка НДС: 0% или 12%')
     if not p.get('images') and (not c.get('variants') or any(not v.get('images') for v in c['variants'])): missing.append('Хотя бы одно фото для каждого варианта')
     groups = c.get('groups', [])
@@ -90,4 +129,24 @@ def issues(p):
         if c.get('variants'):
             if not v.get('sku') or v['sku'] in skus: missing.append(name + ': уникальный SKU')
             skus.add(v.get('sku'))
+    from .uzum_catalog import schema
+    fields = schema(p.get('category_id'))['fields']
+    for v in c.get('variants') or [{}]:
+        specs = {**c.get('specifications', {}), **v.get('specifications', {})}
+        prefix = v.get('name', 'Товар') + ': '
+        for f in fields:
+            values = [x for x in specs.get(f['code'], []) if x.get('value') or x.get('code') or x.get('value_uz')]
+            if f['required'] and not values: missing.append(prefix + f['name'])
+            if len(values) > f['max_values']: missing.append(prefix + f['name'] + ': слишком много значений')
+            for x in values:
+                if f['type'] == 'enum' and x.get('code') not in {o['code'] for o in f['options']}:
+                    missing.append(prefix + f['name'] + ': выберите значение из списка')
+                elif f['type'] == 'string' and f['localizable'] and (not x.get('value') or not x.get('value_uz')):
+                    missing.append(prefix + f['name'] + ': заполните оба языка')
+                elif f['type'] == 'numeric':
+                    try:
+                        n = float(x.get('value', ''))
+                        import math
+                        if not math.isfinite(n) or (f['integer'] and not n.is_integer()) or (f['min'] is not None and n < f['min']) or (f['max'] is not None and n > f['max']): raise ValueError()
+                    except ValueError: missing.append(prefix + f['name'] + ': проверьте диапазон и формат числа')
     return missing
