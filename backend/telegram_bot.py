@@ -59,6 +59,8 @@ GROUPS = (("reports", "Отчёты"), ("orders", "Заказы"), ("warehouse",
 PREFS = tuple(k for k, _, _ in KINDS)
 LEGACY = ("orders", "statuses", "stock", "sync")  # these four also keep their own columns
 QUIET_LABEL = "Ночью без звука · 23:00–08:00"
+DELIVERY_DEFAULTS = {"enabled": True, "quiet": True, "quiet_start": "23:00", "quiet_end": "08:00", "urgent": False}
+URGENT_KINDS = {"fbs", "out_of_stock", "blocked", "sync"}
 STATUS = {"PROCESSING": "В обработке", "TO_WITHDRAW": "Выкуплен", "CANCELED": "Отменён"}
 DIM_FIELDS = {"dim_group": "Заявленная группа", "dim_actual": "Фактическая группа", "dim_paid": "Группа для тарифа"}
 BUTTON_TODAY = "📊 Сегодня"
@@ -157,7 +159,7 @@ def store_names(c, tenant):
 def prefs_of(link):
     """All switches of one link: defaults on, the four legacy columns, then the JSON settings."""
     out = {k: True for k in PREFS}
-    out["quiet"] = True
+    out.update(DELIVERY_DEFAULTS)
     keys = link.keys()
     for k in LEGACY:
         if k in keys:
@@ -168,14 +170,14 @@ def prefs_of(link):
         extra = {}
     for k, v in extra.items():
         if k in out and k not in LEGACY:
-            out[k] = bool(v)
+            out[k] = v if k in ("quiet_start", "quiet_end") else bool(v)
     return out
 
 
 def save_prefs(c, tenant, user, chat_id, values):
     """Switches belong to one Telegram chat of one login: every person sharing an account keeps their own."""
     link = c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=? AND chat_id=?", (tenant, user, chat_id)).fetchone()
-    prefs = {**prefs_of(link), **{k: bool(v) for k, v in values.items() if k in PREFS or k == "quiet"}}
+    prefs = {**prefs_of(link), **{k: v for k, v in values.items() if k in PREFS or k in DELIVERY_DEFAULTS}}
     extra = {k: v for k, v in prefs.items() if k not in LEGACY}
     c.execute("UPDATE telegram_links SET orders=?,statuses=?,stock=?,sync=?,settings=? WHERE tenant_id=? AND user_id=? AND chat_id=?",
               (*(int(prefs[k]) for k in LEGACY), json.dumps(extra), tenant, user, chat_id))
@@ -187,7 +189,16 @@ def night(hour=None):
     return hour >= 23 or hour < 8
 
 
-def recipients(tenant, kind):
+def quiet_at(prefs, at=None):
+    at = at or datetime.now(TZ)
+    if prefs["quiet_start"] == "23:00" and prefs["quiet_end"] == "08:00":
+        return night(at.hour)
+    minute = at.hour * 60 + at.minute
+    start, end = [int(t[:2]) * 60 + int(t[3:]) for t in (prefs["quiet_start"], prefs["quiet_end"])]
+    return start <= minute < end if start < end else minute >= start or minute < end
+
+
+def recipients(tenant, kind, delivery=False):
     """[(chat_id, quiet)] of the tenant's links that want this kind."""
     assert kind in PREFS
     with db() as c:
@@ -195,18 +206,22 @@ def recipients(tenant, kind):
     out, seen = [], set()
     for link in links:
         prefs = prefs_of(link)
-        if prefs[kind] and link["chat_id"] not in seen:  # a chat linked through two logins gets one copy
+        if prefs["enabled"] and prefs[kind] and link["chat_id"] not in seen:  # a chat linked through two logins gets one copy
             seen.add(link["chat_id"])
-            out.append((link["chat_id"], prefs["quiet"]))
+            out.append((link["chat_id"], prefs if delivery else prefs["quiet"]))
     return out
 
 
-def broadcast(tenant, kind, text, night_report=False):
-    """night_report: a report about a night hour, dropped for users with quiet nights."""
-    for chat, quiet in recipients(tenant, kind):
-        if quiet and night_report:
+def broadcast(tenant, kind, text, night_report=False, report_at=None):
+    """Quiet hours mute alerts and skip hourly reports for quiet periods."""
+    for chat, prefs in recipients(tenant, kind, delivery=True):
+        quiet = prefs["quiet"] and quiet_at(prefs)
+        report_quiet = quiet_at(prefs, report_at) if report_at else (
+            night_report if (prefs["quiet_start"], prefs["quiet_end"]) == ("23:00", "08:00") else quiet_at(prefs, datetime.now(TZ) - timedelta(hours=1)))
+        if kind == "hourly" and prefs["quiet"] and (quiet or report_quiet):
             continue
-        send(chat, text, silent=quiet and night())
+        urgent = prefs["urgent"] and kind in URGENT_KINDS
+        send(chat, text, silent=quiet and not urgent)
 
 
 # ------------------------------------------------------------------ reports
@@ -528,7 +543,10 @@ def link_chat(chat, sender, code):
 
 def settings_markup(prefs):
     rows = [[{"text": ("✅ " if prefs[k] else "▫️ ") + label, "callback_data": f"pref:{k}"}] for k, _, label in KINDS]
-    rows.append([{"text": ("🌙 " if prefs["quiet"] else "🔔 ") + QUIET_LABEL, "callback_data": "pref:quiet"}])
+    master = [{"text": "🔔 Уведомления включены" if prefs["enabled"] else "⏸ Уведомления выключены", "callback_data": "pref:enabled"}]
+    rows = [master] + rows if prefs["enabled"] else [master]
+    if prefs["enabled"]:
+        rows.append([{"text": ("🌙 " if prefs["quiet"] else "🔔 ") + f"Без звука · {prefs['quiet_start']}–{prefs['quiet_end']}", "callback_data": "pref:quiet"}])
     return {"inline_keyboard": rows}
 
 
@@ -551,7 +569,7 @@ def toggle_pref(query):
     message = query.get("message") or {}
     chat_id = (message.get("chat") or {}).get("id")
     prefs = chat_prefs(chat_id) if chat_id else None
-    if prefs is None or key not in prefs:
+    if prefs is None or key not in (*PREFS, "quiet", "enabled", "urgent"):
         return call("answerCallbackQuery", callback_query_id=query.get("id"))
     with db() as c:
         for link in c.execute("SELECT tenant_id,user_id FROM telegram_links WHERE chat_id=?", (chat_id,)).fetchall():
@@ -663,7 +681,7 @@ def status(u=Depends(current)):
     for l in links:
         prefs = prefs_of(l)
         chats.append({"id": str(l["chat_id"]), "name": l["chat_name"], "linked_at": l["linked_at"],
-                      "prefs": {k: prefs[k] for k in PREFS}, "quiet": prefs["quiet"]})
+                      "prefs": {k: prefs[k] for k in PREFS}, **{k: prefs[k] for k in DELIVERY_DEFAULTS}})
     first = chats[0] if chats else {"name": None, "linked_at": None, "prefs": {k: True for k in PREFS}, "quiet": True}
     return {"configured": bool(token()), "bot": bot_username(), "linked": bool(chats), "chats": chats,
             "chat": first["name"], "linked_at": first["linked_at"], "prefs": first["prefs"], "quiet": first["quiet"],
@@ -686,13 +704,23 @@ def make_link(u=Depends(current)):
 
 
 @router.patch("/prefs")
-def set_prefs(body: dict[str, bool], chat: str | None = None, u=Depends(current)):
+def set_prefs(body: dict, chat: str | None = None, u=Depends(current)):
     link = link_of(u, chat)
     if not link:
         raise HTTPException(409, "Telegram не подключён.")
-    unknown = [k for k in body if k not in PREFS and k != "quiet"]
+    unknown = [k for k in body if k not in PREFS and k not in DELIVERY_DEFAULTS]
     if unknown:
         raise HTTPException(422, "Неизвестный тип уведомления.")
+    import re
+    for key, value in body.items():
+        if key in ("quiet_start", "quiet_end"):
+            if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
+                raise HTTPException(422, "Укажите время в формате ЧЧ:ММ.")
+        elif type(value) is not bool:
+            raise HTTPException(422, "Переключатель должен быть включён или выключен.")
+    next_prefs = {**prefs_of(link), **body}
+    if next_prefs["quiet_start"] == next_prefs["quiet_end"]:
+        raise HTTPException(422, "Начало и конец тихих часов должны отличаться.")
     if body:
         with db() as c:
             save_prefs(c, u["tenant_id"], u["user_id"], link["chat_id"], body)

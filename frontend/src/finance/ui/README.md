@@ -51,3 +51,7 @@ Chart updates use the UI motion token (200 ms) with reduced-motion support. Hori
 ### Rich text
 
 `RichTextField` wraps Tiptap with the same field, border, surface, focus and button tokens. It stores HTML, limits visible characters, provides accessible labeling and uses the shared Select for paragraph styles. Its optional image control lets a caller apply marketplace upload rules. Keep its controlled example in `catalog.tsx`; use it for formatted marketplace descriptions instead of a raw textarea.
+
+### Switches
+
+Use `Switch` for immediate on/off settings. It uses the shared Button focus and disabled behavior with `role="switch"`, a stable accessible label and `aria-checked`. Keep its interactive example in the catalogue. Hidden notification options are removed from keyboard navigation when the master switch is off.

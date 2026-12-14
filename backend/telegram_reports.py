@@ -305,13 +305,13 @@ def at(day, h, m=0):
     return datetime.combine(day, dtime(h, m), TZ)
 
 
-def send_once(tenant, kind, key, build, night_report=False):
+def send_once(tenant, kind, key, build, night_report=False, report_at=None):
     """Builds and sends a report once per key, only if someone wants this kind."""
     if not tg.recipients(tenant, kind) or not tg.fresh(tenant, [key]):
         return
     text = build()
     if text:
-        tg.broadcast(tenant, kind, text, night_report=night_report)
+        tg.broadcast(tenant, kind, text, night_report=night_report, report_at=report_at)
 
 
 def due(tenant, now):
@@ -322,7 +322,7 @@ def due(tenant, now):
     start = end - timedelta(hours=1)
     if now.minute >= 5 and synced and synced >= end:
         send_once(tenant, "hourly", f"hourly:{start:%Y-%m-%dT%H}", lambda: hourly_text(tenant, start.date(), start.hour),
-                  night_report=tg.night(start.hour))
+                  night_report=tg.night(start.hour), report_at=start)
     if at(d, 8, 5) <= now < at(d, 11) and synced and synced >= at(d, 8):
         send_once(tenant, "morning", f"morning:{d}", lambda: morning_text(tenant, d))
     if at(d, 8, 5) <= now < at(d, 12) and synced and synced >= at(d, 0, 30):

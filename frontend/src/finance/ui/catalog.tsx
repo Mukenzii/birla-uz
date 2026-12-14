@@ -1,3 +1,4 @@
+import { Switch } from "./switch";
 import { RichTextField } from "./rich-text-field";
 import { t as translate } from "../i18n";
 import { useEffect, useState } from "react";
@@ -42,6 +43,7 @@ const colors = [
 ] as const;
 const spacing = [4, 8, 12, 16, 20, 24, 32, 40, 48];
 export default function UICatalog() {
+  const [notifications, setNotifications] = useState(false);
   const [richText, setRichText] = useState("<p>Описание товара</p>");
   const [values, setValues] = useState<Record<string, string>>({});
   const [shop, setShop] = useState("all"),
@@ -248,6 +250,7 @@ export default function UICatalog() {
           <Field label="Загрузить фотографии" type="file" accept="image/jpeg,image/png,image/webp" multiple hint="Выберите фотографии с устройства" />
           <TextareaField label="Описание товара" placeholder="Расскажите о товаре" hint="Многострочное поле с теми же стилями, что и остальные поля." />
           <TextareaField label="Описание с ошибкой" error="Добавьте описание товара" />
+          <Switch label={translate("Уведомления")} checked={notifications} onChange={setNotifications} />
           <RichTextField label="Описание с форматированием" value={richText} onChange={setRichText} />
           <TextareaField label="Недоступное описание" defaultValue="Только для чтения" disabled />
           <div className="ui-field">

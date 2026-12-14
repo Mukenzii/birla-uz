@@ -170,12 +170,13 @@ def test_settings_buttons_in_the_bot(client, owner, bot):
     link(client, bot)
     tg.handle({"update_id": 7, "message": {"chat": {"id": 555, "type": "private"}, "text": "/settings"}})
     markup = [p for m, p in bot if m == "sendMessage"][-1]["reply_markup"]["inline_keyboard"]
-    assert markup[0][0]["callback_data"] == "pref:hourly" and markup[0][0]["text"].startswith("✅")
+    assert markup[0][0]["callback_data"] == "pref:enabled"
+    assert markup[1][0]["callback_data"] == "pref:hourly" and markup[1][0]["text"].startswith("✅")
     tg.handle({"update_id": 8, "callback_query": {"id": "q", "data": "pref:hourly",
                                                   "message": {"message_id": 3, "chat": {"id": 555}}}})
     assert client.get("/api/birla/telegram").json()["prefs"]["hourly"] is False
     edit = [p for m, p in bot if m == "editMessageReplyMarkup"][-1]
-    assert edit["reply_markup"]["inline_keyboard"][0][0]["text"].startswith("▫️")
+    assert edit["reply_markup"]["inline_keyboard"][1][0]["text"].startswith("▫️")
     # Another chat cannot flip someone else's switches.
     tg.handle({"update_id": 9, "callback_query": {"id": "q2", "data": "pref:hourly", "message": {"message_id": 3, "chat": {"id": 999}}}})
     assert client.get("/api/birla/telegram").json()["prefs"]["hourly"] is False
@@ -199,3 +200,54 @@ def test_market_alerts_stay_silent_without_history_then_report(client, owner, bo
     assert rep.rivals_text(t) is None  # once a week per rival product
     hits = rep.hits_text(t)
     assert "Raqib kitobi" in hits and "+40 заказов за 4 дн." in hits
+
+
+def test_master_switch_preserves_choices_and_blocks_all_automatic_messages(client, owner, bot):
+    link(client, bot)
+    s = client.patch('/api/birla/telegram/prefs?chat=555', json={'enabled':False, 'orders':False}).json()
+    assert s['linked'] and not s['chats'][0]['enabled']
+    for kind in tg.PREFS:
+        tg.broadcast(owner['tenant_id'], kind, 'must not send')
+    assert texts(bot) == []
+    s = client.patch('/api/birla/telegram/prefs?chat=555', json={'enabled':True}).json()
+    assert not s['chats'][0]['prefs']['orders']
+    tg.broadcast(owner['tenant_id'], 'sync', 'resumed')
+    assert texts(bot) == ['resumed']
+
+
+def test_custom_quiet_hours_and_urgent_exception(client, owner, bot, monkeypatch):
+    link(client, bot)
+    r = client.patch('/api/birla/telegram/prefs', json={'quiet_start':'22:30','quiet_end':'07:15','urgent':True})
+    assert r.status_code == 200
+    prefs = tg.chat_prefs(555)
+    for hour, minute, expected in [(22,29,False),(22,30,True),(0,0,True),(7,14,True),(7,15,False)]:
+        assert tg.quiet_at(prefs, datetime(2026,12,14,hour,minute,tzinfo=TZ)) is expected
+    monkeypatch.setattr(tg, 'quiet_at', lambda prefs, at=None: True)
+    tg.broadcast(owner['tenant_id'], 'orders', 'silent order')
+    tg.broadcast(owner['tenant_id'], 'fbs', 'urgent order')
+    tg.broadcast(owner['tenant_id'], 'hourly', 'skip report', report_at=datetime(2026,12,14,23,tzinfo=TZ))
+    sent = [p for m,p in bot if m == 'sendMessage']
+    assert [p['text'] for p in sent] == ['silent order', 'urgent order']
+    assert sent[0]['disable_notification'] and not sent[1].get('disable_notification')
+    client.patch('/api/birla/telegram/prefs', json={'fbs':False})
+    bot.clear()
+    tg.broadcast(owner['tenant_id'], 'fbs', 'still disabled')
+    assert not texts(bot)
+
+
+def test_notification_settings_validation_and_chat_isolation(client, owner, bot):
+    from tests.test_telegram import start
+    link(client, bot)
+    start(client.post('/api/birla/telegram/link').json()['url'].split('start=')[1], chat=777)
+    for patch in [{'quiet_start':'24:00'}, {'quiet_end':'oops'}, {'quiet_start':'08:00'}, {'enabled':'false'}, {'urgent':1}]:
+        assert client.patch('/api/birla/telegram/prefs', json=patch).status_code == 422
+    assert client.patch('/api/birla/telegram/prefs?chat=999', json={'enabled':False}).status_code == 409
+    client.patch('/api/birla/telegram/prefs?chat=555', json={'enabled':False,'quiet_start':'13:00','quiet_end':'14:00'})
+    chats = {x['id']:x for x in client.get('/api/birla/telegram').json()['chats']}
+    assert not chats['555']['enabled'] and chats['777']['enabled']
+    assert chats['777']['quiet_start'] == '23:00'
+    prefs = tg.chat_prefs(555)
+    assert tg.quiet_at(prefs, datetime(2026,12,14,13,30,tzinfo=TZ))
+    assert not tg.quiet_at(prefs, datetime(2026,12,14,14,0,tzinfo=TZ))
+    tg.toggle_pref({'id':'q','data':'pref:enabled','message':{'chat':{'id':555},'message_id':1}})
+    assert tg.chat_prefs(555)['enabled']

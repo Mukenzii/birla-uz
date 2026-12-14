@@ -437,3 +437,24 @@ input.ui-input[type="file"]::file-selector-button {
 .ui-rich-text-content ol {
   padding-inline-start: var(--space-24);
 }
+
+.ui-switch.ui-button {
+  width: var(--space-48);
+  min-width: var(--space-48);
+  height: var(--space-32);
+  min-height: var(--space-32);
+  padding: var(--space-4);
+  border: var(--stroke) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-muted);
+  justify-content: flex-start;
+}
+.ui-switch.ui-button[aria-checked="true"] { background: var(--color-brand); }
+.ui-switch-thumb {
+  width: var(--space-24);
+  height: var(--space-24);
+  border-radius: var(--radius-control);
+  background: var(--color-on-brand);
+  flex: none;
+}
+.ui-switch[aria-checked="true"] .ui-switch-thumb { margin-inline-start: auto; }
