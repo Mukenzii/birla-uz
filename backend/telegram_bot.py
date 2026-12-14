@@ -61,7 +61,7 @@ LEGACY = ("orders", "statuses", "stock", "sync")  # these four also keep their o
 QUIET_LABEL = "Ночью без звука · 23:00–08:00"
 DELIVERY_DEFAULTS = {"enabled": True, "quiet": True, "quiet_start": "23:00", "quiet_end": "08:00", "urgent": False}
 REPORT_LABELS = {
-    "morning": "Обзор магазина", "daily": "Продажи за вчера", "plan": "Задачи магазина",
+    "morning": "Продажи за ночь · 00:00–08:00", "daily": "Продажи за вчера", "plan": "Задачи магазина",
     "evening": "Продажи за сегодня", "weekly": "Продажи за последние 7 дней",
 }
 REPORT_DEFAULTS = {

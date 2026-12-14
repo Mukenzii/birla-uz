@@ -1842,5 +1842,17 @@
   "Включить и сохранить": "Enable and save",
   "Настроить отправку": "Set delivery time",
   "Что отправлять": "What to send",
-  "Отчёт": "Report"
+  "Отчёт": "Report",
+  "Главные сводки для бизнеса": "Essential business summaries",
+  "Включите нужные сводки и выберите точное время и дни для каждой. Время Ташкента · UTC+5.": "Enable the summaries you need and choose an exact time and days for each. Tashkent time · UTC+5.",
+  "Заказы, выручка, выплаты и расходы за завершённый день.": "Orders, revenue, payouts and expenses for the completed day.",
+  "Что принять, отгрузить и пополнить. Платное хранение и другие задачи магазина.": "Orders to accept and ship, stock to replenish, paid storage and other store tasks.",
+  "Продажи с начала дня, лучшие товары и оставшиеся задачи на момент отправки.": "Sales so far today, top products and outstanding tasks at the time of delivery.",
+  "Дополнительные отчёты по сохранённому расписанию. Время здесь менять не нужно.": "Additional reports follow their saved schedules. No time setup is needed here.",
+  "Другие уведомления": "Other notifications",
+  "Заказы, остатки и сбои — сразу после обнаружения при обновлении данных. Дополнительные отчёты — по расписанию ниже.": "Order, stock and connection alerts arrive when detected during a data update. Additional reports follow the schedules below.",
+  "Дополнительные отчёты": "Additional reports",
+  "По расписанию: {0} · {1} · Ташкент": "Scheduled: {0} · {1} · Tashkent",
+  "Время Ташкента · UTC+5. Тихие часы меняют звук уведомлений, а не время отправки сводок.": "Tashkent time · UTC+5. Quiet hours change notification sound, not summary delivery times.",
+  "Продажи за ночь · 00:00–08:00": "Overnight sales · 00:00–08:00"
 }

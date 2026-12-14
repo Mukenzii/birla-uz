@@ -5,7 +5,7 @@ Settings uses the shared Birla UI kit, including the reusable Switch shown in th
 Options appear below the master switch: three presets, visible report-time cards, expandable event sections, section switches, individual choices and quiet hours. Presets change event selections only, preserving the quiet schedule. Security/session controls are a separate settings section.
 
 - Essentials: FBS/DBS acceptance, low stock, sold out, blocked products, sync failures.
-- Balanced: essentials plus morning, yesterday, weekly, order statuses, lost/defective.
+- Balanced: essentials plus yesterday's sales, store tasks, today's sales, order statuses and lost/defective alerts.
 - All events: all 20 existing kinds.
 
 Preferences are stored in the existing per-chat settings JSON: enabled, quiet, quiet_start, quiet_end and urgent; no schema migration. HH:MM is validated, equal start/end is rejected. Quiet intervals use Asia/Tashkent, inclusive start/exclusive end, and can cross midnight. The default remains 23:00–08:00. Alerts are delivered silently during quiet hours. Hourly reports are skipped if delivery or the reported hour starts in quiet hours. Scheduled reports have per-chat delivery days and times displayed directly on their cards. Hourly reports remain automatic after each completed hour and fresh sync.
@@ -29,3 +29,13 @@ Tests cover input validation, partial updates, two independent chat times, selec
 The exact HH:MM input is now visible immediately for enabled reports, followed by weekday buttons. There is no Reports accordion or nested schedule disclosure to open. Reports are named by content (store overview, yesterday's sales, today's sales, last seven days, store tasks), not by daily/weekly delivery frequency. The event controls remain separate.
 
 When no reports are enabled, a setup card still shows an editable exact time, days and content selection. Enable and save applies that schedule and enables the chosen report in one request. Existing report choices and schedules are preserved. Browser verification saved 14:37, reloaded and confirmed 14:37 persisted, including the all-reports-off entry path. Layout was checked at 320 and 1440 pixels without horizontal overflow.
+
+## Essential daily summaries
+
+Only three business summaries expose delivery time and weekday editors: yesterday's sales (`daily`), store tasks (`plan`), and today's sales so far (`evening`). Each is always visible as a UI-kit card with a content description and its own switch; enabling reveals the exact HH:MM and weekday controls. The balanced preset selects these summaries. Existing subscriptions are not changed automatically.
+
+Additional reports (hourly, overnight, last seven days) and market reports use checkbox controls, with saved schedules shown as read-only text. Existing per-chat schedules are preserved and honored for backwards compatibility. Event alerts remain event-driven after sync. Quiet hours are a separate sound control. Overnight sales is labeled with its actual 00:00–08:00 data period.
+
+Selection rationale: yesterday's results show completed-day revenue and payouts, store tasks bring together FBS acceptance, replenishment and storage actions, and today's snapshot supports an end-of-day check. Uzum's official FBS guide emphasizes regularly maintaining stock to avoid interrupting sales: https://seller.uzum.uz/manual/8.fbs/ . Immediate operational alerts therefore retain their event-based delivery.
+
+Verification of the simplified controls: with all 20 kinds enabled, the browser exposed exactly three report time inputs (plus two separate quiet-hour inputs). Store tasks saved at 09:17 and survived reload; yesterday's 14:37 choice remained unchanged. Additional reports displayed read-only schedules. The 320px layout had no horizontal overflow. The 32 Telegram/report tests, production build and UI token audit passed. Telegram calls were stubbed during browser testing.
