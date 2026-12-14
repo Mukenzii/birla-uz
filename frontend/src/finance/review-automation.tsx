@@ -37,19 +37,19 @@ export function ReviewAutomation({owner,canEdit}:{owner:boolean;canEdit:boolean}
   const reviews=(inbox.data||[]).filter(r=>filter==='all'||['pending','uncertain','sending','rejected'].includes(r.state));
   return <>
     <ToolState {...connection}/>
-    <Card><div className="heading-row"><Heading level={2}>{t('Сотрудник Uzum')}</Heading><Badge tone={saved?.connected?'success':undefined}>{t(saved?.connected?'Подключён':'Не подключён')}</Badge></div>
-      <p>{t('Подключите отдельный аккаунт сотрудника для чтения отзывов и отправки ответов.')}</p>
-      <details><summary>{t('Как подключить свой номер')}</summary><ol>
-        <li>{t('Зарегистрируйте этот номер в кабинете Uzum Seller и задайте пароль.')}</li>
-        <li>{t('В основном аккаунте Uzum откройте «Сотрудники» → «Добавить сотрудника». Укажите этот номер и нужные магазины.')}</li>
-        <li>{t('Выдайте права на чтение отзывов и создание ответов. Birla проверит их при подключении.')}</li>
-        <li>{t('Введите номер и пароль сотрудника здесь. Выберите магазины, сохраните правила и включите автоответы.')}</li>
+    <Card><div className="heading-row"><Heading level={2}>{t('Аккаунт Uzum')}</Heading><Badge tone={saved?.connected?'success':undefined}>{t(saved?.connected?'Подключён':'Не подключён')}</Badge></div>
+      <p>{t('Подключите свой текущий аккаунт Uzum Seller. Подойдёт владелец магазина или сотрудник с доступом к отзывам.')}</p>
+      <details><summary>{t('Как подключить аккаунт')}</summary><ol>
+        <li>{t('Используйте номер и пароль аккаунта, через который вы уже управляете магазинами в Uzum Seller.')}</li>
+        <li>{t('Создавать нового сотрудника не нужно. У текущего аккаунта должен быть доступ к нужным магазинам и ответам на отзывы.')}</li>
+        <li>{t('Birla проверит доступ к магазинам, чтению отзывов и отправке ответов.')}</li>
+        <li>{t('Введите номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.')}</li>
       </ol><p>{t('Пароль используется только для входа и не сохраняется. Сессия хранится на сервере в зашифрованном виде.')}</p></details>
-      {saved?.connected&&<div className="tool-toolbar"><span>{saved.phone}</span>{owner&&<><Button disabled={busy} onClick={()=>setReconnect(!reconnect)}>{t('Подключить заново')}</Button><Button variant="danger" disabled={busy} onClick={()=>act(async()=>{await api(`${endpoint}/connection`,{method:'DELETE'});setReconnect(false);refresh();})}>{t('Отключить сотрудника')}</Button></>}</div>}
-      {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{phone,password}});setReconnect(false);setMessage('Сотрудник подключён. Выберите магазины.');refresh();}finally{setPassword('');}});}}>
-        <Field label="Номер сотрудника Uzum" type="tel" autoComplete="username" placeholder="+998 90 123 45 67" value={phone} onChange={e=>setPhone(e.target.value)} required/>
+      {saved?.connected&&<div className="tool-toolbar"><span>{saved.phone}</span>{owner&&<><Button disabled={busy} onClick={()=>setReconnect(!reconnect)}>{t('Подключить заново')}</Button><Button variant="danger" disabled={busy} onClick={()=>act(async()=>{await api(`${endpoint}/connection`,{method:'DELETE'});setReconnect(false);refresh();})}>{t('Отключить аккаунт')}</Button></>}</div>}
+      {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{phone,password}});setReconnect(false);setMessage('Аккаунт подключён. Выберите магазины.');refresh();}finally{setPassword('');}});}}>
+        <Field label="Номер аккаунта Uzum" type="tel" autoComplete="username" placeholder="+998 90 123 45 67" value={phone} onChange={e=>setPhone(e.target.value)} required/>
         <Field label="Пароль Uzum Seller" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required labelAction={<Button size="sm" variant="ghost" onClick={()=>setShowPassword(!showPassword)}>{t(showPassword?'Скрыть':'Показать')}</Button>}/>
-        <Button type="submit" variant="primary" loading={busy}>{t('Подключить сотрудника')}</Button>
+        <Button type="submit" variant="primary" loading={busy}>{t('Подключить аккаунт')}</Button>
       </form>}
       {!owner&&<p>{t('Подключение и автоответы настраивает владелец.')}</p>}
     </Card>

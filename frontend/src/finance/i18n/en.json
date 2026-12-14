@@ -1941,5 +1941,16 @@
   "Uzum не ответил. Проверьте соединение и повторите проверку.": "Uzum did not respond. Check the connection and try again.",
   "Проверьте доступ сотрудника к выбранным магазинам и их подключение в Birla.": "Check the coworker’s access to the selected shops and their connections in Birla.",
   "Ответ отправлен, но результат ещё не подтверждён. Проверьте отзыв в Uzum; повторной отправки не будет.": "The reply was submitted but delivery is unconfirmed. Check it in Uzum; Birla will not send it again automatically.",
-  "Отклонён модерацией": "Rejected by moderation"
+  "Отклонён модерацией": "Rejected by moderation",
+  "Аккаунт Uzum": "Uzum account",
+  "Подключите свой текущий аккаунт Uzum Seller. Подойдёт владелец магазина или сотрудник с доступом к отзывам.": "Connect your existing Uzum Seller account. A shop owner or an employee with review access can connect.",
+  "Как подключить аккаунт": "How to connect your account",
+  "Используйте номер и пароль аккаунта, через который вы уже управляете магазинами в Uzum Seller.": "Use the phone number and password of the account you already use to manage your Uzum shops.",
+  "Создавать нового сотрудника не нужно. У текущего аккаунта должен быть доступ к нужным магазинам и ответам на отзывы.": "No new employee is needed. Your current account must have access to the shops and permission to reply to reviews.",
+  "Birla проверит доступ к магазинам, чтению отзывов и отправке ответов.": "Birla will check shop access and permission to read and reply to reviews.",
+  "Введите номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.": "Enter this account’s number and password here. Choose shops, save your rules, then enable auto-replies.",
+  "Отключить аккаунт": "Disconnect account",
+  "Номер аккаунта Uzum": "Uzum account phone number",
+  "Подключить аккаунт": "Connect account",
+  "Аккаунт подключён. Выберите магазины.": "Account connected. Select your shops."
 }

@@ -2,7 +2,11 @@
 
 Implemented 2026-12-14. Open `/reviews` → **Автоответы / Auto-replies**.
 
-## Connect your number
+## Connect your existing account
+
+An existing owner account with shop/review access can connect directly using its own phone number and password. A separate employee is optional, not required. Birla does not automatically inherit a Chrome login; sign into Birla and complete its Uzum connection form.
+
+## Optional separate employee account
 
 1. Register the separate phone number in Uzum Seller and set its password. Sign into that account once in Uzum to complete any required account steps.
 2. From the main seller account, open **Сотрудники → Добавить сотрудника**. Add that number to the required shops with permission to read reviews and create replies. Birla checks the actual `PRODUCT_REVIEW_READ` and `PRODUCT_REVIEW_CREATE` permissions; it does not assume a role name grants them.
