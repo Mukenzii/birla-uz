@@ -187,3 +187,10 @@
 .notify-time-fields .ui-field { flex: 1 1 130px; min-width: 0; max-width: 220px; }
 .notify-settings .acct-actions .ui-button { white-space: normal; }
 @media (max-width: 760px) { .notify-groups { grid-template-columns: minmax(0, 1fr); } }
+
+.notify-report-row { display: grid; gap: var(--space-8); }
+.report-schedule { min-width: 0; }
+.report-schedule > summary { padding: var(--space-8) 0; font-size: var(--text-label); font-weight: var(--weight-regular); color: var(--color-brand); }
+.report-schedule-body { display: grid; gap: var(--space-12); padding: var(--space-12) 0; }
+.report-days { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.report-days .ui-button[aria-pressed="true"] { background: var(--color-brand); color: var(--color-on-brand); }

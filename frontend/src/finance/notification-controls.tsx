@@ -1,3 +1,4 @@
+import { ReportScheduleEditor, type ReportSchedules } from "./report-schedule";
 import { useEffect, useId, useState } from "react";
 import { t, formatMessage } from "./i18n";
 import { Button, Field, Heading, Text } from "./ui/primitives";
@@ -7,9 +8,9 @@ import { Switch } from "./ui/switch";
 export type TelegramChat = {
   id: string; name: string | null; linked_at: string | null;
   prefs: Record<string, boolean>; enabled: boolean; quiet: boolean;
-  quiet_start: string; quiet_end: string; urgent: boolean;
+  quiet_start: string; quiet_end: string; urgent: boolean; schedules: ReportSchedules;
 };
-export type NotificationPatch = Record<string, boolean | string>;
+export type NotificationPatch = Record<string, boolean | string | ReportSchedules>;
 type Kind = { key: string; group: string; label: string };
 const ESSENTIAL = ["fbs", "stock", "out_of_stock", "blocked", "sync"];
 const BALANCED = [...ESSENTIAL, "morning", "daily", "weekly", "statuses", "lost"];
@@ -67,8 +68,13 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
                   <Switch label={formatMessage("Уведомления: {0}", t(g.label))} checked={count === items.length}
                     onChange={on => save(Object.fromEntries(items.map(k => [k.key, on])))} />
                 </div>
-                {items.map(k => <CustomCheckbox key={k.key} checked={!!chat.prefs[k.key]}
-                  onChange={on => save({ [k.key]: on })}>{t(k.label)}</CustomCheckbox>)}
+                {items.map(k => <div className="notify-report-row" key={k.key}>
+                  <CustomCheckbox checked={!!chat.prefs[k.key]} onChange={on => save({ [k.key]: on })}>{t(k.label)}</CustomCheckbox>
+                  {chat.prefs[k.key] && chat.schedules?.[k.key] && <ReportScheduleEditor label={t(k.label)} value={chat.schedules[k.key]}
+                    save={schedule => save({ schedules: { [k.key]: schedule } })} />}
+                  {k.key === "hourly" && chat.prefs[k.key] && <Text size="caption" tone="muted">{t("Каждый час после обновления данных. Учитываются тихие часы.")}</Text>}
+                </div>)}
+                {items.some(k => chat.schedules?.[k.key]) && <Text size="caption" tone="muted">{t("Время Ташкента · UTC+5. При задержке данных отчёт придёт позже, в пределах 3 часов и того же дня.")}</Text>}
               </div>
             </details>;
           })}
@@ -87,7 +93,7 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
             <Button variant="outline" disabled={!start || !end || start === end || (start === chat.quiet_start && end === chat.quiet_end)}
               onClick={() => save({ quiet_start: start, quiet_end: end })}>{t("Применить время")}</Button>
           </div>
-          <Text size="caption" tone="muted">{t("Время Ташкента · UTC+5. Остальные отчёты приходят по расписанию выше.")}</Text>
+          <Text size="caption" tone="muted">{t("Время Ташкента · UTC+5. Расписание каждого отчёта настраивается в его разделе.")}</Text>
           {start === end && <Text role="alert">{t("Начало и конец тихих часов должны отличаться.")}</Text>}
           <CustomCheckbox checked={chat.urgent} onChange={urgent => save({ urgent })}>{t("Важные события — со звуком даже в тихие часы")}</CustomCheckbox>
           <Text size="caption" tone="muted">{t("Только выбранные уведомления: FBS/DBS к приёмке, товар закончился, блокировка товара и сбои синхронизации.")}</Text>

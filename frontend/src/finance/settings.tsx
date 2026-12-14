@@ -411,7 +411,7 @@ function TelegramSection() {
     const before = state;
     const prefs = Object.fromEntries(Object.entries(body).filter(([key]) => state.kinds.some(k => k.key === key))) as Record<string, boolean>;
     const delivery = Object.fromEntries(Object.entries(body).filter(([key]) => !state.kinds.some(k => k.key === key)));
-    setState({ ...state, chats: state.chats.map(c => c.id === id ? { ...c, ...delivery, prefs: { ...c.prefs, ...prefs } } : c) });
+    setState({ ...state, chats: state.chats.map(c => c.id === id ? { ...c, ...delivery, schedules: { ...c.schedules, ...(body.schedules as TelegramChat["schedules"] || {}) }, prefs: { ...c.prefs, ...prefs } } : c) });
     setStatus(null);
     try {
       setState(await api<TelegramState>("/api/birla/telegram/prefs" + chatQuery(id), { method: "PATCH", body }));

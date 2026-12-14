@@ -323,19 +323,51 @@ def due(tenant, now):
     if now.minute >= 5 and synced and synced >= end:
         send_once(tenant, "hourly", f"hourly:{start:%Y-%m-%dT%H}", lambda: hourly_text(tenant, start.date(), start.hour),
                   night_report=tg.night(start.hour), report_at=start)
-    if at(d, 8, 5) <= now < at(d, 11) and synced and synced >= at(d, 8):
-        send_once(tenant, "morning", f"morning:{d}", lambda: morning_text(tenant, d))
-    if at(d, 8, 5) <= now < at(d, 12) and synced and synced >= at(d, 0, 30):
-        send_once(tenant, "daily", f"daily:{d - timedelta(days=1)}", lambda: daily_text(tenant, d - timedelta(days=1)))
-    if at(d, 9) <= now < at(d, 12):
-        send_once(tenant, "plan", f"plan:{d}", lambda: plan_text(tenant))
-    if at(d, 11, 30) <= now < at(d, 15):
-        send_once(tenant, "rivals", f"rivals:{d}", lambda: rivals_text(tenant))
-        send_once(tenant, "hits", f"hits:{d}", lambda: hits_text(tenant))
-    if now >= at(d, 21):
-        send_once(tenant, "evening", f"evening:{d}", lambda: evening_text(tenant, d))
-    if d.weekday() == 6 and now >= at(d, 19):
-        send_once(tenant, "weekly", f"weekly:{d:%G-%V}", lambda: weekly_text(tenant, d))
+    builders = {
+        "morning": lambda: morning_text(tenant, d),
+        "daily": lambda: daily_text(tenant, d - timedelta(days=1)),
+        "plan": lambda: plan_text(tenant),
+        "evening": lambda: evening_text(tenant, d),
+        "weekly": lambda: weekly_text(tenant, d),
+        "rivals": lambda: rivals_text(tenant),
+        "hits": lambda: hits_text(tenant),
+    }
+    # Each chat has its own due time and delivery key. Changing one person's
+    # schedule never sends the report to another chat or duplicates today's copy.
+    cache = {}
+    for kind, build in builders.items():
+        # Respect reports already broadcast by the old global scheduler today.
+        legacy_key = (f"daily:{d - timedelta(days=1)}" if kind == "daily" else
+                      f"weekly:{d:%G-%V}" if kind == "weekly" and d.weekday() == 6 else f"{kind}:{d}")
+        with db() as c:
+            if c.execute("SELECT 1 FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, legacy_key)).fetchone():
+                continue
+        for chat, prefs in tg.recipients(tenant, kind, delivery=True):
+            schedule = prefs["schedules"][kind]
+            h, m = map(int, schedule["time"].split(":"))
+            target = at(d, h, m)
+            if d.weekday() not in schedule["days"] or not target <= now < min(target + timedelta(hours=3), at(d + timedelta(days=1), 0)):
+                continue
+            # Yesterday must be fully imported; a morning snapshot waits for
+            # a refresh after the user's chosen time.
+            if kind == "daily" and (not synced or synced < at(d, 0)):
+                continue
+            if kind == "morning" and (not synced or synced < target):
+                continue
+            key = f"report:{chat}:{kind}:{d}"
+            if not tg.fresh(tenant, [key]):
+                continue
+            try:
+                if kind not in cache:
+                    cache[kind] = build()
+                text = cache[kind]
+                if text and not tg.send(chat, text, silent=prefs["quiet"] and tg.quiet_at(prefs, now)):
+                    raise RuntimeError("Report delivery failed")
+            except Exception:
+                # A failed build/send must not permanently consume this chat's slot.
+                with db() as c:
+                    c.execute("DELETE FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, key))
+                log.exception("Scheduled report failed for %s", kind)
 
 
 def tick(now=None):

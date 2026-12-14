@@ -60,6 +60,15 @@ PREFS = tuple(k for k, _, _ in KINDS)
 LEGACY = ("orders", "statuses", "stock", "sync")  # these four also keep their own columns
 QUIET_LABEL = "Ночью без звука · 23:00–08:00"
 DELIVERY_DEFAULTS = {"enabled": True, "quiet": True, "quiet_start": "23:00", "quiet_end": "08:00", "urgent": False}
+REPORT_DEFAULTS = {
+    "morning": {"days": list(range(7)), "time": "08:00"},
+    "daily": {"days": list(range(7)), "time": "08:05"},
+    "plan": {"days": list(range(7)), "time": "09:00"},
+    "evening": {"days": list(range(7)), "time": "21:00"},
+    "weekly": {"days": [6], "time": "19:00"},
+    "rivals": {"days": list(range(7)), "time": "11:30"},
+    "hits": {"days": list(range(7)), "time": "11:30"},
+}
 URGENT_KINDS = {"fbs", "out_of_stock", "blocked", "sync"}
 STATUS = {"PROCESSING": "В обработке", "TO_WITHDRAW": "Выкуплен", "CANCELED": "Отменён"}
 DIM_FIELDS = {"dim_group": "Заявленная группа", "dim_actual": "Фактическая группа", "dim_paid": "Группа для тарифа"}
@@ -171,6 +180,7 @@ def prefs_of(link):
     for k, v in extra.items():
         if k in out and k not in LEGACY:
             out[k] = v if k in ("quiet_start", "quiet_end") else bool(v)
+    out["schedules"] = {**REPORT_DEFAULTS, **extra.get("schedules", {})}
     return out
 
 
@@ -178,6 +188,7 @@ def save_prefs(c, tenant, user, chat_id, values):
     """Switches belong to one Telegram chat of one login: every person sharing an account keeps their own."""
     link = c.execute("SELECT * FROM telegram_links WHERE tenant_id=? AND user_id=? AND chat_id=?", (tenant, user, chat_id)).fetchone()
     prefs = {**prefs_of(link), **{k: v for k, v in values.items() if k in PREFS or k in DELIVERY_DEFAULTS}}
+    prefs["schedules"] = {**prefs["schedules"], **values.get("schedules", {})}
     extra = {k: v for k, v in prefs.items() if k not in LEGACY}
     c.execute("UPDATE telegram_links SET orders=?,statuses=?,stock=?,sync=?,settings=? WHERE tenant_id=? AND user_id=? AND chat_id=?",
               (*(int(prefs[k]) for k in LEGACY), json.dumps(extra), tenant, user, chat_id))
@@ -542,7 +553,14 @@ def link_chat(chat, sender, code):
 
 
 def settings_markup(prefs):
-    rows = [[{"text": ("✅ " if prefs[k] else "▫️ ") + label, "callback_data": f"pref:{k}"}] for k, _, label in KINDS]
+    rows = []
+    weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+    for k, _, label in KINDS:
+        if k in REPORT_DEFAULTS:
+            schedule = prefs["schedules"][k]
+            days = "ежедневно" if len(schedule["days"]) == 7 else ", ".join(weekdays[d] for d in sorted(schedule["days"]))
+            label = f"{label.split(' · ')[0]} · {days} {schedule['time']}"
+        rows.append([{"text": ("✅ " if prefs[k] else "▫️ ") + label, "callback_data": f"pref:{k}"}])
     master = [{"text": "🔔 Уведомления включены" if prefs["enabled"] else "⏸ Уведомления выключены", "callback_data": "pref:enabled"}]
     rows = [master] + rows if prefs["enabled"] else [master]
     if prefs["enabled"]:
@@ -681,11 +699,11 @@ def status(u=Depends(current)):
     for l in links:
         prefs = prefs_of(l)
         chats.append({"id": str(l["chat_id"]), "name": l["chat_name"], "linked_at": l["linked_at"],
-                      "prefs": {k: prefs[k] for k in PREFS}, **{k: prefs[k] for k in DELIVERY_DEFAULTS}})
+                      "prefs": {k: prefs[k] for k in PREFS}, "schedules": prefs["schedules"], **{k: prefs[k] for k in DELIVERY_DEFAULTS}})
     first = chats[0] if chats else {"name": None, "linked_at": None, "prefs": {k: True for k in PREFS}, "quiet": True}
     return {"configured": bool(token()), "bot": bot_username(), "linked": bool(chats), "chats": chats,
             "chat": first["name"], "linked_at": first["linked_at"], "prefs": first["prefs"], "quiet": first["quiet"],
-            "kinds": [{"key": k, "group": g, "label": label} for k, g, label in KINDS],
+            "kinds": [{"key": k, "group": g, "label": label.split(" · ")[0] if k in REPORT_DEFAULTS else label} for k, g, label in KINDS],
             "groups": [{"key": k, "label": label} for k, label in GROUPS], "quiet_label": QUIET_LABEL}
 
 
@@ -708,11 +726,24 @@ def set_prefs(body: dict, chat: str | None = None, u=Depends(current)):
     link = link_of(u, chat)
     if not link:
         raise HTTPException(409, "Telegram не подключён.")
-    unknown = [k for k in body if k not in PREFS and k not in DELIVERY_DEFAULTS]
+    unknown = [k for k in body if k not in PREFS and k not in DELIVERY_DEFAULTS and k != "schedules"]
     if unknown:
         raise HTTPException(422, "Неизвестный тип уведомления.")
     import re
+    schedules = body.get("schedules", {})
+    if not isinstance(schedules, dict) or any(k not in REPORT_DEFAULTS for k in schedules):
+        raise HTTPException(422, "Неизвестное расписание отчёта.")
+    for schedule in schedules.values():
+        if not isinstance(schedule, dict) or set(schedule) != {"days", "time"}:
+            raise HTTPException(422, "Укажите дни и время отчёта.")
+        days = schedule["days"]
+        if not isinstance(days, list) or not 1 <= len(days) <= 7 or any(type(d) is not int or not 0 <= d <= 6 for d in days) or len(set(days)) != len(days):
+            raise HTTPException(422, "Выберите хотя бы один день недели без повторений.")
+        if not isinstance(schedule["time"], str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", schedule["time"]):
+            raise HTTPException(422, "Укажите время в формате ЧЧ:ММ.")
     for key, value in body.items():
+        if key == "schedules":
+            continue
         if key in ("quiet_start", "quiet_end"):
             if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
                 raise HTTPException(422, "Укажите время в формате ЧЧ:ММ.")
