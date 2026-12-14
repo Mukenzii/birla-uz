@@ -38,14 +38,14 @@ function BilingualFields({
 }) {
   return (
     <div className="listing-fields">
-      {(["uz", "ru"] as const).map(lang => <div className="listing-stack" key={lang}>
-        <TextareaField label={`${label} · ${lang.toUpperCase()}`} rows={rows} value={value[lang]}
-          maxLength={maxLength} hint={`${value[lang].length} / ${maxLength}`}
-          onChange={e => onChange({ ...value, [lang]: e.target.value })} />
-        <ListingTranslate label={`${label} · ${lang.toUpperCase()}`} field={field} source={lang}
+      {(["uz", "ru"] as const).map(lang =>
+        <ListingTranslate key={lang} label={`${label} · ${lang.toUpperCase()}`} field={field} source={lang}
           text={value[lang]} targetText={value[lang === "uz" ? "ru" : "uz"]}
-          apply={(target, text) => onChange({ ...value, [target]: text })} />
-      </div>)}
+          apply={(target, text) => onChange({ ...value, [target]: text })}>
+          {action => <TextareaField label={`${label} · ${lang.toUpperCase()}`} labelAction={action} rows={rows} value={value[lang]}
+            maxLength={maxLength} hint={`${value[lang].length} / ${maxLength}`}
+            onChange={e => onChange({ ...value, [lang]: e.target.value })} />}
+        </ListingTranslate>)}
     </div>
   );
 }
@@ -109,14 +109,15 @@ export function UzumCardForm({
               достаточно русского названия.
             </Text>
             <div className="listing-fields">
-              {(["uz", "ru"] as const).map(lang => <div className="listing-stack" key={lang}>
-                <Field label={`Название товара · ${lang.toUpperCase()} *`} value={lang === "uz" ? p.title_uz : p.title}
-                  maxLength={90} hint={`${(lang === "uz" ? p.title_uz : p.title).length} / 90`}
-                  onChange={e => change({ [lang === "uz" ? "title_uz" : "title"]: e.target.value })} />
-                <ListingTranslate label={`Название товара · ${lang.toUpperCase()}`} field="title" source={lang}
+              {(["uz", "ru"] as const).map(lang =>
+                <ListingTranslate key={lang} label={`Название товара · ${lang.toUpperCase()}`} field="title" source={lang}
                   text={lang === "uz" ? p.title_uz : p.title} targetText={lang === "uz" ? p.title : p.title_uz}
-                  apply={(target, text) => change({ [target === "uz" ? "title_uz" : "title"]: text })} />
-              </div>)}
+                  apply={(target, text) => change({ [target === "uz" ? "title_uz" : "title"]: text })}>
+                  {action => <Field label={`Название товара · ${lang.toUpperCase()} *`} labelAction={action}
+                    value={lang === "uz" ? p.title_uz : p.title}
+                    maxLength={90} hint={`${(lang === "uz" ? p.title_uz : p.title).length} / 90`}
+                    onChange={e => change({ [lang === "uz" ? "title_uz" : "title"]: e.target.value })} />}
+                </ListingTranslate>)}
             </div>
             <Text size="caption" tone="muted">{t("Нажмите «Перевести»: язык определяется по тексту автоматически. Узбекский переводится на русский, русский — на узбекский.")}</Text>
           </Card>
@@ -197,9 +198,11 @@ export function UzumCardForm({
                 ["description", "RU"],
               ] as const
             ).map(([key, lang]) => (
-              <div className="listing-stack" key={key}>
-              <RichTextField
-                label={`Описание товара · ${lang} *`}
+              <ListingTranslate key={key} label={`Описание товара · ${lang}`} field="description" source={lang === "UZ" ? "uz" : "ru"}
+                text={p[key]} targetText={p[key === "description" ? "description_uz" : "description"]}
+                apply={(target, text) => change({ [target === "uz" ? "description_uz" : "description"]: text })}>
+              {action => <RichTextField
+                label={`Описание товара · ${lang} *`} labelAction={action}
                 value={p[key]}
                 onChange={(v) => change({ [key]: v })}
                 imageControl={(insert) => (
@@ -215,11 +218,8 @@ export function UzumCardForm({
                     />
                   </details>
                 )}
-              />
-              <ListingTranslate label={`Описание товара · ${lang}`} field="description" source={lang === "UZ" ? "uz" : "ru"}
-                text={p[key]} targetText={p[key === "description" ? "description_uz" : "description"]}
-                apply={(target, text) => change({ [target === "uz" ? "description_uz" : "description"]: text })} />
-              </div>
+              />}
+              </ListingTranslate>
             ))}
           </Card>
           <Card className="listing-stack">

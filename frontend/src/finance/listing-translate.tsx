@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Globe } from "@/icons";
 import { api } from "./api";
 import { Button, Text, TextareaField } from "./ui/primitives";
@@ -10,6 +10,7 @@ export type TranslationField = "title" | "short_description" | "description" | "
 export function ListingTranslate(props: {
   label: string; field: TranslationField; source: Language; text: string; targetText: string;
   apply: (target: Language, text: string) => void;
+  children?: (action: ReactNode) => ReactNode;
 }) {
   const latest = useRef(props);
   latest.current = props;
@@ -46,9 +47,10 @@ export function ListingTranslate(props: {
     } catch (e) { setError(e instanceof Error ? t(e.message) : t("Не удалось перевести текст. Попробуйте ещё раз.")); }
     finally { setBusy(false); }
   }
+  const action = <Button size="sm" variant="secondary" loading={busy} disabled={!props.text.trim()} onClick={translate}
+    aria-label={name} title={name}><Globe />{t("Перевести")}</Button>;
   return <div className="listing-translation">
-    <Button size="sm" variant="text" loading={busy} disabled={!props.text.trim()} onClick={translate}
-      aria-label={name} title={name}><Globe />{t("Перевести")}</Button>
+    {props.children ? props.children(action) : action}
     {error && <Text size="caption" role="alert">{error}</Text>}
     {notice && <Text size="caption" role="status">{notice}</Text>}
     {undo && <Button size="sm" variant="text" disabled={busy || destination(undo.target) !== undo.text}

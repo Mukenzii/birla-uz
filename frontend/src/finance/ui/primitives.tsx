@@ -57,6 +57,7 @@ export function Textarea({
 }
 export function TextareaField({
   label,
+  labelAction,
   hint,
   error,
   id: providedId,
@@ -64,6 +65,7 @@ export function TextareaField({
   ...props
 }: ComponentPropsWithRef<"textarea"> & {
   label: string;
+  labelAction?: ReactNode;
   hint?: string;
   error?: string;
 }) {
@@ -72,7 +74,8 @@ export function TextareaField({
   const messageId = error || hint ? `${id}-message` : undefined;
   return (
     <div className="ui-field">
-      <label htmlFor={id}>{translate(label)}</label>
+      {labelAction ? <div className="ui-field-label-row"><label htmlFor={id}>{translate(label)}</label>{labelAction}</div>
+        : <label htmlFor={id}>{translate(label)}</label>}
       <Textarea
         {...props}
         id={id}
@@ -95,12 +98,14 @@ export function TextareaField({
 }
 export function Field({
   label,
+  labelAction,
   hint,
   error,
   id: providedId,
   ...props
 }: ComponentPropsWithRef<"input"> & {
   label: string;
+  labelAction?: ReactNode;
   hint?: string;
   error?: string;
 }) {
@@ -108,7 +113,8 @@ export function Field({
     id = providedId || uid;
   return (
     <div className="ui-field">
-      <label htmlFor={id}>{translate(label)}</label>
+      {labelAction ? <div className="ui-field-label-row"><label htmlFor={id}>{translate(label)}</label>{labelAction}</div>
+        : <label htmlFor={id}>{translate(label)}</label>}
       <Input
         {...props}
         id={id}

@@ -13,3 +13,9 @@ Verification: 41 translation/listing tests passed (authorization, both direction
 Final checks: all 267 backend tests, production TypeScript/Vite build and shared UI-kit audit passed.
 
 Automatic-detection verification: 45 translation/listing tests passed, along with the production build and UI audit. Real provider calls recognized Uzbek Latin, Uzbek Cyrillic and Russian. Browser tests put Cyrillic Uzbek into a RU title and Russian into a UZ title; each was detected and translated into the correct field language. Undo restored the Cyrillic Uzbek original. A Russian rich description filled its empty Uzbek counterpart.
+
+## Visible field-label actions
+
+Translate now sits beside the label of title, short-description, rich-description and additional bilingual text fields, above the input. Shared Field, TextareaField and RichTextField primitives accept labelAction; the button uses the UI kit's secondary style with globe icon and Translate label. Result/preview/Undo remain beneath the field.
+
+The reported missing-icon screenshot was reproduced in the user's existing Dia tab at 127.0.0.1:5178/products/new: it was still running the pre-translation form. The updated server bundle contains the controls; existing open tabs need a reload. The user's 354-character Uzbek short description was tested in an isolated browser workspace and translated into a 317-character Russian result. Its source was unchanged. Label placement, enabled/disabled states and 320px layout were verified; production build and UI audit passed. The original user tab was not refreshed because browser control was interrupted by ongoing user activity; unsaved text remains there.

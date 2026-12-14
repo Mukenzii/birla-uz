@@ -458,3 +458,6 @@ input.ui-input[type="file"]::file-selector-button {
   flex: none;
 }
 .ui-switch[aria-checked="true"] .ui-switch-thumb { margin-inline-start: auto; }
+
+.ui-field-label-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-8); }
+.ui-field-label-row > .ui-button { flex-shrink: 0; }

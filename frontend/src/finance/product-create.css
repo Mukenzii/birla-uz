@@ -183,3 +183,5 @@
 
 .listing-translation { display: grid; justify-items: start; gap: var(--space-8); min-width: 0; }
 .listing-translation > .listing-stack { width: 100%; }
+
+.listing-translation > .ui-field { width: 100%; min-width: 0; }

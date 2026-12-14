@@ -8,12 +8,14 @@ import { Select } from "./select";
 
 export function RichTextField({
   label,
+  labelAction,
   value,
   onChange,
   maxLength = 28000,
   imageControl,
 }: {
   label: string;
+  labelAction?: React.ReactNode;
   value: string;
   onChange: (value: string) => void;
   maxLength?: number;
@@ -50,7 +52,8 @@ export function RichTextField({
   }, [editor, value]);
   return (
     <div className="ui-field">
-      <span id={`${id}-label`}>{label}</span>
+      {labelAction ? <div className="ui-field-label-row"><span id={`${id}-label`}>{label}</span>{labelAction}</div>
+        : <span id={`${id}-label`}>{label}</span>}
       <div className="ui-rich-text">
         <div
           className="ui-rich-text-toolbar"
