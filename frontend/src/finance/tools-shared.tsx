@@ -7,7 +7,7 @@ import { getLocale } from './locale';
 import { downloadXlsx, tableSheet } from './xlsx';
 import './tools.css';
 
-export function useToolData<T>(path: string) {
+export function useToolData<T>(path: string, keepPrevious = false) {
   const { mode } = useSession();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
@@ -15,11 +15,11 @@ export function useToolData<T>(path: string) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    setData(null); setError(''); setLoading(true);
+    if (!keepPrevious) setData(null); setError(''); setLoading(true);
     if (mode === 'demo') { setLoading(false); return; }
     api<T>(path).then(d => alive && setData(d)).catch(e => alive && setError(e.message)).finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [path, tick, mode]);
+  }, [path, tick, mode, keepPrevious]);
   return { data, error, loading, reload: () => setTick(v => v + 1), demo: mode === 'demo' };
 }
 export function ToolState({ loading, error, demo, reload }: { loading: boolean; error: string; demo: boolean; reload: () => void }) {

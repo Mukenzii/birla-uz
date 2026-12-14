@@ -1,0 +1,192 @@
+import json
+import time
+import pytest
+from conftest import register
+from backend import review_automation as auto, uzum_employee as seller
+from backend.db import db
+from backend.security import cipher
+
+URL='/api/birla/review-automation'
+
+@pytest.fixture
+def remote(monkeypatch):
+    class Remote:
+        items=[]
+        sent=[]
+        access={'access':'test-access','refresh':'test-refresh','expires':time.time()+4000}
+        def detail(self, session, rid):
+            r=next(dict(x) for x in self.items if str(x['reviewId'])==str(rid))
+            reply=next((x[1] for x in self.sent if str(x[0])==str(rid)),None)
+            if reply:r['reply']={'content':reply,'status':'PUBLISHED'}
+            return r
+        def reply(self, session, rid, text):self.sent.append((rid,text))
+    r=Remote();r.items=[];r.sent=[]
+    monkeypatch.setattr(seller,'login',lambda phone,password:r.access)
+    monkeypatch.setattr(seller,'identity',lambda s:{'permissions':{'PRODUCT_REVIEW_READ':[1,2],'PRODUCT_REVIEW_CREATE':[1,2]}})
+    monkeypatch.setattr(seller,'eligible_shops',lambda s,i:[{'id':'1','name':'Books'},{'id':'2','name':'Other tenant'}])
+    monkeypatch.setattr(seller,'reviews',lambda s,shops,page=0:r.items if page==0 else [])
+    monkeypatch.setattr(seller,'review',r.detail)
+    monkeypatch.setattr(seller,'reply',r.reply)
+    return r
+
+
+def setup(client, owner):
+    with db() as c:
+        tenant=c.execute('SELECT id FROM tenants LIMIT 1').fetchone()[0]
+        c.execute("INSERT INTO stores VALUES('1',?,NULL,'Books')",(tenant,))
+    r=client.post(URL+'/connect',json={'phone':'+998 90 123 45 67','password':'private-password'})
+    assert r.status_code==200,r.text
+    assert client.put(URL+'/settings',json={'selected':['1'],'ratings':[4,5],'language':'uz'}).status_code==200
+    return tenant
+
+
+def item(rid=10,rating=5,created=None,shop=1):
+    return {'reviewId':rid,'shop':{'id':shop},'product':{'title':'Book'},'rating':rating,'content':'Great','dateCreated':(created or time.time())*1000,'replyStatus':None}
+
+
+def test_connection_encrypts_and_filters_shops(client,owner,remote):
+    tenant=setup(client,owner)
+    data=client.get(URL).json()
+    assert data['shops']==[{'id':'1','name':'Books'}]
+    assert not data['enabled'] and 'secret' not in data and 'password' not in data
+    assert '1234567' not in data['phone']
+    with db() as c:secret=c.execute('SELECT secret FROM uzum_employee').fetchone()[0]
+    assert 'test-access' not in secret and 'private-password' not in secret
+    assert json.loads(cipher().decrypt(secret.encode()))['refresh']=='test-refresh'
+    assert client.put(URL+'/settings',json={'selected':['2'],'ratings':[5]}).status_code==403
+
+
+def test_auto_only_new_selected_ratings_once(client,owner,remote):
+    tenant=setup(client,owner)
+    assert client.post(URL+'/enabled',json={'enabled':True}).status_code==200
+    remote.items=[item(10),item(11,1),item(12,5,time.time()-86400)]
+    auto.sync(tenant,automatic=True);auto.sync(tenant,automatic=True)
+    assert len(remote.sent)==1 and remote.sent[0][0]=='10'
+    assert 'rahmat' in remote.sent[0][1]
+    data=client.get(URL+'/reviews').json()
+    assert {r['id']:r['state'] for r in data}=={'10':'published','11':'pending','12':'pending'}
+
+
+def test_refresh_never_posts_and_manual_send_verifies(client,owner,remote):
+    setup(client,owner);remote.items=[item()]
+    assert client.post(URL+'/sync').status_code==200
+    assert not remote.sent
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thank you'}).status_code==200
+    assert len(remote.sent)==1
+    client.post(URL+'/reviews/10/reply',json={'text':'Another'})
+    assert len(remote.sent)==1
+
+
+def test_ambiguous_send_never_retries_and_pauses(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner);remote.items=[item()]
+    def timeout(s,r,t):raise seller.SellerError('Unknown send result')
+    monkeypatch.setattr(seller,'reply',timeout)
+    client.post(URL+'/sync')
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thanks'}).status_code==400
+    assert client.get(URL+'/reviews').json()[0]['state']=='uncertain'
+    assert not client.get(URL).json()['enabled']
+    monkeypatch.setattr(seller,'reply',remote.reply)
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thanks'}).status_code==409
+    assert not remote.sent
+
+
+def test_no_post_when_external_reply_exists(client,owner,remote):
+    setup(client,owner);remote.items=[item()];client.post(URL+'/sync')
+    remote.items[0]['reply']={'content':'A human replied','status':'PUBLISHED'}
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thanks'}).status_code==200
+    assert not remote.sent
+
+
+def test_pause_disconnect_and_rule_changes(client,owner,remote):
+    tenant=setup(client,owner)
+    client.post(URL+'/enabled',json={'enabled':True})
+    client.put(URL+'/settings',json={'selected':['1'],'ratings':[5]})
+    assert not client.get(URL).json()['enabled']
+    remote.items=[item()];auto.sync(tenant,automatic=True);assert not remote.sent
+    client.delete(URL+'/connection');assert client.get(URL).json()=={'connected':False}
+    with db() as c:assert not c.execute('SELECT secret FROM uzum_employee').fetchone()
+
+
+def test_tenant_isolation_and_roles(client,owner,remote):
+    setup(client,owner);remote.items=[item()];client.post(URL+'/sync')
+    register(client,'other@example.test')
+    assert client.get(URL).json()=={'connected':False}
+    assert client.get(URL+'/reviews').json()==[]
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thanks'}).status_code==409
+    with db() as c:c.execute("UPDATE members SET role='editor'")
+    assert client.post(URL+'/connect',json={'phone':'998901234567','password':'x'}).status_code==403
+    assert client.post(URL+'/enabled',json={'enabled':True}).status_code==403
+    with db() as c:c.execute("UPDATE members SET role='analyst'")
+    assert client.post(URL+'/sync').status_code==403
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thanks'}).status_code==403
+
+
+def test_revoked_permission_blocks_post(client,owner,remote,monkeypatch):
+    setup(client,owner);remote.items=[item()];client.post(URL+'/sync')
+    monkeypatch.setattr(seller,'identity',lambda s:{'permissions':{}})
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Thanks'}).status_code==400
+    assert not remote.sent
+
+
+def test_refresh_tokens_persist_before_use(client,owner,remote,monkeypatch):
+    remote.access['expires']=time.time()-1
+    setup(client,owner)
+    refreshed={'access':'new','refresh':'rotated','expires':time.time()+3600}
+    monkeypatch.setattr(seller,'refresh',lambda s:refreshed)
+    assert client.post(URL+'/sync').status_code==200
+    with db() as c:r=c.execute('SELECT secret FROM uzum_employee').fetchone()
+    assert json.loads(cipher().decrypt(r[0].encode()))==refreshed
+
+
+def test_wrong_shop_and_unknown_date_do_not_send(client,owner,remote):
+    tenant=setup(client,owner);client.post(URL+'/enabled',json={'enabled':True})
+    remote.items=[item()];remote.items[0]['dateCreated']=None
+    auto.sync(tenant,automatic=True);assert not remote.sent
+    remote.items=[item(22,shop=2)]
+    with pytest.raises(seller.SellerError):auto.sync(tenant,automatic=True)
+    assert not remote.sent
+
+
+def test_adapter_observed_contract_and_no_secret_errors(monkeypatch):
+    calls=[]
+    class R:
+        status_code=200;content=b'{}'
+        def json(self):return {'payload':[]}
+    def request(method,url,**kw):calls.append((method,url,kw));return R()
+    monkeypatch.setattr(seller.httpx,'request',request)
+    s={'access':'test'}
+    assert seller.reviews(s,['1'])==[]
+    assert calls[-1][1].endswith('/seller/product-reviews')
+    assert calls[-1][2]['json']=={'shopIds':[1],'filter':'ALL'}
+    seller.reply(s,'123','Thanks')
+    assert calls[-1][2]['json']==[{'reviewId':123,'content':'Thanks'}]
+    R.status_code=403
+    with pytest.raises(seller.SellerError) as error:seller.reply(s,'123','Thanks')
+    assert 'test' not in str(error.value)
+
+
+def test_pagination_and_moderation_reconciliation(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner)
+    pages=[]
+    def fetch(s,shops,page=0):
+        pages.append(page)
+        return [item(100+i) for i in range(20)] if page==0 else [item(200)]
+    monkeypatch.setattr(seller,'reviews',fetch)
+    auto.sync(tenant)
+    assert pages==[0,1] and len(client.get(URL+'/reviews').json())==21
+    remote.items=[item(100)];remote.items[0]['replyStatus']='DECLINED'
+    monkeypatch.setattr(seller,'reviews',lambda s,shops,page=0:remote.items)
+    auto.sync(tenant)
+    assert next(x for x in client.get(URL+'/reviews').json() if x['id']=='100')['state']=='rejected'
+    assert not remote.sent
+
+
+def test_restart_claim_and_changed_rating_block_send(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner);client.post(URL+'/enabled',json={'enabled':True})
+    remote.items=[item()];auto.sync(tenant)
+    with db() as c:c.execute("UPDATE uzum_review_queue SET state='sending'")
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Again'}).status_code==409
+    with db() as c:c.execute("UPDATE uzum_review_queue SET state='pending'")
+    monkeypatch.setattr(seller,'review',lambda s,r:item(10,1))
+    auto.sync(tenant,automatic=True)
+    assert not remote.sent

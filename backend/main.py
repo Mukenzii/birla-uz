@@ -41,6 +41,7 @@ async def lifespan(app):
     if os.getenv("BIRLA_SCHEDULER","1")=="1":
         threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
         threading.Thread(target=birla_listings.worker,args=(stop,),daemon=True).start()
+        threading.Thread(target=review_automation.worker,args=(stop,),daemon=True).start()
         threading.Thread(target=birla_forecast.history_worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
@@ -65,6 +66,8 @@ from . import birla_ops, birla_market
 app.include_router(birla_ops.router)
 from . import birla_tools
 app.include_router(birla_tools.router)
+from . import review_automation
+app.include_router(review_automation.router)
 from . import birla_growth
 app.include_router(birla_growth.router)
 from . import birla_listings

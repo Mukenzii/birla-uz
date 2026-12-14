@@ -1,0 +1,311 @@
+"""Tenant-scoped coworker connection, review inbox and explicit auto-reply opt-in."""
+import json
+import re
+import threading
+import time
+from collections import defaultdict
+from datetime import datetime
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, SecretStr
+from . import uzum_employee as seller
+from .db import db
+from .security import current, permit, cipher, rate_limit
+from .birla_tools import review_settings
+from .analytics import stamp
+
+router = APIRouter(prefix='/api/birla/review-automation')
+locks = defaultdict(threading.RLock)
+
+
+def log(c, tenant, actor, action):
+    c.execute('INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)', (tenant, actor, action, stamp()))
+
+
+def connection(tenant):
+    with db() as c:
+        r = c.execute('SELECT * FROM uzum_employee WHERE tenant_id=?', (tenant,)).fetchone()
+    if not r:
+        raise HTTPException(409, 'Сначала подключите сотрудника Uzum.')
+    return dict(r)
+
+
+def session_for(tenant, row):
+    try:
+        session = json.loads(cipher().decrypt(row['secret'].encode()))
+    except Exception:
+        raise seller.SellerError('Подключите сотрудника заново: сохранённая сессия недоступна.', auth=True) from None
+    if session['expires'] < time.time() + 120:
+        session = seller.refresh(session)
+        with db() as c:
+            c.execute('UPDATE uzum_employee SET secret=? WHERE tenant_id=?', (cipher().encrypt(json.dumps(session).encode()).decode(), tenant))
+    return session
+
+
+def check_scope(tenant, session, selected):
+    identity = seller.identity(session)
+    rights = identity['permissions']
+    allowed = {str(x) for x in rights.get('PRODUCT_REVIEW_READ', [])} & {str(x) for x in rights.get('PRODUCT_REVIEW_CREATE', [])}
+    with db() as c:
+        own = {r[0] for r in c.execute('SELECT id FROM stores WHERE tenant_id=?', (tenant,))}
+    if not selected or not set(selected) <= (allowed & own):
+        raise seller.SellerError('Проверьте доступ сотрудника к выбранным магазинам и их подключение в Birla.', auth=True)
+
+
+def fail(tenant, error):
+    with db() as c:
+        c.execute('UPDATE uzum_employee SET enabled=0,error=?,checked=? WHERE tenant_id=?', (str(error), time.time(), tenant))
+
+
+@router.get('')
+def status(u=Depends(current)):
+    with db() as c:
+        r = c.execute('SELECT phone,shops,selected,enabled,since,ratings,language,error,checked FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
+    if not r:
+        return {'connected': False}
+    out = dict(r)
+    for key in ('shops', 'selected', 'ratings'):
+        out[key] = json.loads(out[key])
+    out['enabled'] = bool(out['enabled'])
+    return out | {'connected': True}
+
+
+class Credentials(BaseModel):
+    phone: str = Field(min_length=9, max_length=30)
+    password: SecretStr = Field(min_length=1, max_length=200)
+
+
+@router.post('/connect')
+def connect(a: Credentials, u=Depends(current)):
+    permit(u, ('owner',))
+    rate_limit('uzum-employee:' + u['tenant_id'])
+    phone = re.sub(r'[\s()+-]', '', a.phone)
+    if not re.fullmatch(r'998\d{9}', phone):
+        raise HTTPException(422, 'Введите номер в формате +998 XX XXX XX XX.')
+    with locks[u['tenant_id']]:
+        try:
+            session = seller.login(phone, a.password.get_secret_value())
+            info = seller.identity(session)
+            shops = seller.eligible_shops(session, info)
+            with db() as c:
+                own = {r[0] for r in c.execute('SELECT id FROM stores WHERE tenant_id=?', (u['tenant_id'],))}
+            shops = [s for s in shops if s['id'] in own]
+            if not shops:
+                raise HTTPException(422, 'Нет общих магазинов с правами на отзывы. Подключите магазин в Birla и выдайте сотруднику права на чтение и ответы.')
+            secret = cipher().encrypt(json.dumps(session).encode()).decode()
+            with db() as c:
+                c.execute('''INSERT INTO uzum_employee(tenant_id,secret,phone,shops) VALUES(?,?,?,?)
+                    ON CONFLICT(tenant_id) DO UPDATE SET secret=excluded.secret,phone=excluded.phone,
+                    shops=excluded.shops,selected='[]',enabled=0,error='',since=0''',
+                    (u['tenant_id'], secret, '+' + phone[:3] + ' ••• •• ' + phone[-4:], json.dumps(shops)))
+                log(c, u['tenant_id'], u['email'], 'review.employee.connected')
+        except seller.SellerError as e:
+            raise HTTPException(400, str(e)) from None
+    return status(u)
+
+
+@router.delete('/connection')
+def disconnect(u=Depends(current)):
+    permit(u, ('owner',))
+    with locks[u['tenant_id']], db() as c:
+        c.execute('DELETE FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],))
+        log(c, u['tenant_id'], u['email'], 'review.employee.disconnected')
+    return {'ok': True}
+
+
+class Settings(BaseModel):
+    selected: list[str] = Field(min_length=1, max_length=50)
+    ratings: list[int] = Field(min_length=1, max_length=5)
+    language: Literal['ru', 'uz'] = 'ru'
+
+
+@router.put('/settings')
+def settings(a: Settings, u=Depends(current)):
+    permit(u, ('owner',))
+    if not set(a.ratings) <= {1, 2, 3, 4, 5} or any(not x.isdigit() for x in a.selected):
+        raise HTTPException(422, 'Проверьте магазины и оценки.')
+    with locks[u['tenant_id']]:
+        row = connection(u['tenant_id'])
+        if not set(a.selected) <= {x['id'] for x in json.loads(row['shops'])}:
+            raise HTTPException(403, 'Магазин недоступен сотруднику.')
+        with db() as c:
+            # Changed rules require a fresh, explicit enable action.
+            c.execute('UPDATE uzum_employee SET selected=?,ratings=?,language=?,enabled=0 WHERE tenant_id=?',
+                      (json.dumps(sorted(set(a.selected))), json.dumps(sorted(set(a.ratings))), a.language, u['tenant_id']))
+            log(c, u['tenant_id'], u['email'], 'review.automation.rules.saved')
+    return status(u)
+
+
+class Toggle(BaseModel):
+    enabled: bool
+
+
+@router.post('/enabled')
+def toggle(a: Toggle, u=Depends(current)):
+    permit(u, ('owner',))
+    with locks[u['tenant_id']]:
+        row = connection(u['tenant_id'])
+        if a.enabled:
+            try:
+                session = session_for(u['tenant_id'], row)
+                selected = json.loads(row['selected'])
+                check_scope(u['tenant_id'], session, selected)
+                # Check the real review contract before enabling. No publishing here.
+                seller.reviews(session, selected)
+            except seller.SellerError as e:
+                fail(u['tenant_id'], e)
+                raise HTTPException(400, str(e)) from None
+        with db() as c:
+            c.execute('UPDATE uzum_employee SET enabled=?,since=?,error=? WHERE tenant_id=?',
+                      (int(a.enabled), time.time() if a.enabled and not row['enabled'] else row['since'], '' if a.enabled else row['error'], u['tenant_id']))
+            log(c, u['tenant_id'], u['email'], 'review.automation.enabled' if a.enabled else 'review.automation.paused')
+    return status(u)
+
+
+def created_at(value):
+    try:
+        if isinstance(value, (int, float)):
+            return value / 1000 if value > 1e11 else value
+        return datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp()
+    except (TypeError, ValueError, AttributeError):
+        return 0  # Unknown date never qualifies for automatic sending.
+
+
+def ingest(tenant, item, selected):
+    rid, shop, rating = str(item.get('reviewId', '')), str((item.get('shop') or {}).get('id', '')), item.get('rating')
+    if not rid.isdigit() or shop not in selected or rating not in (1, 2, 3, 4, 5):
+        raise seller.SellerError('Неизвестный формат отзыва Uzum. Проверьте подключение.')
+    replied = bool(item.get('replyStatus') or item.get('reply'))
+    remote_status = item.get('replyStatus') or (item.get('reply') or {}).get('status')
+    state = {'PUBLISHED': 'published', 'DECLINED': 'rejected', 'CREATED': 'moderation', 'EDITED': 'moderation'}.get(remote_status, 'answered' if replied else 'pending')
+    with db() as c:
+        c.execute('''INSERT INTO uzum_review_queue(tenant_id,id,shop,product,rating,body,created,state,updated)
+            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id,id) DO UPDATE SET
+            product=excluded.product,rating=excluded.rating,body=excluded.body,
+            state=CASE WHEN ? THEN excluded.state ELSE uzum_review_queue.state END,updated=excluded.updated''',
+            (tenant, rid, shop, str((item.get('product') or {}).get('title') or (item.get('product') or {}).get('name') or 'Товар'),
+             rating, '\n'.join(str(item[x]) for x in ('content', 'pros', 'cons') if item.get(x)),
+             created_at(item.get('dateCreated')), state, time.time(), replied))
+    return rid
+
+
+def send_one(tenant, rid, answer, automatic=False):
+    """Caller holds the tenant lock. Claim durably BEFORE sending; never blind-retry a POST."""
+    row = connection(tenant)
+    selected = json.loads(row['selected'])
+    session = session_for(tenant, row)
+    check_scope(tenant, session, selected)
+    with db() as c:
+        item = c.execute('SELECT * FROM uzum_review_queue WHERE tenant_id=? AND id=?', (tenant, rid)).fetchone()
+    if not item or item['shop'] not in selected:
+        raise HTTPException(404, 'Отзыв недоступен.')
+    if automatic and (not row['enabled'] or item['created'] < row['since'] or item['rating'] not in json.loads(row['ratings'])):
+        return
+    detail = seller.review(session, rid)
+    if str((detail.get('shop') or {}).get('id')) != item['shop']:
+        raise seller.SellerError('Магазин отзыва не совпадает. Отправка отменена.')
+    if automatic and detail.get('rating') not in json.loads(row['ratings']):
+        return
+    if detail.get('reply') or detail.get('replyStatus'):
+        with db() as c:
+            c.execute("UPDATE uzum_review_queue SET state='answered',message='' WHERE tenant_id=? AND id=?", (tenant, rid))
+        return
+    with db() as c:
+        claimed = c.execute("UPDATE uzum_review_queue SET state='sending',answer=?,updated=? WHERE tenant_id=? AND id=? AND state='pending'", (answer, time.time(), tenant, rid)).rowcount
+    if not claimed:
+        raise HTTPException(409, 'Ответ уже обработан. Обновите список.')
+    try:
+        seller.reply(session, rid, answer)
+        # A 2xx can still mean moderation. Verify the remote reply before claiming success.
+        verified = seller.review(session, rid)
+        remote_reply = verified.get('reply') or {}
+        if not remote_reply or remote_reply.get('content') != answer:
+            raise seller.SellerError('Ответ отправлен, но результат ещё не подтверждён. Проверьте отзыв в Uzum; повторной отправки не будет.')
+        state = {'PUBLISHED': 'published', 'DECLINED': 'rejected'}.get(remote_reply.get('status'), 'moderation')
+        with db() as c:
+            c.execute('UPDATE uzum_review_queue SET state=?,message=?,updated=? WHERE tenant_id=? AND id=?', (state, '', time.time(), tenant, rid))
+            log(c, tenant, 'automation' if automatic else 'review-editor', 'review.reply.submitted:' + rid)
+    except seller.SellerError as e:
+        with db() as c:
+            c.execute("UPDATE uzum_review_queue SET state='uncertain',message=?,updated=? WHERE tenant_id=? AND id=?", (str(e), time.time(), tenant, rid))
+        raise
+
+
+def sync(tenant, automatic=False):
+    with locks[tenant]:
+        row = connection(tenant)
+        if automatic and not row['enabled']:
+            return
+        selected = json.loads(row['selected'])
+        session = session_for(tenant, row)
+        check_scope(tenant, session, selected)
+        ids = []
+        # Bounded pagination. Persisted review IDs prevent duplicates across pages and restarts.
+        for page in range(50):
+            items = seller.reviews(session, selected, page)
+            ids.extend(ingest(tenant, item, selected) for item in items)
+            if len(items) < 20:
+                break
+        if automatic:
+            templates = review_settings(tenant)['templates'][row['language']]
+            with db() as c:
+                pending = c.execute("SELECT * FROM uzum_review_queue WHERE tenant_id=? AND state='pending' AND created>=? ORDER BY created LIMIT 20", (tenant, row['since'])).fetchall()
+            for item in pending:
+                if item['id'] not in ids or item['shop'] not in selected or item['rating'] not in json.loads(row['ratings']):
+                    continue
+                key = str(item['rating']) if item['rating'] >= 3 else 'low'
+                send_one(tenant, item['id'], templates[key], automatic=True)
+        with db() as c:
+            c.execute("UPDATE uzum_employee SET checked=?,error='' WHERE tenant_id=?", (time.time(), tenant))
+
+
+@router.post('/sync')
+def sync_now(u=Depends(current)):
+    permit(u)
+    rate_limit('review-sync:' + u['tenant_id'])
+    try:
+        sync(u['tenant_id'])  # Refresh never publishes.
+    except seller.SellerError as e:
+        fail(u['tenant_id'], e)
+        raise HTTPException(400, str(e)) from None
+    return {'ok': True}
+
+
+@router.get('/reviews')
+def inbox(u=Depends(current)):
+    with db() as c:
+        return [dict(r) for r in c.execute('SELECT id,shop,product,rating,body,state,answer,message,created FROM uzum_review_queue WHERE tenant_id=? ORDER BY created DESC LIMIT 300', (u['tenant_id'],))]
+
+
+class Answer(BaseModel):
+    text: str = Field(min_length=1, max_length=3000)
+
+
+@router.post('/reviews/{rid}/reply')
+def manual_reply(rid: str, a: Answer, u=Depends(current)):
+    permit(u)
+    rate_limit('review-send:' + u['tenant_id'])
+    if not rid.isdigit() or not a.text.strip():
+        raise HTTPException(422, 'Введите текст ответа.')
+    with locks[u['tenant_id']]:
+        try:
+            send_one(u['tenant_id'], rid, a.text.strip())
+        except seller.SellerError as e:
+            fail(u['tenant_id'], e)
+            raise HTTPException(400, str(e)) from None
+    return {'ok': True}
+
+
+def worker(stop):
+    while not stop.wait(60):
+        with db() as c:
+            tenants = [r[0] for r in c.execute('SELECT tenant_id FROM uzum_employee WHERE enabled=1 AND checked<?', (time.time()-300,))]
+        for tenant in tenants:
+            if stop.is_set():
+                return
+            try:
+                sync(tenant, automatic=True)
+            except seller.SellerError as e:
+                fail(tenant, e)
+            except Exception:
+                fail(tenant, 'Автоответы приостановлены. Проверьте подключение и обновите отзывы.')
