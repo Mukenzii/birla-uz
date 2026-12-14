@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, ChevronLeft, ExternalLink } from "@/icons";
+import { t } from "./i18n";
+import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState } from "react";
+import { Tooltip, TooltipProvider } from "./ui/tooltip";
+import { ChevronLeft, Plus, ExternalLink } from "@/icons";
 import { api } from "./api";
 import { useSession } from "./session";
 import { goTo } from "./routes";
@@ -33,7 +35,7 @@ import {
 import { downloadXlsx, tableSheet } from "./xlsx";
 import "./product-create.css";
 
-export default function ProductCreatePage() {
+export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void> }) {
   const session = useSession();
   const live = session.mode === "live";
   const allowed = live && session.user?.role !== "analyst";
@@ -288,26 +290,37 @@ export default function ProductCreatePage() {
     );
   };
   const accounts = connection?.accounts || [];
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice || cardIssues?.length)
+      feedback.current?.scrollIntoView({ block: "nearest" });
+  }, [notice, cardIssues]);
+  const goBack = useCallback(() => {
+    if (busy) return;
+    if (dirty) setPendingOpen("back");
+    else goTo("products");
+  }, [busy, dirty]);
+  useImperativeHandle(backRef, () => goBack, [goBack]);
+  const backLabel = t("Назад к товарам");
   return (
     <div className="ui-page listing-page">
       <Card>
         <div className="listing-heading">
-          <div>
-            <Button
-              variant="text"
-              disabled={busy}
-              onClick={() => {
-                if (dirty) setPendingOpen("back");
-                else goTo("products");
-              }}
-            >
-              <ChevronLeft />
-              Товары
-            </Button>
+          <div className="listing-title">
+            <TooltipProvider delayDuration={220}>
+              <Tooltip label={backLabel}>
+                <Button
+                  className="listing-back"
+                  variant="secondary"
+                  aria-label={backLabel}
+                  disabled={busy}
+                  onClick={goBack}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+              </Tooltip>
+            </TooltipProvider>
             <Heading level={1}>Создать карточку товара</Heading>
-            <Text tone="muted">
-              Подготовьте карточку товара для выбранного маркетплейса.
-            </Text>
           </div>
           <Button
             variant="secondary"
@@ -318,64 +331,69 @@ export default function ProductCreatePage() {
             Новая карточка
           </Button>
         </div>
-      </Card>
-      <Card className="listing-stack">
-        <Heading>Где разместить товар</Heading>
-        <Segments<Market>
-          label="Маркетплейс"
-          value={product.market}
-          onChange={selectMarket}
-          items={[
-            ["uzum", "Uzum"],
-            ["wb", "Wildberries"],
-            ["ozon", "Ozon"],
-          ]}
-        />
-        {loading ? (
-          <Text role="status">Проверяем подключения…</Text>
-        ) : connected ? (
-          <div className="listing-inline">
-            <Badge tone="success">Подключено</Badge>
-            {accounts.length > 1 ? (
-              <Select
-                label="Магазин"
-                value={product.connection_id || accounts[0].id}
-                options={accounts.map((c) => ({ value: c.id, label: c.name }))}
-                disabled={!canEdit}
-                onChange={(id) => change({ connection_id: id })}
-              />
-            ) : (
-              <Text tone="muted">{accounts[0]?.name}</Text>
-            )}
-          </div>
-        ) : (
-          <div className="listing-connection">
-            <div>
-              <Heading level={3}>
-                Подключите {marketNames[product.market]}
-              </Heading>
-              <Text tone="muted">
-                После подключения появятся поля для добавления товара.
-              </Text>
+        <div className="listing-inline uc-market">
+          <Segments<Market>
+            label="Маркетплейс"
+            value={product.market}
+            onChange={selectMarket}
+            items={[
+              ["uzum", "Uzum"],
+              ["wb", "Wildberries"],
+              ["ozon", "Ozon"],
+            ]}
+          />
+          {loading ? (
+            <Text role="status">Проверяем подключения…</Text>
+          ) : connected ? (
+            <div className="listing-inline">
+              <Badge tone="success">Подключено</Badge>
+              {accounts.length > 1 ? (
+                <Select
+                  label="Магазин"
+                  value={product.connection_id || accounts[0].id}
+                  options={accounts.map((c) => ({
+                    value: c.id,
+                    label: c.name,
+                  }))}
+                  disabled={!canEdit}
+                  onChange={(id) => change({ connection_id: id })}
+                />
+              ) : (
+                <Text tone="muted">{accounts[0]?.name}</Text>
+              )}
             </div>
-            <Button
-              variant="primary"
-              disabled={!owner || !live}
-              onClick={() => setConnectOpen(true)}
-            >
-              Добавить API-ключ
-            </Button>
-            {!live ? (
-              <Text tone="muted">
-                Войдите в аккаунт, чтобы подключить магазин и сохранить товары.
-              </Text>
-            ) : (
-              !owner && (
-                <Text tone="muted">API-ключ добавляет владелец аккаунта.</Text>
-              )
-            )}
-          </div>
-        )}
+          ) : (
+            <div className="listing-connection">
+              <div>
+                <Heading level={3}>
+                  Подключите {marketNames[product.market]}
+                </Heading>
+                <Text tone="muted">
+                  После подключения появятся поля для добавления товара.
+                </Text>
+              </div>
+              <Button
+                variant="primary"
+                disabled={!owner || !live}
+                onClick={() => setConnectOpen(true)}
+              >
+                Добавить API-ключ
+              </Button>
+              {!live ? (
+                <Text tone="muted">
+                  Войдите в аккаунт, чтобы подключить магазин и сохранить
+                  товары.
+                </Text>
+              ) : (
+                !owner && (
+                  <Text tone="muted">
+                    API-ключ добавляет владелец аккаунта.
+                  </Text>
+                )
+              )}
+            </div>
+          )}
+        </div>
       </Card>
       {error && (
         <Card>
@@ -398,21 +416,23 @@ export default function ProductCreatePage() {
           </Button>
         </Card>
       )}
-      {notice && (
-        <Card>
-          <Text role="status">{notice}</Text>
-        </Card>
-      )}
-      {cardIssues && cardIssues.length > 0 && (
-        <Card className="listing-stack">
-          <Heading>Что ещё заполнить</Heading>
-          <ul>
-            {cardIssues.map((issue, i) => (
-              <li key={i}>{issue}</li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <div className="uc-feedback" ref={feedback}>
+        {notice && (
+          <Card>
+            <Text role="status">{notice}</Text>
+          </Card>
+        )}
+        {cardIssues && cardIssues.length > 0 && (
+          <Card className="listing-stack">
+            <Heading>Что ещё заполнить</Heading>
+            <ul>
+              {cardIssues.map((issue, i) => (
+                <li key={i}>{issue}</li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
       {connected && (
         <>
           {draft && (
@@ -454,16 +474,6 @@ export default function ProductCreatePage() {
               )}
             </Card>
           )}
-          {product.market === "uzum" && (
-            <Card className="listing-note">
-              <Heading level={3}>Карточка Uzum в Birla</Heading>
-              <Text tone="muted">
-                Заполните карточку и сохраните её в Birla. Публикация в Uzum
-                выполняется в кабинете продавца. Выгрузка содержит данные
-                карточки для переноса, это не шаблон импорта Uzum.
-              </Text>
-            </Card>
-          )}
           {!canEdit && (
             <Card>
               <Text role="status">
@@ -480,6 +490,9 @@ export default function ProductCreatePage() {
           >
             {product.market === "uzum" ? (
               <UzumCardForm
+                dirty={dirty}
+                onSave={() => saveClick()}
+                onCheck={checkCard}
                 product={product}
                 change={change}
                 onBusy={setBusy}
@@ -648,42 +661,28 @@ export default function ProductCreatePage() {
           </fieldset>
           <Card className="listing-stack">
             <div className="listing-inline">
-              {editable(draft) && (
+              {editable(draft) && product.market !== "uzum" && (
                 <>
                   <Button
-                    variant={
-                      product.market === "uzum" ? "primary" : "secondary"
-                    }
+                    variant="secondary"
                     loading={busy}
                     disabled={!allowed}
                     onClick={() => saveClick()}
                   >
-                    {product.market === "uzum"
-                      ? "Сохранить карточку"
-                      : "Сохранить черновик"}
+                    Сохранить черновик
                   </Button>
-                  {product.market !== "uzum" && (
-                    <Button
-                      variant="primary"
-                      disabled={!allowed}
-                      loading={busy}
-                      onClick={() => saveClick(true)}
-                    >
-                      Проверить и отправить
-                    </Button>
-                  )}
+                  <Button
+                    variant="primary"
+                    disabled={!allowed}
+                    loading={busy}
+                    onClick={() => saveClick(true)}
+                  >
+                    Проверить и отправить
+                  </Button>
                 </>
               )}
               {product.market === "uzum" && (
                 <>
-                  <Button
-                    variant="secondary"
-                    disabled={!canEdit}
-                    loading={busy}
-                    onClick={checkCard}
-                  >
-                    Проверить карточку
-                  </Button>
                   <Button
                     variant="secondary"
                     disabled={!product.title}
@@ -704,7 +703,7 @@ export default function ProductCreatePage() {
             </div>
             <Text tone="muted" size="label">
               {product.market === "uzum"
-                ? "Одна карточка может содержать несколько вариантов SKU. Карточки в Birla не меняют остатки и аналитику продаж."
+                ? "Файл содержит данные для переноса в Uzum Seller. Это не шаблон импорта."
                 : "Одна карточка — один вариант товара. Остатки и поставки настраиваются в кабинете маркетплейса."}
             </Text>
             {!allowed && (

@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { Button, Field, Text } from "./ui/primitives";
+import { ListingGallery } from "./listing-gallery";
+import { Upload } from "@/icons";
+import { useRef, useState } from "react";
+import { Button, Field, Text, Heading } from "./ui/primitives";
 
 export function ListingMedia({
   label,
+  heading = false,
   value,
   onChange,
   kind = "image",
@@ -11,6 +14,7 @@ export function ListingMedia({
   limit = 10,
 }: {
   label: string;
+  heading?: boolean;
   value: string[];
   onChange: (v: string[]) => void;
   kind?: "image" | "video" | "certificate" | "photo360" | "description";
@@ -19,6 +23,8 @@ export function ListingMedia({
   onError: (message: string) => void;
 }) {
   const [link, setLink] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  const [loading, setLoading] = useState(false);
   const accept =
     kind === "video"
       ? "video/mp4"
@@ -35,6 +41,7 @@ export function ListingMedia({
       onError(`Можно добавить до ${limit} файлов.`);
       return;
     }
+    setLoading(true);
     onBusy(true);
     onError("");
     const added: string[] = [];
@@ -80,108 +87,121 @@ export function ListingMedia({
       onError((e as Error).message);
     } finally {
       if (added.length) onChange([...value, ...added]);
+      setLoading(false);
       onBusy(false);
     }
   }
   return (
     <div className="listing-stack">
-      <Field
-        label={label}
-        type="file"
-        accept={accept}
-        multiple={limit > 1}
-        disabled={value.length >= limit}
-        hint={
-          kind === "image"
-            ? "JPG, PNG или WebP до 5 МБ. Не менее 800 px по каждой стороне. Пропорции 3:4."
-            : kind === "video"
-              ? "MP4 до 3 МБ, 1080 × 1440 px."
-              : kind === "photo360"
-                ? "Архив P3D или ZIP до 10 МБ."
-                : kind === "description"
-                  ? "JPG или WebP до 3 МБ."
-                  : "JPG или PNG до 5 МБ. Для PDF загрузите скриншоты страниц."
-        }
-        onChange={(e) => {
-          const files = Array.from(e.target.files || []);
-          e.target.value = "";
-          void upload(files);
-        }}
-      />
-      {value.length > 0 && (
-        <div className="listing-media-grid">
+      <div className="uc-count">
+        {heading ? <Heading>{label}</Heading> : <Text>{label}</Text>}
+        <Text tone="muted" size="label">
+          {value.length} / {limit}
+        </Text>
+      </div>
+      {loading && (
+        <Text role="status" tone="muted">
+          Загрузка…
+        </Text>
+      )}
+      {kind === "image" ? (
+        <ListingGallery
+          images={value}
+          limit={limit}
+          hint="JPG, PNG или WebP · до 5 МБ · от 800 px по каждой стороне · 3:4"
+          add={upload}
+          onChange={onChange}
+          disabled={loading}
+        />
+      ) : (
+        <>
+          {value.length < limit && (
+            <>
+              <input
+                hidden
+                ref={picker}
+                type="file"
+                accept={accept}
+                multiple={limit > 1}
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  void upload(files);
+                }}
+              />
+              <button
+                type="button"
+                className="uc-drop"
+                onClick={() => picker.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.dataset.over = "true";
+                }}
+                onDragLeave={(e) => delete e.currentTarget.dataset.over}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  delete e.currentTarget.dataset.over;
+                  if (!e.currentTarget.matches(":disabled"))
+                    void upload(Array.from(e.dataTransfer.files));
+                }}
+              >
+                <Upload />
+                Выбрать {limit > 1 ? "файлы" : "файл"}
+                <small>
+                  {kind === "video"
+                    ? "MP4 до 3 МБ, 1080 × 1440 px"
+                    : kind === "photo360"
+                      ? "P3D или ZIP до 10 МБ"
+                      : kind === "description"
+                        ? "JPG или WebP до 3 МБ"
+                        : "JPG или PNG до 5 МБ. Для PDF загрузите скриншоты страниц."}
+                </small>
+              </button>
+            </>
+          )}
           {value.map((url, i) => (
-            <div className="listing-media-item" key={`${i}:${url}`}>
-              {kind === "image" && (
-                <img
-                  src={url}
-                  alt={`Фото товара ${i + 1}`}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                />
-              )}
+            <div className="uc-count" key={url + i}>
               <a href={url} target="_blank" rel="noreferrer">
-                {kind === "image"
-                  ? i
-                    ? `Фото ${i + 1}`
-                    : "Главное фото"
-                  : `${kind === "video" ? "Видео" : kind === "photo360" ? "Фото 360" : kind === "description" ? "Изображение" : "Сертификат"} ${i + 1}`}
+                {label} {i + 1}
               </a>
-              <div className="listing-inline">
-                {kind === "image" && i > 0 && (
-                  <Button
-                    variant="text"
-                    size="sm"
-                    onClick={() =>
-                      onChange([url, ...value.filter((_, n) => n !== i)])
-                    }
-                  >
-                    Сделать главным
-                  </Button>
-                )}
-                <Button
-                  variant="text"
-                  size="sm"
-                  aria-label={`Убрать файл ${i + 1}`}
-                  onClick={() => onChange(value.filter((_, n) => n !== i))}
-                >
-                  Убрать
-                </Button>
-              </div>
+              <Button
+                variant="text"
+                size="sm"
+                onClick={() => onChange(value.filter((_, n) => n !== i))}
+              >
+                Убрать
+              </Button>
             </div>
           ))}
-        </div>
+        </>
       )}
-      <details>
-        <summary>Добавить по ссылке</summary>
-        <div className="listing-search">
-          <Field
-            label={`HTTPS-ссылка: ${label}`}
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-          />
-          <Button
-            variant="secondary"
-            disabled={!link || value.length >= limit}
-            onClick={() => {
-              try {
-                const url = new URL(link);
-                if (url.protocol !== "https:") throw new Error();
-                onChange([...value, url.href]);
-                setLink("");
-              } catch {
-                onError("Укажите полную HTTPS-ссылку.");
-              }
-            }}
-          >
-            Добавить
-          </Button>
-        </div>
-      </details>
-      {kind === "image" && (
-        <Text size="caption" tone="muted">
-          Общие фото используются для вариантов без собственных фотографий.
-        </Text>
+      {value.length < limit && (
+        <details className="media-toggle">
+          <summary>Добавить по ссылке</summary>
+          <div className="listing-search">
+            <Field
+              label={`HTTPS-ссылка: ${label}`}
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+            />
+            <Button
+              variant="secondary"
+              disabled={!link || value.length >= limit}
+              onClick={() => {
+                try {
+                  const url = new URL(link);
+                  if (url.protocol !== "https:") throw new Error();
+                  onChange([...value, url.href]);
+                  setLink("");
+                } catch {
+                  onError("Укажите полную HTTPS-ссылку.");
+                }
+              }}
+            >
+              Добавить
+            </Button>
+          </div>
+        </details>
       )}
     </div>
   );

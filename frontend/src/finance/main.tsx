@@ -177,6 +177,7 @@ function BackToTop({ page }: { page: string }) {
 }
 
 function App() {
+  const listingBack = React.useRef<(() => void) | null>(null);
   const language = useLanguage();
   const [menuMode, setMenuMode] = useState<"expanded" | "compact">(() => {
     try {
@@ -440,8 +441,16 @@ function App() {
           >
             <Menu />
           </Button>
-          <span className="breadcrumb">
+          <span className={page === "product-create" ? "breadcrumb listing-crumb" : "breadcrumb"}>
+            {page === "product-create" ? (
+              <a href={pathFor("products")} onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                listingBack.current?.();
+              }}>{translate(pageTitles.products)}</a>
+            ) : (
             <a href={pathFor("overview")} onClick={(e) => { e.preventDefault(); navigate("overview"); }}>{translate("Рабочее пространство")}</a>
+            )}
             <ChevronRight /> <b>{translate(pageTitles[page])}</b>
           </span>
           <div className="account">
@@ -485,7 +494,7 @@ function App() {
         ) : page === "compare" ? (
           <ComparePage />
         ) : page === "product-create" ? (
-          <ProductCreatePage />
+          <ProductCreatePage backRef={listingBack} />
         ) : page === "products" ? (
           <ProductsPage />
         ) : page === "stores" ? (
