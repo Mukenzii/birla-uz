@@ -305,13 +305,61 @@ def at(day, h, m=0):
     return datetime.combine(day, dtime(h, m), TZ)
 
 
-def send_once(tenant, kind, key, build, night_report=False, report_at=None):
-    """Builds and sends a report once per key, only if someone wants this kind."""
-    if not tg.recipients(tenant, kind) or not tg.fresh(tenant, [key]):
-        return
-    text = build()
-    if text:
-        tg.broadcast(tenant, kind, text, night_report=night_report, report_at=report_at)
+def forget(tenant, key):
+    with db() as c:
+        c.execute("DELETE FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, key))
+
+
+def deliver(tenant, chat, key, text, silent=False, image_build=None):
+    """Track text and image separately: a failed image never duplicates delivered text."""
+    for part, send in [("text", lambda: tg.send(chat, text, silent=silent)),
+                       ("image", lambda: tg.send_photo(chat, image_build(), silent=silent))]:
+        if part == "image" and image_build is None:
+            continue
+        part_key = f"{key}:{part}"
+        if not tg.fresh(tenant, [part_key]):
+            continue
+        try:
+            if not send():
+                raise RuntimeError("Report delivery failed")
+        except Exception:
+            forget(tenant, part_key)
+            raise
+
+
+def image_builder(tenant, kind, day, hour=None):
+    # Render at most once per tick for all recipients; not retained across tenants.
+    image = None
+    def build():
+        nonlocal image
+        if image is None:
+            from .report_image import build as render
+            image = render(tenant, kind, day, hour)
+        return image
+    return build
+
+
+def send_once(tenant, kind, key, build, night_report=False, report_at=None, image_build=None):
+    """Hourly delivery is per-chat, including partial text/photo retry progress."""
+    with db() as c:
+        if c.execute("SELECT 1 FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, key)).fetchone():
+            return  # an older backend already broadcast this hour
+    text = None
+    for chat, prefs in tg.recipients(tenant, kind, delivery=True):
+        quiet = prefs["quiet"] and tg.quiet_at(prefs)
+        if kind == "hourly" and prefs["quiet"] and (quiet or tg.quiet_at(prefs, report_at)):
+            continue
+        chat_key = f"{key}:{chat}"
+        if not tg.fresh(tenant, [chat_key]):
+            continue
+        try:
+            if text is None:
+                text = build()
+            if text:
+                deliver(tenant, chat, chat_key, text, silent=quiet, image_build=image_build)
+        except Exception:
+            forget(tenant, chat_key)
+            log.exception("Hourly report delivery failed")
 
 
 def due(tenant, now):
@@ -322,7 +370,8 @@ def due(tenant, now):
     start = end - timedelta(hours=1)
     if now.minute >= 5 and synced and synced >= end:
         send_once(tenant, "hourly", f"hourly:{start:%Y-%m-%dT%H}", lambda: hourly_text(tenant, start.date(), start.hour),
-                  night_report=tg.night(start.hour), report_at=start)
+                  night_report=tg.night(start.hour), report_at=start,
+                  image_build=image_builder(tenant, "hourly", start.date(), start.hour))
     builders = {
         "morning": lambda: morning_text(tenant, d),
         "daily": lambda: daily_text(tenant, d - timedelta(days=1)),
@@ -335,6 +384,8 @@ def due(tenant, now):
     # Each chat has its own due time and delivery key. Changing one person's
     # schedule never sends the report to another chat or duplicates today's copy.
     cache = {}
+    image_builders = {kind: image_builder(tenant, kind, d - timedelta(days=1) if kind == "daily" else d)
+                      for kind in ("morning", "daily", "evening", "weekly")}
     from .features import notification_enabled
     for kind, build in builders.items():
         if not notification_enabled(kind): continue
@@ -363,8 +414,9 @@ def due(tenant, now):
                 if kind not in cache:
                     cache[kind] = build()
                 text = cache[kind]
-                if text and not tg.send(chat, text, silent=prefs["quiet"] and tg.quiet_at(prefs, now)):
-                    raise RuntimeError("Report delivery failed")
+                if text:
+                    deliver(tenant, chat, key, text, silent=prefs["quiet"] and tg.quiet_at(prefs, now),
+                            image_build=image_builders.get(kind))
             except Exception:
                 # A failed build/send must not permanently consume this chat's slot.
                 with db() as c:

@@ -102,7 +102,7 @@ def token():
         return ""
 
 
-def call(method, wait=15, **params):
+def call(method, wait=15, files=None, **params):
     """POST a Bot API method. Returns (ok, result_or_description). Errors never include the URL (it holds the token)."""
     secret = token()
     if not secret:
@@ -112,7 +112,11 @@ def call(method, wait=15, **params):
         # them is safe. Do not retry read/write failures: a message may already be sent.
         for attempt in range(4):
             try:
-                body = httpx.post(f"{API}/bot{secret}/{method}", json=params,
+                request = {"json": params} if files is None else {
+                    "data": {k: json.dumps(v) if isinstance(v, (bool, dict, list)) else str(v) for k, v in params.items()},
+                    "files": files,
+                }
+                body = httpx.post(f"{API}/bot{secret}/{method}", **request,
                                   timeout=httpx.Timeout(wait, connect=5)).json()
                 break
             except (httpx.ConnectError, httpx.ConnectTimeout):
@@ -148,6 +152,18 @@ def send(chat_id, text, keyboard=False, silent=False, markup=None):
     ok, result = call("sendMessage", **params)
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):
         with db() as c:  # the user left the bot: stop sending there
+            c.execute("DELETE FROM telegram_links WHERE chat_id=?", (chat_id,))
+    return ok
+
+
+def send_photo(chat_id, image, silent=False):
+    """Upload an in-memory report; no public URL or local temporary image is exposed."""
+    ok, result = call("sendPhoto", wait=30, chat_id=chat_id,
+                      caption="Отчёт Birla · подробности в сообщении выше",
+                      disable_notification=bool(silent),
+                      files={"photo": ("birla-report.png", image, "image/png")})
+    if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):
+        with db() as c:
             c.execute("DELETE FROM telegram_links WHERE chat_id=?", (chat_id,))
     return ok
 
