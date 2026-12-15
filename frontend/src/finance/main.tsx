@@ -556,7 +556,7 @@ function App() {
                 <StoreSelect value={shop} onChange={setShop} />
                 <span className="toolbar-note">{translate("История операций за выбранный период")}</span>
             </Card>
-            {FEATURES.forecast && <><Card as="section" className="forecast" id="forecast">
+            <Card as="section" className="forecast" id="forecast">
               <div className="section-heading">
                 <div>
                   <Heading level={2}>{translate("Прогноз денег")}</Heading>
@@ -821,7 +821,6 @@ function App() {
                 ))}
               </Card>
             </div>
-            </>}
             <Card as="section" className="transactions" id="transactions">
               <Segments<"sales" | "expenses">
                 tabs

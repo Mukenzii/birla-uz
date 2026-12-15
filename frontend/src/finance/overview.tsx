@@ -1,4 +1,3 @@
-import { FEATURES } from "./features";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
 import { useSelectedShop } from "./store-scope";
@@ -45,7 +44,6 @@ import {
 import "./overview.css";
 
 const PERIODS = [
-  ["1", "Сегодня"],
   ["7", "7 дней"],
   ["30", "30 дней"],
   ["90", "90 дней"],
@@ -112,7 +110,7 @@ export default function OverviewPage() {
   const session = useSession();
   const [shop] = useSelectedShop();
   const language = useLanguage();
-  const [days, setDays] = useState<"1" | "7" | "30" | "90">("1");
+  const [days, setDays] = useState<"7" | "30" | "90">("30");
   const costs = useMemo(readCosts, []);
   const live = session.mode === "live";
 
@@ -243,7 +241,7 @@ export default function OverviewPage() {
       </Card>
       <Card className="ui-page-filters">
         <div className="toolbar">
-          <Segments<"1" | "7" | "30" | "90"> label={translate("Период")} value={days} items={PERIODS} onChange={setDays} />
+          <Segments<"7" | "30" | "90"> label={translate("Период")} value={days} items={PERIODS} onChange={setDays} />
         </div>
       </Card>
 
@@ -252,12 +250,10 @@ export default function OverviewPage() {
         <MetricCard icon={<ShoppingBag />} name={translate("Заказы")} value={money(d.t.orders)} note={translate(formatMessage("В пути: {0} шт.", money(d.t.transit)))} change={delta(d.t.orders, d.p.orders)} />
         <MetricCard icon={<PackageCheck />} name={translate("Продано")} value={money(d.t.units)} unit={translate("шт.")} note={translate(formatMessage("Возвраты: {0} шт.", money(d.t.returned)))} change={delta(d.t.units, d.p.units)} />
         <MetricCard icon={<ChartNoAxesCombined />} name={translate("Процент выкупа")} value={percent(d.t.buyout)} note={translate("От завершённых")} change={delta(d.t.buyout, d.p.buyout, true)} />
-        {FEATURES.forecast && <>
         <MetricCard icon={<CalendarDays />} name={translate("Выплаты за 7 дней")} value={compact(d.pay7)} unit={translate("сум")} note={translate("Прогноз Uzum")} />
         <MetricCard icon={<CalendarDays />} name={translate("Выплаты за 14 дней")} value={compact(d.pay14)} unit={translate("сум")} note={translate(formatMessage("Из них оценка: {0} сум", compact(d.estimate14)))} />
-        </>}
         <MetricCard
-          name={translate("Оценка прибыли")}
+          name={translate("Чистая прибыль")}
           icon={<TrendingUp />}
           value={d.s.missing ? "—" : compact(d.s.profit)}
           unit={translate(d.s.missing ? "" : "сум")}
@@ -379,7 +375,7 @@ export default function OverviewPage() {
       <section className="ov-shortcuts" aria-label={translate("Разделы")}>
         {(
           [
-            ["finance", "Финансы", Wallet, "Продажи, комиссии и оплата услуг"],
+            ["finance", "Финансы", Wallet, formatMessage("{0} сум за 14 дней", compact(d.pay14))],
             ["buyouts", "Выкупы и прибыль", ShoppingBag, formatMessage("Выкуп {0}", percent(d.t.buyout))],
             ["products", "Товары", Package, `${money(d.top.length ? VARIANTS.length : 0)} SKU`],
             ["analytics", "Аналитика", ChartNoAxesCombined, formatMessage("{0} заказов", money(d.t.orders))],
