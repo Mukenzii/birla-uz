@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 — 2026-12-16
+
+- Added responsive skeletons for startup, navigation and data loading with reduced motion support. Refreshes of the same workspace query retain previous results.
+- Require a store connection in the live reviews interface and hide product creation in the disconnected state. Uzum Seller authorization for automated replies remains separate.
+
 ## 0.1.7 — 2026-12-16
 
 - Removed the drop shadow from shared empty-state illustrations.

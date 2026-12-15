@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
@@ -168,7 +169,7 @@ export default function FbsPage() {
           <span>{translate(error)}</span>
         </Card>
       )}
-      {!data && !error && <Card className="fbs-state" aria-busy="true">{translate("Загрузка…")}</Card>}
+      {!data && !error && <Skeleton shape="report" />}
 
       {data && !data.ready && (
         <Card className="fbs-empty">

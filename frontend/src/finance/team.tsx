@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
@@ -85,6 +86,7 @@ export default function TeamPage() {
         </Card>
       )}
       {!demo && <AcceptInvite />}
+      {!demo && !team && !error && <Skeleton card />}
       {error && <Card className="acct-section acct-status error">{translate(error)}</Card>}
       {team && (
         <>

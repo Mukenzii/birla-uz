@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
@@ -118,6 +119,7 @@ function Connections() {
     await load();
     session.reload();
   };
+  if (!data && !error) return <Skeleton shape="form" card />;
   const role = data?.role ?? session.user?.role ?? "";
   const canEdit = role === "owner" || role === "editor";
   const isOwner = role === "owner";

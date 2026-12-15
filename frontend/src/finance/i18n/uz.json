@@ -3049,5 +3049,6 @@
   "Попросите владельца рабочего пространства подключить магазин Uzum. После синхронизации здесь появятся данные магазина.": "Ish maydoni egasidan Uzum do‘konini ulashni so‘rang. Sinxronlashdan keyin do‘kon ma’lumotlari shu yerda ko‘rinadi.",
   "Публичных данных пока нет": "Hozircha ochiq ma’lumotlar yo‘q",
   "Измените запрос или сбросьте фильтры, чтобы увидеть все магазины.": "Barcha do‘konlarni ko‘rish uchun boshqa so‘rov kiriting yoki filtrlarni tozalang.",
-  "Здесь появятся данные о рынке Uzum. Подключать свой магазин для этого не нужно.": "Uzum bozori haqidagi ma’lumotlar shu yerda ko‘rinadi. Buning uchun do‘koningizni ulashingiz shart emas."
+  "Здесь появятся данные о рынке Uzum. Подключать свой магазин для этого не нужно.": "Uzum bozori haqidagi ma’lumotlar shu yerda ko‘rinadi. Buning uchun do‘koningizni ulashingiz shart emas.",
+  "Подключите магазин Uzum, чтобы работать с отзывами покупателей и настраивать ответы.": "Xaridorlar sharhlari bilan ishlash va javoblarni sozlash uchun Uzum do‘koningizni ulang."
 }

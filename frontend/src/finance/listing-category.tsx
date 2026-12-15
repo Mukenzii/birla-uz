@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { useEffect, useState, useRef } from "react";
 import { AttributeField } from "./listing-attribute";
 import { api } from "./api";
@@ -181,9 +182,7 @@ export function ListingCategory({
         </div>
       )}
       {busy && (
-        <Text role="status" tone="muted">
-          Загружаем данные маркетплейса…
-        </Text>
+        <Skeleton shape="form" />
       )}
       {loaded && (
         <Text role="status" size="label">

@@ -1,3 +1,4 @@
+import { PageSkeleton } from "./ui/skeleton";
 import { ThemePicker } from "./theme";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
@@ -125,13 +126,7 @@ export function SessionRoot({
     },
   };
 
-  if (phase === "loading")
-    return (
-      <div className="auth-shell">
-        <Card className="auth-card" aria-busy="true">
-          <span className="ui-spinner" aria-hidden="true" />{translate("Загрузка…")}</Card>
-      </div>
-    );
+  if (phase === "loading") return <PageSkeleton shell />;
   if (phase === "auth")
     return (
       <AuthScreen serverError={error} onDone={load} />

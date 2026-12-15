@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { abcGroups } from "./product-abc";
 import { Rating } from "./ui/rating";
 import { goTo } from "./routes";
@@ -182,7 +183,7 @@ export default function ProductsPage() {
         <div className="heading-row">
           <Heading level={1}>{translate("Товары и остатки")}</Heading>
           <div className="prd-inline">
-            <Button variant="primary" onClick={() => goTo("product-create")}>{translate("Создать карточку товара")}</Button>
+            {session.mode === "live" && session.user?.role !== "analyst" && session.connections.some(c => c.state !== "disabled") && (<Button variant="primary" onClick={() => goTo("product-create")}>{translate("Создать карточку товара")}</Button>)}
             {view === "own" || pub.state.kind === "none" ? (
               <DataStatus banner />
             ) : (
@@ -299,6 +300,8 @@ function OwnProducts() {
       },
     );
   }
+
+  if (!data && !error) return <Skeleton shape="report" />;
 
   const head = (
     <Card as="section" className="toolbar prd-filters ui-page-filters">
@@ -419,10 +422,10 @@ function OwnProducts() {
               ))}
             </tbody>
           </table>
-          {!visible.length && (
+          {!loading && !visible.length && (
             <div className="empty-state">
               <Package />
-              <Heading level={3}>{translate(loading ? "Загрузка…" : "Товары не найдены")}</Heading>
+              <Heading level={3}>{translate("Товары не найдены")}</Heading>
             </div>
           )}
         </div>
@@ -585,7 +588,7 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
           </AreaChart>
         </BirlaChart>
       ) : (
-        <p className="muted-cell">{translate("Загрузка…")}</p>
+        <Skeleton shape="chart" />
       )}
       <Heading level={3} className="prd-sub">
         SKU

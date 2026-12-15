@@ -1,3 +1,4 @@
+import { PageSkeleton } from "./ui/skeleton";
 import { StoreStart, isReport, showStoreStart, needsStore } from "./store-empty";
 import { formatMessage } from "./i18n";
 import AdminApp from "./admin";
@@ -463,6 +464,7 @@ function App() {
             {!needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
+        <React.Suspense fallback={<PageSkeleton page={page} />}>
         {isPageEnabled(page) && (SALES_PAGES.includes(page) || SETTINGS_PAGES.includes(page)) && (
           <Card className="mvp-section-nav">
             <Segments<Page> label={translate(SALES_PAGES.includes(page) ? "Продажи и прибыль" : "Настройки")}
@@ -899,6 +901,7 @@ function App() {
           </>
         )}
         <BackToTop page={page} />
+        </React.Suspense>
       </main>
       <FilterDialog
         open={filterOpen}

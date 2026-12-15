@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { ListingGallery } from "./listing-gallery";
 import { Upload } from "@/icons";
 import { useRef, useState } from "react";
@@ -100,9 +101,7 @@ export function ListingMedia({
         </Text>
       </div>
       {loading && (
-        <Text role="status" tone="muted">
-          Загрузка…
-        </Text>
+        <Skeleton shape="line" />
       )}
       {kind === "image" ? (
         <ListingGallery

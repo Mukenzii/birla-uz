@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { useLanguage, t as uiText } from "./i18n";
 import { TranslatePair } from "./listing-translate";
 import { useEffect, useState } from "react";
@@ -71,7 +72,7 @@ export function UzumProperties({
         <Button onClick={() => setRetry((x) => x + 1)}>{uiText("Повторить")}</Button>
       </div>
     );
-  if (!schema) return <Text role="status">{uiText("Загрузка свойств…")}</Text>;
+  if (!schema) return <Skeleton shape="form" />;
   if (!schema.available)
     return (
       <div className="listing-stack">

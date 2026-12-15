@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { MarketEmpty } from "./store-empty";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
@@ -106,7 +107,7 @@ export default function MarketShopsPage() {
         </div>}
 
         {error && <p className="ms-error" role="alert">{error}</p>}
-        {!data?.rows.length && loading && <p className="ms-muted" role="status">{translate("Загрузка…")}</p>}
+        {!data?.rows.length && loading && <Skeleton />}
 
         {data && !data.rows.length && !loading && !error && <MarketEmpty reset={filtered ? resetFilters : undefined} />}
         {data && data.rows.length > 0 && (

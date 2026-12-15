@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 // Orders by hour of day (Tashkent time) from the Uzum order timestamps saved at sync.
 import { useEffect, useState } from "react";
@@ -43,7 +44,7 @@ export default function HoursCard() {
         </div>
       </div>
       {data === null ? (
-        <p className="an-muted">{translate("Загрузка…")}</p>
+        <Skeleton shape="chart" />
       ) : data === "error" ? (
         <p className="an-muted">{translate("Не удалось загрузить")}</p>
       ) : !data.ready ? (

@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState } from "react";
@@ -114,7 +115,7 @@ export default function WarehousePage() {
           <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
         </Card>
       )}
-      {!data && !error && <Card className="wh-state" aria-busy="true">{translate("Загрузка…")}</Card>}
+      {!data && !error && <Skeleton shape="report" />}
 
       {data && t && (
         <>

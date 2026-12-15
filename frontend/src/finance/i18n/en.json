@@ -3049,5 +3049,6 @@
   "Попросите владельца рабочего пространства подключить магазин Uzum. После синхронизации здесь появятся данные магазина.": "Ask the workspace owner to connect an Uzum store. Store data will appear here after the first sync.",
   "Публичных данных пока нет": "No public data yet",
   "Измените запрос или сбросьте фильтры, чтобы увидеть все магазины.": "Try a different search or reset the filters to see all stores.",
-  "Здесь появятся данные о рынке Uzum. Подключать свой магазин для этого не нужно.": "Uzum market data will appear here. You can view it without connecting your store."
+  "Здесь появятся данные о рынке Uzum. Подключать свой магазин для этого не нужно.": "Uzum market data will appear here. You can view it without connecting your store.",
+  "Подключите магазин Uzum, чтобы работать с отзывами покупателей и настраивать ответы.": "Connect your Uzum store to manage customer reviews and set up replies."
 }

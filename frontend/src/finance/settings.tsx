@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { getLocale } from "./locale";
 import { FEATURES } from "./features";
 import { t as uiText } from "./i18n";
@@ -120,6 +121,7 @@ export default function SettingsPage() {
           </div>
         </Section>
       )}
+      {!demo && !account && !loadError && <Skeleton shape="form" card />}
       {loadError && <Card className="acct-section acct-status error">{translate(loadError)}</Card>}
       {account && !demo && (
         <>
@@ -440,6 +442,7 @@ function TelegramSection() {
   );
   return (
     <Section title="Telegram" badge={badge}>
+      {!state && !status && <Skeleton shape="list" />}
       {state?.chats.map((chat) => (
         <div className="acct-tg-chat" key={chat.id}>
           <p className="acct-tg-name">

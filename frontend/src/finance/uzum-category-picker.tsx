@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t as uiText } from "./i18n";
 import {useLanguage} from "./i18n";
 import { CategoryIcon } from "./listing-category-icon";
@@ -174,13 +175,12 @@ export function UzumCategoryPicker({
                     {!r.leaf && <ChevronRight />}
                   </button>
                 ))}
-                {!results.length && (
+                {!failed && !rows.length && <Skeleton shape="list" />}
+                {!results.length && (failed || rows.length > 0) && (
                   <Text tone="muted" role="status">
                     {uiText(failed
                       ? "Не удалось загрузить каталог. Откройте выбор ещё раз."
-                      : rows.length
-                        ? "Ничего не найдено"
-                        : "Загружаем каталог…")}
+                      : "Ничего не найдено")}
                   </Text>
                 )}
                 {query.trim() && results.length > 100 && (

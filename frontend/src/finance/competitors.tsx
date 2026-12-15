@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
@@ -368,7 +369,7 @@ export default function CompetitorsPage() {
         {error && <p className="cmp-error">{translate(error)}</p>}
       </Card>
 
-      {loading && <Card className="cmp-collection" role="status"><Heading level={2}>{translate("Загружаем магазин с Uzum")}</Heading><p className="cmp-muted">{translate("Ищем витрину и получаем первые товары. Полный ассортимент загрузится следом.")}</p></Card>}
+      {loading && !data && <Skeleton shape="report" />}
       {choices.length > 0 && <Card className="cmp-collection">
         <Heading level={2}>{translate("Выберите магазин")}</Heading><p className="cmp-muted">{translate("Подходящие магазины на Uzum. Проверьте название и адрес.")}</p>
         {choices.map(s => <Button key={s.slug} variant="ghost" className="cmp-choice" onClick={() => analyze(shopUrl(s.slug))}>

@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { MarketEmpty } from "./store-empty";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
@@ -143,7 +144,7 @@ export default function MarketPage() {
       </Card>
 
       {error && <Card className="mk-error" role="alert">{translate(error)}</Card>}
-      {!data && !error && <Card className="mk-empty" role="status">{translate("Загрузка…")}</Card>}
+      {!data && !error && <Skeleton shape="report" />}
 
       {data && !data.categories.length && !error && <Card><MarketEmpty /></Card>}
       {t && !!data?.categories.length && (
@@ -201,7 +202,7 @@ export default function MarketPage() {
             ))}
           </nav>
           {detailError && <p className="mk-error-text" role="alert">{translate(detailError)}</p>}
-          {!detail && !detailError && <p className="mk-muted" role="status">{translate("Загрузка…")}</p>}
+          {!detail && !detailError && <Skeleton shape="chart" />}
         </Card>
       )}
 

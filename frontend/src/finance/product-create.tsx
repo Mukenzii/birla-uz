@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t } from "./i18n";
 import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { Tooltip, TooltipProvider } from "./ui/tooltip";
@@ -343,7 +344,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             ]}
           />
           {loading ? (
-            <Text role="status">Проверяем подключения…</Text>
+            <Skeleton shape="line" />
           ) : connected ? (
             <div className="listing-inline">
               <Badge tone="success">Подключено</Badge>

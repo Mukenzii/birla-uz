@@ -7,6 +7,7 @@ import { Button, Card, Heading } from "./ui/primitives";
 import "./store-empty.css";
 
 const reports = {
+  reviews: "Подключите магазин Uzum, чтобы работать с отзывами покупателей и настраивать ответы.",
   overview: "Подключите магазин Uzum, чтобы видеть продажи, прибыль и остатки на одном экране.",
   analytics: "Подключите магазин Uzum, чтобы сравнивать продажи по периодам и находить самые прибыльные товары.",
   products: "Подключите магазин Uzum, чтобы видеть остатки по каждому товару и добавлять себестоимость.",
@@ -32,6 +33,7 @@ export function isReport(page: Page): page is Report {
 }
 
 export function showStoreStart(page: Report, s: Session) {
+  if (page === "reviews") return s.mode === "live" && !s.connections.some(c => c.state !== "disabled");
   if (!needsStore(s) || page === "supply" || page === "growth") return false;
   return !["overview", "analytics", "products", "finance", "buyouts"].includes(page)
     || !localStorage.getItem(MY_STORE_KEY);
@@ -55,8 +57,6 @@ export function StoreStart({ page, title, icon }: { page: Report; title: string;
     <p>{t(owner ? reports[page] : "Попросите владельца рабочего пространства подключить магазин Uzum. После синхронизации здесь появятся данные магазина.")}</p>
     <div className="start-actions">
       {owner && <Button variant="primary" onClick={() => goTo("stores")}><Store />{t("Подключить магазин")}</Button>}
-      {page === "products" && user?.role !== "analyst" &&
-        <Button variant="secondary" onClick={() => goTo("product-create")}>{t("Создать карточку товара")}</Button>}
       {!owner && <Button variant="secondary" onClick={() => goTo("help")}>{t("Помощь")}</Button>}
     </div>
   </Card>;

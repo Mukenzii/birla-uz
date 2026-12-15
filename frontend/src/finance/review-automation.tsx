@@ -100,7 +100,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         {!!saved.checked&&<p className="tool-muted">{t('Последняя проверка')}: {new Date(saved.checked*1000).toLocaleString(getLocale())}</p>}
       </Card>
       <Card><div className="heading-row"><Heading level={2}>{t('Отзывы из Uzum')}</Heading><Button loading={busy} disabled={!canEdit||!saved.selected?.length||dirty} onClick={()=>act(async()=>{await api(`${endpoint}/sync`,{method:'POST'});setMessage('Отзывы обновлены.');refresh();})}>{t('Обновить отзывы')}</Button></div><Segments label={uiText("Состояние отзывов")} value={filter} items={ [['pending','Нужен ответ'],['all','Все отзывы']] } onChange={setFilter}/><p>{t('Обновление списка не отправляет ответы. Отзывы с неизвестным результатом отправки проверьте в Uzum.')}</p></Card>
-      <ToolState {...inbox}/>{reviews.length?reviews.map(r=><SellerReview key={`${r.id}:${r.state}`} review={r} canEdit={canEdit&&!busy} refresh={refresh}/>):<Card><p>{t('Отзывов пока нет. Нажмите «Обновить отзывы».')}</p></Card>}
+      <ToolState {...inbox}/>{reviews.length?reviews.map(r=><SellerReview key={`${r.id}:${r.state}`} review={r} canEdit={canEdit&&!busy} refresh={refresh}/>):inbox.loading || inbox.error ? null : <Card><p>{t('Отзывов пока нет. Нажмите «Обновить отзывы».')}</p></Card>}
     </>}
   </>;
 }
