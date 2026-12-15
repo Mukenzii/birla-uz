@@ -84,7 +84,7 @@ test('interface text in the pages is wrapped for translation and has an English 
     const visit = (n) => {
       if (ts.isJsxText(n) && cyr.test(n.text)) problems.push(`${where(n)} raw JSX text «${norm(n.text)}»`);
       if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && cyr.test(n.initializer.text)) problems.push(`${where(n)} raw attribute «${n.initializer.text}»`);
-      if (ts.isCallExpression(n) && /^(t|translate|formatMessage)$/.test(n.expression.getText(src))) {
+      if (ts.isCallExpression(n) && /^(t|translate|localize|formatMessage|localizedMessage)$/.test(n.expression.getText(src))) {
         const a = n.arguments[0];
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in dictionary)) problems.push(`${where(a)} no English for «${norm(a.text)}»`);
       }
@@ -103,4 +103,42 @@ test('server text with counts matches its template entry; names with numbers sta
   assert.equal(t('Farzand tarbiyasida 700 saboq, 1-2-3 qismlari'), 'Farzand tarbiyasida 700 saboq, 1-2-3 qismlari');
   locale.setLanguage('ru');
   assert.equal(t('13 заказ(ов)'), '13 заказ(ов)');
+});
+
+
+test('Uzbek covers every catalog key and preserves placeholders', () => {
+  const en = JSON.parse(fs.readFileSync(path.join(__dirname, 'en.json')));
+  const uz = JSON.parse(fs.readFileSync(path.join(__dirname, 'uz.json')));
+  assert.deepEqual(Object.keys(uz).sort(), Object.keys(en).sort());
+  for (const [key, value] of Object.entries(uz)) {
+    assert.ok(value.trim(), key);
+    assert.deepEqual([...key.matchAll(/\{\d+\}/g)].map(m => m[0]).sort(), [...value.matchAll(/\{\d+\}/g)].map(m => m[0]).sort(), key);
+  }
+});
+test('Uzbek switches labels, numeric templates and locale without altering user text', () => {
+  locale.setLanguage('uz');
+  assert.equal(t('Выручка'), 'Tushum');
+  assert.equal(t('Настройки'), 'Sozlamalar');
+  assert.equal(formatMessage('В пути: {0} шт.', 21), 'Yo‘lda: 21 dona');
+  assert.equal(t('Falaq_Nashr'), 'Falaq_Nashr');
+  assert.equal(t('Письма из Корана · Подарочное издание'), 'Письма из Корана · Подарочное издание');
+  assert.equal(locale.getLocale(), 'uz-UZ');
+  assert.equal(document.documentElement.lang, 'uz');
+  assert.equal(storage.get('birla.language'), 'uz');
+  locale.setLanguage('invalid');
+  assert.equal(locale.getLanguage(), 'uz');
+  // A new module instance simulates reloading the browser with the saved language.
+  cache.clear();
+  assert.equal(load(path.join(__dirname, '../locale.ts')).getLanguage(), 'uz');
+});
+
+
+test('Uzbek dates use readable month and weekday names in browsers without Uzbek calendar data', () => {
+  locale.setLanguage('uz');
+  const date = new Date('2026-12-15T12:00:00Z');
+  assert.equal(locale.dateFormatter({day:'numeric',month:'short',timeZone:'UTC'}).format(date), '15 dek');
+  assert.equal(locale.dateFormatter({weekday:'long',timeZone:'UTC'}).format(date), 'seshanba');
+  assert.match(locale.dateFormatter({month:'long',year:'numeric',timeZone:'UTC'}).format(date), /dekabr 2026/);
+  locale.setLanguage('en');
+  assert.equal(locale.dateFormatter({day:'numeric',month:'short',timeZone:'UTC'}).format(date), 'Dec 15');
 });

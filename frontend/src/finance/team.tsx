@@ -1,3 +1,4 @@
+import { dateFormatter } from "./locale";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
@@ -42,7 +43,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 const message = (e: unknown) => (e instanceof ApiError ? e.message : "Ошибка");
 const dateTime = (iso: string) =>
-  new Intl.DateTimeFormat(getLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+  dateFormatter( { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 const hoursLeft = (expires: number) => Math.max(0, Math.round((expires * 1000 - Date.now()) / 3.6e6));
 
 export default function TeamPage() {

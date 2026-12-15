@@ -1,3 +1,4 @@
+import { dateFormatter } from "./locale";
 import { formatMessage } from "./i18n";
 import AdminApp from "./admin";
 import { BirlaChart, Tooltip } from "./ui/charts";
@@ -148,7 +149,7 @@ const NAV_ICONS: Record<Page, typeof Wallet> = {
   "ui-kit": Blocks,
 };
 const weekday = (date: string) =>
-  new Intl.DateTimeFormat(getLocale(), { weekday: "long", timeZone: "UTC" }).format(
+  dateFormatter( { weekday: "long", timeZone: "UTC" }).format(
     new Date(date + "T12:00:00Z"),
   );
 function PayoutBaseBar({ payload, ...props }: React.ComponentProps<typeof Rectangle> & { payload?: { estimated: number } }) {

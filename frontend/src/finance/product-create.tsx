@@ -1,3 +1,5 @@
+import { formatMessage as localizedMessage } from "./i18n";
+import { t as localize } from "./i18n";
 import { t } from "./i18n";
 import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { Tooltip, TooltipProvider } from "./ui/tooltip";
@@ -268,7 +270,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
         product.height * (product.market === "uzum" ? 10 : 1),
       ],
       ...(product.market === "uzum" ? uzumExportRows(product) : []),
-      ...product.images.map((x, i) => [`Фото ${i + 1}`, x]),
+      ...product.images.map((x, i) => [localizedMessage("Фото {0}", i + 1), x]),
     ];
     downloadXlsx(
       [
@@ -320,20 +322,18 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 </Button>
               </Tooltip>
             </TooltipProvider>
-            <Heading level={1}>Создать карточку товара</Heading>
+            <Heading level={1}>{localize("Создать карточку товара")}</Heading>
           </div>
           <Button
             variant="secondary"
             disabled={busy}
             onClick={() => (dirty ? setPendingOpen("new") : openDraft("new"))}
           >
-            <Plus />
-            Новая карточка
-          </Button>
+            <Plus />{localize("Новая карточка")}</Button>
         </div>
         <div className="listing-inline uc-market">
           <Segments<Market>
-            label="Маркетплейс"
+            label={localize("Маркетплейс")}
             value={product.market}
             onChange={selectMarket}
             items={[
@@ -343,13 +343,13 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             ]}
           />
           {loading ? (
-            <Text role="status">Проверяем подключения…</Text>
+            <Text role="status">{localize("Проверяем подключения…")}</Text>
           ) : connected ? (
             <div className="listing-inline">
-              <Badge tone="success">Подключено</Badge>
+              <Badge tone="success">{localize("Подключено")}</Badge>
               {accounts.length > 1 ? (
                 <Select
-                  label="Магазин"
+                  label={localize("Магазин")}
                   value={product.connection_id || accounts[0].id}
                   options={accounts.map((c) => ({
                     value: c.id,
@@ -365,30 +365,20 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
           ) : (
             <div className="listing-connection">
               <div>
-                <Heading level={3}>
-                  Подключите {marketNames[product.market]}
+                <Heading level={3}>{localize("Подключите")}{marketNames[product.market]}
                 </Heading>
-                <Text tone="muted">
-                  После подключения появятся поля для добавления товара.
-                </Text>
+                <Text tone="muted">{localize("После подключения появятся поля для добавления товара.")}</Text>
               </div>
               <Button
                 variant="primary"
                 disabled={!owner || !live}
                 onClick={() => setConnectOpen(true)}
-              >
-                Добавить API-ключ
-              </Button>
+              >{localize("Добавить API-ключ")}</Button>
               {!live ? (
-                <Text tone="muted">
-                  Войдите в аккаунт, чтобы подключить магазин и сохранить
-                  товары.
-                </Text>
+                <Text tone="muted">{localize("Войдите в аккаунт, чтобы подключить магазин и сохранить товары.")}</Text>
               ) : (
                 !owner && (
-                  <Text tone="muted">
-                    API-ключ добавляет владелец аккаунта.
-                  </Text>
+                  <Text tone="muted">{localize("API-ключ добавляет владелец аккаунта.")}</Text>
                 )
               )}
             </div>
@@ -411,9 +401,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
               setError("");
               void refresh().catch((e) => setError(e.message));
             }}
-          >
-            Обновить данные
-          </Button>
+          >{localize("Обновить данные")}</Button>
         </Card>
       )}
       <div className="uc-feedback" ref={feedback}>
@@ -424,7 +412,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
         )}
         {cardIssues && cardIssues.length > 0 && (
           <Card className="listing-stack">
-            <Heading>Что ещё заполнить</Heading>
+            <Heading>{localize("Что ещё заполнить")}</Heading>
             <ul>
               {cardIssues.map((issue, i) => (
                 <li key={i}>{issue}</li>
@@ -458,17 +446,14 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
               {!editable(draft) && (
                 <div className="listing-inline">
                   {draft.state !== "created" && (
-                    <Button variant="secondary" loading={busy} onClick={check}>
-                      Проверить статус
-                    </Button>
+                    <Button variant="secondary" loading={busy} onClick={check}>{localize("Проверить статус")}</Button>
                   )}
                   <a
                     className="ui-button"
                     href={cabinet[product.market]}
                     target="_blank"
                     rel="noreferrer"
-                  >
-                    Открыть кабинет <ExternalLink />
+                  >{localize("Открыть кабинет")}<ExternalLink />
                   </a>
                 </div>
               )}
@@ -508,36 +493,33 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   />
                 </Card>
                 <Card className="listing-stack">
-                  <Heading>Основное</Heading>
-                  <Text tone="muted" size="label">
-                    Поля со звёздочкой нужны для отправки из Birla.
-                    Незаполненную карточку можно сохранить как черновик.
-                  </Text>
+                  <Heading>{localize("Основное")}</Heading>
+                  <Text tone="muted" size="label">{localize("Поля со звёздочкой нужны для отправки из Birla. Незаполненную карточку можно сохранить как черновик.")}</Text>
                   <div className="listing-fields">
                     <Field
-                      label="Название товара *"
+                      label={localize("Название товара *")}
                       value={product.title}
                       maxLength={product.market === "wb" ? 60 : 500}
-                      placeholder="Например, книга «История Самарканда»"
+                      placeholder={localize("Например, книга «История Самарканда»")}
                       onChange={(e) => change({ title: e.target.value })}
                     />
                     <Field
                       label={`Артикул продавца *`}
                       value={product.offer_id}
                       maxLength={64}
-                      hint="Ваш уникальный код товара, например BOOK-001"
+                      hint={localize("Ваш уникальный код товара, например BOOK-001")}
                       onChange={(e) => change({ offer_id: e.target.value })}
                     />
                     {product.market !== "ozon" && (
                       <Field
-                        label="Бренд"
+                        label={localize("Бренд")}
                         value={product.brand}
                         maxLength={100}
                         onChange={(e) => change({ brand: e.target.value })}
                       />
                     )}
                     <ListingNumberField
-                      label={`Цена, ${product.currency} *`}
+                      label={localizedMessage("Цена, {0} *", product.currency)}
                       required
                       value={product.price}
                       hint={
@@ -550,7 +532,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   </div>
                   <div className="listing-inline">
                     <Select
-                      label="Валюта кабинета"
+                      label={localize("Валюта кабинета")}
                       value={product.currency}
                       options={(product.market === "wb"
                         ? ["RUB", "UZS", "KZT", "BYN", "KGS", "AMD"]
@@ -560,10 +542,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                         .map((x) => ({ value: x, label: x }))}
                       onChange={(currency) => change({ currency })}
                     />
-                    <Text tone="muted" size="label">
-                      Укажите валюту своего кабинета. Цена не конвертируется
-                      автоматически.
-                    </Text>
+                    <Text tone="muted" size="label">{localize("Укажите валюту своего кабинета. Цена не конвертируется автоматически.")}</Text>
                   </div>
                   <TextareaField
                     label={`Описание товара *`}
@@ -575,11 +554,8 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 </Card>
 
                 <Card className="listing-stack">
-                  <Heading>Фото</Heading>
-                  <Text tone="muted" size="label">
-                    Прямые HTTPS-ссылки на изображения без пароля. Первое фото
-                    станет главным. До 10 фото.
-                  </Text>
+                  <Heading>{localize("Фото")}</Heading>
+                  <Text tone="muted" size="label">{localize("Прямые HTTPS-ссылки на изображения без пароля. Первое фото станет главным. До 10 фото.")}</Text>
                   <TextareaField
                     label={`Ссылки на фото — по одной в строке *`}
                     rows={3}
@@ -591,10 +567,8 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   />
                 </Card>
                 <Card className="listing-stack">
-                  <Heading>Упаковка и штрихкод</Heading>
-                  <Text tone="muted" size="label">
-                    Размеры и вес товара вместе с упаковкой.
-                  </Text>
+                  <Heading>{localize("Упаковка и штрихкод")}</Heading>
+                  <Text tone="muted" size="label">{localize("Размеры и вес товара вместе с упаковкой.")}</Text>
                   <div className="listing-dimensions">
                     {(
                       [
@@ -614,7 +588,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     ))}
                   </div>
                   <Field
-                    label="Штрихкод"
+                    label={localize("Штрихкод")}
                     value={product.barcode}
                     maxLength={100}
                     onChange={(e) => change({ barcode: e.target.value })}
@@ -626,20 +600,18 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   />
                   {product.market === "wb" && (
                     <details>
-                      <summary>Размер товара (для одежды и обуви)</summary>
+                      <summary>{localize("Размер товара (для одежды и обуви)")}</summary>
                       <div className="listing-fields">
-                        <Text tone="muted" size="label">
-                          Для товара без размера оставьте оба поля пустыми.
-                        </Text>
+                        <Text tone="muted" size="label">{localize("Для товара без размера оставьте оба поля пустыми.")}</Text>
                         <Field
-                          label="Размер производителя"
+                          label={localize("Размер производителя")}
                           value={product.tech_size}
                           onChange={(e) =>
                             change({ tech_size: e.target.value })
                           }
                         />
                         <Field
-                          label="Российский размер"
+                          label={localize("Российский размер")}
                           value={product.wb_size}
                           onChange={(e) => change({ wb_size: e.target.value })}
                         />
@@ -648,10 +620,10 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   )}
                   {product.market === "ozon" && (
                     <Field
-                      label="Ставка НДС *"
+                      label={localize("Ставка НДС *")}
                       value={product.vat}
-                      placeholder="Например, 0 или 0.1"
-                      hint="Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас."
+                      placeholder={localize("Например, 0 или 0.1")}
+                      hint={localize("Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас.")}
                       onChange={(e) => change({ vat: e.target.value })}
                     />
                   )}
@@ -668,17 +640,13 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     loading={busy}
                     disabled={!allowed}
                     onClick={() => saveClick()}
-                  >
-                    Сохранить черновик
-                  </Button>
+                  >{localize("Сохранить черновик")}</Button>
                   <Button
                     variant="primary"
                     disabled={!allowed}
                     loading={busy}
                     onClick={() => saveClick(true)}
-                  >
-                    Проверить и отправить
-                  </Button>
+                  >{localize("Проверить и отправить")}</Button>
                 </>
               )}
               {product.market === "uzum" && (
@@ -687,16 +655,13 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     variant="secondary"
                     disabled={!product.title}
                     onClick={exportDraft}
-                  >
-                    Скачать данные товара
-                  </Button>
+                  >{localize("Скачать данные товара")}</Button>
                   <a
                     className="ui-button"
                     href={cabinet.uzum}
                     target="_blank"
                     rel="noreferrer"
-                  >
-                    Открыть Uzum <ExternalLink />
+                  >{localize("Открыть Uzum")}<ExternalLink />
                   </a>
                 </>
               )}
@@ -707,19 +672,15 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 : "Одна карточка — один вариант товара. Остатки и поставки настраиваются в кабинете маркетплейса."}
             </Text>
             {!allowed && (
-              <Text tone="muted">
-                Добавлять товары могут владелец и редактор.
-              </Text>
+              <Text tone="muted">{localize("Добавлять товары могут владелец и редактор.")}</Text>
             )}
           </Card>
         </>
       )}
       <Card className="listing-stack">
-        <Heading>Ваши карточки товаров</Heading>
+        <Heading>{localize("Ваши карточки товаров")}</Heading>
         {!drafts.length ? (
-          <Text tone="muted">
-            Сохранённые черновики и отправленные карточки появятся здесь.
-          </Text>
+          <Text tone="muted">{localize("Сохранённые черновики и отправленные карточки появятся здесь.")}</Text>
         ) : (
           <div className="listing-drafts">
             {drafts.map((d) => (
@@ -756,40 +717,32 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
         onClose={() => {
           if (!busy) setReview(false);
         }}
-        title="Отправить карточку товара?"
+        title={localize("Отправить карточку товара?")}
       >
         <div className="listing-stack">
           <Text>
             {marketNames[product.market]} · {product.title}
           </Text>
-          <Text>Артикул: {product.offer_id || "не заполнен"}</Text>
-          <Text>
-            Цена: {product.price} {product.currency}
+          <Text>{localize("Артикул:")}{product.offer_id || "не заполнен"}</Text>
+          <Text>{localize("Цена:")}{product.price} {product.currency}
           </Text>
-          <Text tone="muted">
-            Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные
-            и может вернуть ошибки. Это ещё не означает, что товар появился в
-            продаже.
-          </Text>
-          <Button variant="primary" loading={busy} onClick={submit}>
-            Отправить в {marketNames[product.market]}
+          <Text tone="muted">{localize("Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные и может вернуть ошибки. Это ещё не означает, что товар появился в продаже.")}</Text>
+          <Button variant="primary" loading={busy} onClick={submit}>{localize("Отправить в")}{marketNames[product.market]}
           </Button>
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => setReview(false)}
-          >
-            Вернуться к редактированию
-          </Button>
+          >{localize("Вернуться к редактированию")}</Button>
         </div>
       </Modal>
       <Modal
         open={!!pendingOpen}
         onClose={() => setPendingOpen(null)}
-        title="Сохранить текущий черновик?"
+        title={localize("Сохранить текущий черновик?")}
       >
         <div className="listing-stack">
-          <Text>В форме есть несохранённые изменения.</Text>
+          <Text>{localize("В форме есть несохранённые изменения.")}</Text>
           <Button
             variant="primary"
             loading={busy}
@@ -805,18 +758,14 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 setBusy(false);
               }
             }}
-          >
-            Сохранить и продолжить
-          </Button>
+          >{localize("Сохранить и продолжить")}</Button>
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => {
               if (pendingOpen) openDraft(pendingOpen);
             }}
-          >
-            Продолжить без сохранения
-          </Button>
+          >{localize("Продолжить без сохранения")}</Button>
         </div>
       </Modal>
     </div>
@@ -868,7 +817,7 @@ function ConnectionDialog({
       onClose={() => {
         if (!busy) onClose();
       }}
-      title={`Подключить ${marketNames[market]}`}
+      title={localizedMessage("Подключить {0}", marketNames[market])}
     >
       <form
         className="listing-stack"
@@ -885,7 +834,7 @@ function ConnectionDialog({
               : "В кабинете продавца Uzum создайте ключ Seller API."}
         </Text>
         <Field
-          label="Название магазина"
+          label={localize("Название магазина")}
           value={name}
           maxLength={100}
           onChange={(e) => setName(e.target.value)}
@@ -902,7 +851,7 @@ function ConnectionDialog({
           />
         )}
         <Field
-          label="API-ключ"
+          label={localize("API-ключ")}
           type="password"
           required
           autoComplete="off"
@@ -911,18 +860,13 @@ function ConnectionDialog({
           value={key}
           onChange={(e) => setKey(e.target.value)}
         />
-        <Text tone="muted" size="label">
-          Ключ проверяется перед сохранением и хранится на сервере в
-          зашифрованном виде.
-        </Text>
+        <Text tone="muted" size="label">{localize("Ключ проверяется перед сохранением и хранится на сервере в зашифрованном виде.")}</Text>
         {error && (
           <p role="alert" className="listing-error">
             {error}
           </p>
         )}
-        <Button type="submit" variant="primary" loading={busy}>
-          Проверить и подключить
-        </Button>
+        <Button type="submit" variant="primary" loading={busy}>{localize("Проверить и подключить")}</Button>
       </form>
     </Modal>
   );

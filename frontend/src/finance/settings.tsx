@@ -1,3 +1,4 @@
+import { getLocale } from "./i18n";
 import { FEATURES } from "./features";
 import { NotificationControls, type TelegramChat, type NotificationPatch } from "./notification-controls";
 import { ThemePicker } from "./theme";
@@ -233,7 +234,7 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
 
 type SessionRow = { id: string; created: number | null; agent: string; current: boolean };
 const sessionTime = (t: number | null) =>
-  t ? new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  t ? new Date(t * 1000).toLocaleString(getLocale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 
 function SessionsList({ onLogout }: { onLogout: () => void }) {
   const [rows, setRows] = useState<SessionRow[] | null>(null);

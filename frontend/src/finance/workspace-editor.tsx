@@ -1,3 +1,4 @@
+import { t as localize } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, Card, Field, Heading } from "./ui/primitives";
@@ -62,7 +63,7 @@ export default function WorkspaceEditor({
         <form className="tool-form" onSubmit={submit}>
           <Field
             readOnly={readOnly}
-            label="Название"
+            label={localize("Название")}
             required
             maxLength={300}
             value={value.title}

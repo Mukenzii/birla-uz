@@ -75,7 +75,7 @@ def fake_chatgpt(monkeypatch, sent):
         def create(self, **kw):
             sent.append(kw)
             items = {"items": [{"ru_title": "Закажите Kitob A", "ru_text": "Хватит на 3 дня.",
-                                "en_title": "Reorder Kitob A", "en_text": "Lasts 3 days.", "tone": "danger"}]}
+                                "en_title": "Reorder Kitob A", "en_text": "Lasts 3 days.", "uz_title": "Kitob A buyurtma qiling", "uz_text": "3 kunga yetadi.", "tone": "danger"}]}
             message = SimpleNamespace(content=json.dumps(items), refusal=None)
             return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")])
 
@@ -83,7 +83,7 @@ def fake_chatgpt(monkeypatch, sent):
     monkeypatch.setattr(bf, "client", lambda: SimpleNamespace(chat=SimpleNamespace(completions=Completions())))
 
 
-def test_chatgpt_advice_is_one_request_for_both_languages_and_is_saved(client, monkeypatch):
+def test_chatgpt_advice_is_one_request_for_three_languages_and_is_saved(client, monkeypatch):
     register(client, "forecast-ai@example.test")
     seed(tenant_of(client))
     sent = []
@@ -93,10 +93,13 @@ def test_chatgpt_advice_is_one_request_for_both_languages_and_is_saved(client, m
     en = client.post("/api/birla/forecast/ai", json={"lang": "en"}).json()
     assert ru["items"] == [{"title": "Закажите Kitob A", "text": "Хватит на 3 дня.", "tone": "danger"}]
     assert en["items"] == [{"title": "Reorder Kitob A", "text": "Lasts 3 days.", "tone": "danger"}]
+    uz = client.post("/api/birla/forecast/ai", json={"lang": "uz"}).json()
+    assert uz["items"][0]["title"] == "Kitob A buyurtma qiling"
+    assert client.get("/api/birla/forecast?lang=uz").json()["ai"]["result"] == uz
     assert len(sent) == 1                                              # switching language asked nothing new
     kw = sent[0]
     assert kw["model"] == bf.AI_MODEL and kw["response_format"]["json_schema"]["strict"] is True
-    assert kw["messages"][0]["role"] == "system" and "Russian and English" in kw["messages"][1]["content"]
+    assert kw["messages"][0]["role"] == "system" and "Russian, English and Uzbek" in kw["messages"][1]["content"]
     payload = json.loads(kw["messages"][1]["content"].split("\n\n", 1)[1])
     assert set(payload) == {"currency", "last_30_days", "trend_last_4_weeks_vs_previous_4", "forecast_next_30_days", "products", "products_omitted"}
     # saved in the database, so the page shows it at once in either language (and after a restart)

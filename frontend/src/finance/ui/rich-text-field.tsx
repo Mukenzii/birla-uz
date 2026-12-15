@@ -1,3 +1,5 @@
+import { formatMessage as localizedMessage } from "../i18n";
+import { t as localize } from "../i18n";
 import { useEffect, useId } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -58,28 +60,28 @@ export function RichTextField({
         <div
           className="ui-rich-text-toolbar"
           role="group"
-          aria-label={`Форматирование: ${label}`}
+          aria-label={localizedMessage("Форматирование: {0}", label)}
         >
           <Button
             size="sm"
             variant="text"
-            aria-label="Полужирный"
+            aria-label={localize("Полужирный")}
             aria-pressed={editor?.isActive("bold") || false}
             onClick={() => editor?.chain().focus().toggleBold().run()}
           >
-            <strong>Ж</strong>
+            <strong>{localize("Ж")}</strong>
           </Button>
           <Button
             size="sm"
             variant="text"
-            aria-label="Курсив"
+            aria-label={localize("Курсив")}
             aria-pressed={editor?.isActive("italic") || false}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
           >
-            <em>К</em>
+            <em>{localize("К")}</em>
           </Button>
           <Select
-            label={`Стиль текста: ${label}`}
+            label={localizedMessage("Стиль текста: {0}", label)}
             value={
               editor?.isActive("heading", { level: 2 })
                 ? "h2"
@@ -107,17 +109,13 @@ export function RichTextField({
             variant="text"
             aria-pressed={editor?.isActive("bulletList") || false}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          >
-            Список
-          </Button>
+          >{localize("Список")}</Button>
           <Button
             size="sm"
             variant="text"
             aria-pressed={editor?.isActive("orderedList") || false}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-          >
-            Нумерация
-          </Button>
+          >{localize("Нумерация")}</Button>
         </div>
         <EditorContent editor={editor} />
       </div>

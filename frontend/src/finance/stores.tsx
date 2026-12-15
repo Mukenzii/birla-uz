@@ -1,3 +1,4 @@
+import { dateFormatter } from "./locale";
 import { Rating } from "./ui/rating";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
@@ -36,7 +37,7 @@ function when(v: string | number | null | undefined) {
   if (v == null || v === "") return "—";
   const d = typeof v === "number" ? new Date(v < 1e12 ? v * 1000 : v) : new Date(v);
   if (Number.isNaN(d.getTime()) || d.getFullYear() > 9999) return "—";
-  return new Intl.DateTimeFormat(getLocale(), {
+  return dateFormatter( {
     day: "numeric",
     month: "short",
     hour: "2-digit",

@@ -3,12 +3,13 @@ import { useEffect, useId, useState } from "react";
 import { t, formatMessage } from "./i18n";
 import { Button, Field, Heading, Text } from "./ui/primitives";
 import { CustomCheckbox } from "./ui/controls";
+import { Select } from "./ui/select";
 import { Switch } from "./ui/switch";
 
 export type TelegramChat = {
   id: string; name: string | null; linked_at: string | null;
   prefs: Record<string, boolean>; enabled: boolean; quiet: boolean;
-  quiet_start: string; quiet_end: string; urgent: boolean; schedules: ReportSchedules;
+  quiet_start: string; quiet_end: string; urgent: boolean; language: "ru" | "en" | "uz"; schedules: ReportSchedules;
 };
 export type NotificationPatch = Record<string, boolean | string | ReportSchedules>;
 type Kind = { key: string; group: string; label: string };
@@ -52,6 +53,9 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
     </div>
     {chat.enabled && <fieldset id={id} className="notify-options" disabled={busy} aria-busy={busy}>
       <legend className="sr-only">{t("Настройка уведомлений")}</legend>
+      <Select label={t("Язык сообщений и отчётов")} value={chat.language || "ru"}
+        options={[{value:"ru",label:"Русский"},{value:"en",label:"English"},{value:"uz",label:"O‘zbekcha"}]}
+        onChange={language => save({language})} />
       <section className="notify-block">
         <Heading level={3}>{t("Что получать")}</Heading>
         <Text size="label" tone="muted">{t("Выберите готовый набор или настройте каждый раздел ниже.")}</Text>

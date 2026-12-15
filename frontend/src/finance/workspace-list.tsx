@@ -1,3 +1,4 @@
+import { t as localize } from "./i18n";
 import { useState } from "react";
 import { api } from "./api";
 import { useSession } from "./session";
@@ -99,8 +100,8 @@ export default function WorkspaceList({ kind }: { kind: Kind }) {
             {t("Добавить запись")}
           </Button>
           <Input
-            aria-label="Найти запись"
-            placeholder="Найти запись"
+            aria-label={localize("Найти запись")}
+            placeholder={localize("Найти запись")}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -108,7 +109,7 @@ export default function WorkspaceList({ kind }: { kind: Kind }) {
             }}
           />
           <select
-            aria-label="Статус записи"
+            aria-label={localize("Статус записи")}
             className="ui-input work-select"
             value={status}
             onChange={(e) => {
@@ -128,7 +129,7 @@ export default function WorkspaceList({ kind }: { kind: Kind }) {
               {t("Месяц")}
               <Input
                 type="month"
-                aria-label="Месяц"
+                aria-label={localize("Месяц")}
                 value={month}
                 onInput={(e) => {
                   setMonth(e.currentTarget.value);

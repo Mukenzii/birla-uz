@@ -1,3 +1,4 @@
+import { dateFormatter } from "./locale";
 import { t as translate } from "./i18n";
 import {
   useCallback,
@@ -65,7 +66,7 @@ function date(value: string | null) {
   const d = new Date(/(?:Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + "Z");
   return Number.isNaN(d.getTime())
     ? "—"
-    : new Intl.DateTimeFormat(getLocale(), {
+    : dateFormatter( {
         day: "numeric",
         month: "short",
         hour: "2-digit",

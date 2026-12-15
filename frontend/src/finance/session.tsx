@@ -1,3 +1,4 @@
+import { dateFormatter } from "./locale";
 import { ThemePicker } from "./theme";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
@@ -383,7 +384,7 @@ export function DataStatus({ banner = false }: { banner?: boolean } = {}) {
       <Badge tone={waiting ? "warning" : s.hasData ? "info" : "neutral"}>
         {translate(waiting ? "Uzum · ожидает повтора" : s.generatedAt
             ? "Uzum · " +
-              new Intl.DateTimeFormat(getLocale(), {
+              dateFormatter( {
                 day: "numeric",
                 month: "short",
                 hour: "2-digit",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-16
+
+- Added Uzbek (Latin script) alongside Russian and English throughout the interface, with a persistent three-language switcher and locale-aware dates and numbers.
+- Filled missing translations in product cards, ABC analytics, workspace forms, validation and server messages. Added catalog parity and placeholder checks for all 3,196 English/Uzbek entries.
+- AI forecast advice now prepares all three languages in one request. Older two-language advice caches are refreshed automatically.
+- Added a per-chat Telegram language selector for notification labels, buttons, sales-report captions and images. Report images are cached separately per language and still arrive together with their caption.
+- Review receipts translate interface labels while preserving customer names, product titles, review text and the saved seller reply.
+- Preserved the Birla UI kit and existing financial calculations. Added regression tests for language persistence, Telegram language isolation and review-content preservation. Telegram checks use mocked delivery; no test message is sent to customers.
+
 ## 0.2.2 — 2026-12-16
 
 - Forecast stores separately. With at least 56 days of history, near-term revenue uses forecast units and the store’s unit-weighted 28-day price. Shorter histories retain the baseline.

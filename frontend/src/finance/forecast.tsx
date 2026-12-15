@@ -1,4 +1,4 @@
-import { t as translate, formatMessage, useLanguage } from "./i18n";
+import { t as translate, formatMessage, useLanguage, getLocale } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, XAxis, YAxis } from "recharts";
 import { AlertCircle, RefreshCw, Wand } from "@/icons";
@@ -163,7 +163,7 @@ export default function ForecastPage() {
             {data.quality.history_days < 30 && <p className="fc-muted">{translate("Месячный итог пока включает только доступные дни.")}</p>}
             {data.quality.stale && <p className="fc-error">{translate("Данные устарели. Синхронизируйте магазины в настройках, чтобы уточнить прогноз.")}</p>}
             <p className="fc-muted">{data.quality.days >= 7 && data.quality.wape !== null
-              ? formatMessage("Проверка прогноза на завтра: ошибка суммы {0}%, количества {1}% за {2} дней. Меньше — лучше. Проверка по текущей истории не гарантирует будущие продажи.", data.quality.wape.toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 }), data.quality.units_wape === null ? "—" : data.quality.units_wape.toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 }), data.quality.days)
+              ? formatMessage("Проверка прогноза на завтра: ошибка суммы {0}%, количества {1}% за {2} дней. Меньше — лучше. Проверка по текущей истории не гарантирует будущие продажи.", data.quality.wape.toLocaleString(getLocale(), { maximumFractionDigits: 1 }), data.quality.units_wape === null ? "—" : data.quality.units_wape.toLocaleString(getLocale(), { maximumFractionDigits: 1 }), data.quality.days)
               : translate("Пока мало истории для проверки точности. Диапазон показывает неопределённость прогноза.")}</p>
           </Card>
 
@@ -268,7 +268,7 @@ export default function ForecastPage() {
                     <tr key={s.sku}>
                       <td><div className="fc-name"><span>{s.title}</span><small>{s.store}</small></div></td>
                       <td>{money(s.stock)}</td>
-                      <td>{s.per_day.toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 })}</td>
+                      <td>{s.per_day.toLocaleString(getLocale(), { maximumFractionDigits: 1 })}</td>
                       <td>
                         {s.days_left === null ? "—" : s.stock <= 0 ? <Badge tone="danger">{translate("Нет в наличии")}</Badge> : (
                           <Badge tone={s.days_left < 7 ? "danger" : s.days_left < 14 ? "warning" : "neutral"}>

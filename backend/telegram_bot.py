@@ -9,6 +9,7 @@ live in telegram_reports. Every kind in KINDS can be switched off per user, in S
 or with /settings in the bot; "quiet" makes night messages silent and drops night hourly reports.
 """
 from .features import notification_enabled
+from . import notification_locale as nl
 import html
 import json
 import logging
@@ -61,7 +62,7 @@ GROUPS = (("reports", "Отчёты"), ("orders", "Заказы"), ("warehouse",
 PREFS = tuple(k for k, _, _ in KINDS)
 LEGACY = ("orders", "statuses", "stock", "sync")  # these four also keep their own columns
 QUIET_LABEL = "Ночью без звука · 23:00–08:00"
-DELIVERY_DEFAULTS = {"enabled": True, "quiet": True, "quiet_start": "23:00", "quiet_end": "08:00", "urgent": False}
+DELIVERY_DEFAULTS = {"enabled": True, "quiet": True, "quiet_start": "23:00", "quiet_end": "08:00", "urgent": False, "language": "ru"}
 REPORT_LABELS = {
     "morning": "Продажи за ночь · 00:00–08:00", "daily": "Продажи за вчера", "plan": "Задачи магазина",
     "evening": "Продажи за сегодня", "weekly": "Продажи за последние 7 дней",
@@ -104,6 +105,12 @@ def token():
 
 def call(method, wait=15, files=None, **params):
     """POST a Bot API method. Returns (ok, result_or_description). Errors never include the URL (it holds the token)."""
+    if method in ("answerCallbackQuery", "editMessageReplyMarkup"):
+        lang = (chat_prefs(params.get("chat_id")) or {}).get("language", nl.language.get()) if params.get("chat_id") else nl.language.get()
+        if "text" in params:
+            params["text"] = nl.message(params["text"], lang)
+        if "reply_markup" in params:
+            params["reply_markup"] = nl.markup(params["reply_markup"], lang)
     secret = token()
     if not secret:
         return False, "no token"
@@ -141,12 +148,13 @@ def bot_username():
     return _bot["username"]
 
 
-def send(chat_id, text, keyboard=False, silent=False, markup=None):
-    params = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
+def send(chat_id, text, keyboard=False, silent=False, markup=None, localize=True):
+    lang = (chat_prefs(chat_id) or {}).get("language", "ru")
+    params = {"chat_id": chat_id, "text": nl.message(text, lang) if localize else text, "parse_mode": "HTML", "disable_web_page_preview": True}
     if keyboard:
-        params["reply_markup"] = KEYBOARD
+        params["reply_markup"] = nl.markup(KEYBOARD, lang)
     if markup:
-        params["reply_markup"] = markup
+        params["reply_markup"] = nl.markup(markup, lang)
     if silent:
         params["disable_notification"] = True
     ok, result = call("sendMessage", **params)
@@ -159,7 +167,7 @@ def send(chat_id, text, keyboard=False, silent=False, markup=None):
 def send_photo(chat_id, image, silent=False, caption=""):
     """Upload an in-memory report; no public URL or local temporary image is exposed."""
     ok, result = call("sendPhoto", wait=30, chat_id=chat_id,
-                      caption=caption, parse_mode="HTML",
+                      caption=nl.message(caption, (chat_prefs(chat_id) or {}).get("language", "ru")), parse_mode="HTML",
                       disable_notification=bool(silent),
                       files={"photo": ("birla-report.png", image, "image/png")})
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):
@@ -201,7 +209,9 @@ def prefs_of(link):
         extra = {}
     for k, v in extra.items():
         if k in out and k not in LEGACY:
-            out[k] = v if k in ("quiet_start", "quiet_end") else bool(v)
+            out[k] = v if k in ("quiet_start", "quiet_end", "language") else bool(v)
+    if out["language"] not in ("ru", "en", "uz"):
+        out["language"] = "ru"
     out["schedules"] = {**REPORT_DEFAULTS, **extra.get("schedules", {})}
     return out
 
@@ -589,7 +599,7 @@ def settings_markup(prefs):
     rows = [master] + rows if prefs["enabled"] else [master]
     if prefs["enabled"]:
         rows.append([{"text": ("🌙 " if prefs["quiet"] else "🔔 ") + f"Без звука · {prefs['quiet_start']}–{prefs['quiet_end']}", "callback_data": "pref:quiet"}])
-    return {"inline_keyboard": rows}
+    return nl.markup({"inline_keyboard": rows}, prefs.get("language", "ru"))
 
 
 def chat_prefs(chat_id):
@@ -617,10 +627,21 @@ def toggle_pref(query):
         for link in c.execute("SELECT tenant_id,user_id FROM telegram_links WHERE chat_id=?", (chat_id,)).fetchall():
             new = save_prefs(c, link["tenant_id"], link["user_id"], chat_id, {key: not prefs[key]})
     call("editMessageReplyMarkup", chat_id=chat_id, message_id=message.get("message_id"), reply_markup=settings_markup(new))
-    call("answerCallbackQuery", callback_query_id=query.get("id"), text="Включено" if new[key] else "Выключено")
+    call("answerCallbackQuery", callback_query_id=query.get("id"), text=nl.message("Включено" if new[key] else "Выключено", prefs.get("language", "ru")))
 
 
 def handle(update):
+    message = update.get("message") or (update.get("callback_query") or {}).get("message") or {}
+    chat_id = (message.get("chat") or {}).get("id")
+    lang = (chat_prefs(chat_id) or {}).get("language", "ru") if chat_id else "ru"
+    context = nl.language.set(lang)
+    try:
+        return _handle(update)
+    finally:
+        nl.language.reset(context)
+
+
+def _handle(update):
     from . import telegram_auth
     from . import review_telegram
     if update.get("callback_query"):
@@ -642,6 +663,10 @@ def handle(update):
         return
     if telegram_auth.bot_text(chat, message.get("from") or {}, text):
         return
+    for button in (BUTTON_TODAY, BUTTON_STOCK, BUTTON_PLAN, BUTTON_SETTINGS):
+        if text in (nl.message(button, "en"), nl.message(button, "uz")):
+            text = button
+            break
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
     if command == "/start" and arg.strip().startswith(telegram_auth.LOGIN_PREFIX):
@@ -773,7 +798,10 @@ def set_prefs(body: dict, chat: str | None = None, u=Depends(current)):
     for key, value in body.items():
         if key == "schedules":
             continue
-        if key in ("quiet_start", "quiet_end"):
+        if key == "language":
+            if value not in ("ru", "en", "uz"):
+                raise HTTPException(422, "Выберите русский, английский или узбекский язык.")
+        elif key in ("quiet_start", "quiet_end"):
             if not isinstance(value, str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", value):
                 raise HTTPException(422, "Укажите время в формате ЧЧ:ММ.")
         elif type(value) is not bool:

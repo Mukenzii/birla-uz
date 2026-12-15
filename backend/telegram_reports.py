@@ -20,6 +20,7 @@ from datetime import datetime, time as dtime, timedelta
 from .analytics import TZ, today
 from .db import db
 from . import telegram_bot as tg
+from . import notification_locale as nl
 
 log = logging.getLogger("uvicorn.error")
 TICK = 30
@@ -358,7 +359,13 @@ def deliver(tenant, chat, key, text, silent=False, image_build=None):
         return
     try:
         if image_build:
-            ok = tg.send_photo(chat, image_build(), silent=silent, caption=photo_caption(text))
+            lang = (tg.chat_prefs(chat) or {}).get("language", "ru")
+            context = nl.language.set(lang)
+            try:
+                image = image_build()
+            finally:
+                nl.language.reset(context)
+            ok = tg.send_photo(chat, image, silent=silent, caption=photo_caption(nl.message(text, lang)))
         else:
             ok = tg.send(chat, text, silent=silent)
         if not ok:
@@ -370,13 +377,13 @@ def deliver(tenant, chat, key, text, silent=False, image_build=None):
 
 def image_builder(tenant, kind, day, hour=None):
     # Render at most once per tick for all recipients; not retained across tenants.
-    image = None
+    images = {}
     def build():
-        nonlocal image
-        if image is None:
+        lang = nl.language.get()
+        if lang not in images:
             from .report_image import build as render
-            image = render(tenant, kind, day, hour)
-        return image
+            images[lang] = render(tenant, kind, day, hour)
+        return images[lang]
     return build
 
 

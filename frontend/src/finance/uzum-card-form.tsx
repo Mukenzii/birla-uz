@@ -1,3 +1,6 @@
+import { getLocale } from "./i18n";
+import { formatMessage as localizedMessage } from "./i18n";
+import { t as localize } from "./i18n";
 import { ListingTranslate, type TranslationField } from "./listing-translate";
 import { t } from "./i18n";
 import { useState } from "react";
@@ -118,7 +121,7 @@ export function UzumCardForm({
   const done = checks.filter((x) => x[1]).length;
   return (
     <>
-      <nav id="uc-steps" aria-label="Шаг создания карточки">
+      <nav id="uc-steps" aria-label={localize("Шаг создания карточки")}>
         {steps.map(([key, label], i) => (
           <button
             key={key}
@@ -153,15 +156,13 @@ export function UzumCardForm({
                 />
               </Card>
               <Card id="uc-title" className="listing-stack">
-                <Heading>Название товара</Heading>
-                <Text size="label" tone="muted">
-                  Для сохранения черновика достаточно названия на русском языке.
-                </Text>
+                <Heading>{localize("Название товара")}</Heading>
+                <Text size="label" tone="muted">{localize("Для сохранения черновика достаточно названия на русском языке.")}</Text>
                 <div className="listing-fields">
                   {(["uz", "ru"] as const).map((lang) => (
                     <ListingTranslate
                       key={lang}
-                      label={`Название товара · ${lang.toUpperCase()}`}
+                      label={localizedMessage("Название товара · {0}", lang.toUpperCase())}
                       field="title"
                       source={lang}
                       text={lang === "uz" ? p.title_uz : p.title}
@@ -174,7 +175,7 @@ export function UzumCardForm({
                     >
                       {(action) => (
                         <Field
-                          label={`Название товара · ${lang.toUpperCase()} *`}
+                          label={localizedMessage("Название товара · {0} *", lang.toUpperCase())}
                           labelAction={action}
                           placeholder={
                             lang === "uz"
@@ -203,11 +204,11 @@ export function UzumCardForm({
               </Card>
               {p.category_id > 0 && (
                 <Card className="listing-stack">
-                  <Heading>Производство и бренд</Heading>
+                  <Heading>{localize("Производство и бренд")}</Heading>
                   <div className="listing-fields">
                     <div className="listing-stack">
                       <Field
-                        label="Страна производства"
+                        label={localize("Страна производства")}
                         value={c.country}
                         disabled={c.no_country}
                         onChange={(e) => patch({ country: e.target.value })}
@@ -218,13 +219,11 @@ export function UzumCardForm({
                           onChange={(e) =>
                             patch({ no_country: e.target.checked })
                           }
-                        />
-                        Отсутствует страна производства
-                      </label>
+                        />{localize("Отсутствует страна производства")}</label>
                     </div>
                     <div className="listing-stack">
                       <Field
-                        label="Бренд *"
+                        label={localize("Бренд *")}
                         value={p.brand}
                         disabled={c.no_brand}
                         onChange={(e) => change({ brand: e.target.value })}
@@ -235,13 +234,11 @@ export function UzumCardForm({
                           onChange={(e) =>
                             patch({ no_brand: e.target.checked })
                           }
-                        />
-                        Отсутствует бренд
-                      </label>
+                        />{localize("Отсутствует бренд")}</label>
                     </div>
                     <div className="listing-stack">
                       <Field
-                        label="Модель"
+                        label={localize("Модель")}
                         value={c.model}
                         disabled={c.no_model}
                         onChange={(e) => patch({ model: e.target.value })}
@@ -252,12 +249,10 @@ export function UzumCardForm({
                           onChange={(e) =>
                             patch({ no_model: e.target.checked })
                           }
-                        />
-                        Отсутствует модель
-                      </label>
+                        />{localize("Отсутствует модель")}</label>
                     </div>
                     <ListingNumberField
-                      label="Гарантия, месяцев"
+                      label={localize("Гарантия, месяцев")}
                       value={c.warranty}
                       onValue={(warranty) =>
                         patch({ warranty: Math.floor(warranty) })
@@ -267,17 +262,15 @@ export function UzumCardForm({
                 </Card>
               )}
               <Card id="uc-description" className="listing-stack">
-                <Heading>Описание товара</Heading>
+                <Heading>{localize("Описание товара")}</Heading>
                 <BilingualFields
-                  label="Краткое описание"
+                  label={localize("Краткое описание")}
                   field="short_description"
                   maxLength={390}
                   value={c.short_description}
                   onChange={(short_description) => patch({ short_description })}
                 />
-                <Text size="label" tone="muted">
-                  Кратко опишите товар в 1–2 предложениях.
-                </Text>
+                <Text size="label" tone="muted">{localize("Кратко опишите товар в 1–2 предложениях.")}</Text>
                 {(
                   [
                     ["description_uz", "UZ"],
@@ -286,7 +279,7 @@ export function UzumCardForm({
                 ).map(([key, lang]) => (
                   <ListingTranslate
                     key={key}
-                    label={`Описание товара · ${lang}`}
+                    label={localizedMessage("Описание товара · {0}", lang)}
                     field="description"
                     source={lang === "UZ" ? "uz" : "ru"}
                     text={p[key]}
@@ -304,15 +297,15 @@ export function UzumCardForm({
                   >
                     {(action) => (
                       <RichTextField
-                        label={`Описание товара · ${lang} *`}
+                        label={localizedMessage("Описание товара · {0} *", lang)}
                         labelAction={action}
                         value={p[key]}
                         onChange={(v) => change({ [key]: v })}
                         imageControl={(insert) => (
                           <details>
-                            <summary>Добавить изображение в описание</summary>
+                            <summary>{localize("Добавить изображение в описание")}</summary>
                             <ListingMedia
-                              label={`Изображение в описание · ${lang}`}
+                              label={localizedMessage("Изображение в описание · {0}", lang)}
                               kind="description"
                               limit={1}
                               value={[]}
@@ -329,7 +322,7 @@ export function UzumCardForm({
               <Card id="uc-media" className="listing-stack">
                 <ListingMedia
                   heading
-                  label="Фотографии и видео *"
+                  label={localize("Фотографии и видео *")}
                   value={p.images}
                   onChange={(images) => change({ images })}
                   {...media}
@@ -338,10 +331,10 @@ export function UzumCardForm({
                   className="media-toggle"
                   open={!!(c.video || c.photo360)}
                 >
-                  <summary>Видео и фото 360°</summary>
+                  <summary>{localize("Видео и фото 360°")}</summary>
                   <div className="listing-fields">
                     <ListingMedia
-                      label="Видео товара"
+                      label={localize("Видео товара")}
                       kind="video"
                       limit={1}
                       value={c.video ? [c.video] : []}
@@ -349,7 +342,7 @@ export function UzumCardForm({
                       {...media}
                     />
                     <ListingMedia
-                      label="Фото 360"
+                      label={localize("Фото 360")}
                       kind="photo360"
                       limit={1}
                       value={c.photo360 ? [c.photo360] : []}
@@ -363,16 +356,12 @@ export function UzumCardForm({
                 <Groups card={c} change={patch} />
               ) : (
                 <Card>
-                  <Text tone="muted">
-                    Добавить характеристику можно после выбора категории.
-                  </Text>
+                  <Text tone="muted">{localize("Добавить характеристику можно после выбора категории.")}</Text>
                 </Card>
               )}
               <Card className="listing-stack">
-                <Heading>Дополнительные поля</Heading>
-                <Text size="label" tone="muted">
-                  Откройте только те разделы, которые нужны вашему товару.
-                </Text>
+                <Heading>{localize("Дополнительные поля")}</Heading>
+                <Text size="label" tone="muted">{localize("Откройте только те разделы, которые нужны вашему товару.")}</Text>
                 {(
                   [
                     ["composition", "Состав"],
@@ -391,9 +380,9 @@ export function UzumCardForm({
                   </details>
                 ))}
                 <details>
-                  <summary>Сертификаты</summary>
+                  <summary>{localize("Сертификаты")}</summary>
                   <ListingMedia
-                    label="Сертификаты товара"
+                    label={localize("Сертификаты товара")}
                     kind="certificate"
                     value={c.certificates}
                     onChange={(certificates) => patch({ certificates })}
@@ -406,40 +395,40 @@ export function UzumCardForm({
           {step === "sku" && (
             <>
               <Card id="uc-code" className="listing-stack">
-                <Heading>SKU и штрихкод</Heading>
+                <Heading>{localize("SKU и штрихкод")}</Heading>
                 <div className="listing-fields">
                   <Field
-                    label="SKU магазина"
+                    label={localize("SKU магазина")}
                     value={c.shop_sku}
                     maxLength={50}
                     onChange={(e) => patch({ shop_sku: e.target.value })}
-                    hint="Короткое обозначение из настроек магазина Uzum."
+                    hint={localize("Короткое обозначение из настроек магазина Uzum.")}
                   />
                   <Field
-                    label="SKU товара *"
+                    label={localize("SKU товара *")}
                     value={p.offer_id}
                     maxLength={64}
                     onChange={(e) => change({ offer_id: e.target.value })}
                   />
                   <Field
-                    label="Штрихкод EAN-13"
+                    label={localize("Штрихкод EAN-13")}
                     value={p.barcode}
                     maxLength={13}
                     inputMode="numeric"
                     onChange={(e) => change({ barcode: e.target.value })}
-                    hint="Если своего нет, оставьте пустым. Uzum назначит его при публикации."
+                    hint={localize("Если своего нет, оставьте пустым. Uzum назначит его при публикации.")}
                   />
                   <Field
-                    label="ИКПУ *"
+                    label={localize("ИКПУ *")}
                     value={c.ikpu}
                     maxLength={30}
                     inputMode="numeric"
                     onChange={(e) => patch({ ikpu: e.target.value })}
                   />
                   <div className="ui-field">
-                    <span>НДС *</span>
+                    <span>{localize("НДС *")}</span>
                     <Select
-                      label="НДС"
+                      label={localize("НДС")}
                       value={p.vat}
                       displayValue={p.vat ? undefined : "Выберите ставку"}
                       options={[
@@ -450,47 +439,34 @@ export function UzumCardForm({
                     />
                   </div>
                 </div>
-                <Text size="label" tone="muted">
-                  ИКПУ и ставку НДС выбирает продавец по своему товару.
-                </Text>
+                <Text size="label" tone="muted">{localize("ИКПУ и ставку НДС выбирает продавец по своему товару.")}</Text>
               </Card>
               <Card id="uc-price" className="listing-stack">
-                <Heading>Цена и скидка</Heading>
+                <Heading>{localize("Цена и скидка")}</Heading>
                 <div className="listing-fields">
                   <ListingNumberField
-                    label="Цена, сум *"
+                    label={localize("Цена, сум *")}
                     value={p.price}
                     onValue={(price) => change({ price })}
                   />
                   <ListingNumberField
-                    label="Скидка, сум"
+                    label={localize("Скидка, сум")}
                     value={c.discount}
                     onValue={(discount) => patch({ discount })}
                   />
                 </div>
                 {c.discount > p.price && (
-                  <Text className="listing-error" role="alert">
-                    Скидка не может превышать цену.
-                  </Text>
+                  <Text className="listing-error" role="alert">{localize("Скидка не может превышать цену.")}</Text>
                 )}
-                <Text>
-                  Цена продажи:{" "}
+                <Text>{localize("Цена продажи:")}{" "}
                   <strong>
-                    {Math.max(0, p.price - c.discount).toLocaleString("ru-RU")}{" "}
-                    сум
-                  </strong>
+                    {Math.max(0, p.price - c.discount).toLocaleString(getLocale())}{" "}{localize("сум")}</strong>
                 </Text>
-                <Text size="label" tone="muted">
-                  Комиссию и сумму к выводу рассчитает Uzum по выбранной
-                  категории и условиям продажи.
-                </Text>
+                <Text size="label" tone="muted">{localize("Комиссию и сумму к выводу рассчитает Uzum по выбранной категории и условиям продажи.")}</Text>
               </Card>
               <Card className="listing-stack">
-                <Heading>Габариты и вес в упаковке</Heading>
-                <Text size="label" tone="muted">
-                  Размеры одной упакованной единицы, как в Uzum: миллиметры и
-                  граммы.
-                </Text>
+                <Heading>{localize("Габариты и вес в упаковке")}</Heading>
+                <Text size="label" tone="muted">{localize("Размеры одной упакованной единицы, как в Uzum: миллиметры и граммы.")}</Text>
                 <div className="listing-dimensions">
                   {(
                     [
@@ -507,7 +483,7 @@ export function UzumCardForm({
                     />
                   ))}
                   <ListingNumberField
-                    label="Вес, г"
+                    label={localize("Вес, г")}
                     value={p.weight}
                     onValue={(weight) => change({ weight })}
                   />
@@ -520,7 +496,7 @@ export function UzumCardForm({
           )}
           {step === "properties" && (
             <Card className="listing-stack">
-              <Heading>Свойства товара для фильтров</Heading>
+              <Heading>{localize("Свойства товара для фильтров")}</Heading>
               <UzumProperties
                 category={p.category_id}
                 value={c.specifications}
@@ -530,7 +506,7 @@ export function UzumCardForm({
               />
               {c.variants.map((v, i) => (
                 <details key={v.id}>
-                  <summary>{v.name}: свойства варианта</summary>
+                  <summary>{v.name}{localize(": свойства варианта")}</summary>
                   <UzumProperties
                     category={p.category_id}
                     value={{ ...c.specifications, ...v.specifications }}
@@ -560,36 +536,31 @@ export function UzumCardForm({
               <Button
                 variant="secondary"
                 onClick={() => jump(step === "sku" ? "content" : "sku")}
-              >
-                Назад
-              </Button>
+              >{localize("Назад")}</Button>
             )}
             {step !== "properties" ? (
               <Button
                 variant="primary"
                 onClick={() => jump(step === "content" ? "sku" : "properties")}
-              >
-                Далее <ChevronRight />
+              >{localize("Далее")}<ChevronRight />
               </Button>
             ) : (
-              <Button variant="primary" onClick={onCheck}>
-                Проверить карточку
-              </Button>
+              <Button variant="primary" onClick={onCheck}>{localize("Проверить карточку")}</Button>
             )}
           </div>
         </div>
         <aside className="uc-rail">
           <Card className="listing-stack">
             <div className="uc-count">
-              <Heading>Основные поля</Heading>
+              <Heading>{localize("Основные поля")}</Heading>
               <Text tone="muted">
-                {done} из {checks.length}
+                {done}{localize("из")}{checks.length}
               </Text>
             </div>
             <progress
               value={done}
               max={checks.length}
-              aria-label="Основные поля"
+              aria-label={localize("Основные поля")}
             />
             <div>
               {checks.map(([label, ok, key, id]) => (
@@ -610,17 +581,11 @@ export function UzumCardForm({
               ))}
             </div>
             <div className="uc-actions">
-              <Button variant="primary" onClick={onSave}>
-                Сохранить черновик
-              </Button>
-              <Button variant="secondary" onClick={onCheck}>
-                Проверить карточку
-              </Button>
+              <Button variant="primary" onClick={onSave}>{localize("Сохранить черновик")}</Button>
+              <Button variant="secondary" onClick={onCheck}>{localize("Проверить карточку")}</Button>
             </div>
             <Text tone="muted" size="label">
-              {dirty ? "Есть несохранённые изменения. " : ""}Черновик хранится в
-              Birla. Публикация — в Uzum Seller.
-            </Text>
+              {dirty ? "Есть несохранённые изменения. " : ""}{localize("Черновик хранится в Birla. Публикация — в Uzum Seller.")}</Text>
           </Card>
         </aside>
       </div>

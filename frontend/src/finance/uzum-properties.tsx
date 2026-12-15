@@ -1,3 +1,5 @@
+import { formatMessage as localizedMessage } from "./i18n";
+import { t as localize } from "./i18n";
 import { TranslatePair } from "./listing-translate";
 import { useEffect, useState } from "react";
 import { api } from "./api";
@@ -60,31 +62,25 @@ export function UzumProperties({
     };
   }, [category, retry]);
   if (!category)
-    return <Text tone="muted">Сначала выберите категорию на первом шаге.</Text>;
+    return <Text tone="muted">{localize("Сначала выберите категорию на первом шаге.")}</Text>;
   if (error)
     return (
       <div className="listing-stack">
         <Text role="alert">{error}</Text>
-        <Button onClick={() => setRetry((x) => x + 1)}>Повторить</Button>
+        <Button onClick={() => setRetry((x) => x + 1)}>{localize("Повторить")}</Button>
       </div>
     );
-  if (!schema) return <Text role="status">Загрузка свойств…</Text>;
+  if (!schema) return <Text role="status">{localize("Загрузка свойств…")}</Text>;
   if (!schema.available)
     return (
       <div className="listing-stack">
-        <Text tone="muted" size="label">
-          Справочник свойств для этой категории ещё не загружен. Укажите
-          свойства из Uzum Seller вручную.
-        </Text>
+        <Text tone="muted" size="label">{localize("Справочник свойств для этой категории ещё не загружен. Укажите свойства из Uzum Seller вручную.")}</Text>
         <Properties value={legacy} onChange={onLegacy} />
       </div>
     );
   return (
     <div className="listing-stack">
-      <Text size="label" tone="muted">
-        Свойства и варианты из справочника Uzum Seller. Поля со звёздочкой
-        обязательны.
-      </Text>
+      <Text size="label" tone="muted">{localize("Свойства и варианты из справочника Uzum Seller. Поля со звёздочкой обязательны.")}</Text>
       <div className="listing-fields">
         {schema.fields.map((f) => {
           const rows = value[f.code]?.length
@@ -136,8 +132,8 @@ export function UzumProperties({
                       hint={
                         f.type === "numeric"
                           ? [
-                              f.min !== null && `От ${f.min}`,
-                              f.max !== null && `до ${f.max}`,
+                              f.min !== null && localizedMessage("От {0}", f.min),
+                              f.max !== null && localizedMessage("до {0}", f.max),
                               f.integer && "целое число",
                             ]
                               .filter(Boolean)
@@ -172,9 +168,7 @@ export function UzumProperties({
                           [f.code]: rows.filter((_, n) => n !== i),
                         })
                       }
-                    >
-                      Убрать значение
-                    </Button>
+                    >{localize("Убрать значение")}</Button>
                   )}
                 </div>
               ))}
@@ -192,8 +186,7 @@ export function UzumProperties({
                       ],
                     })
                   }
-                >
-                  Добавить: {f.name.toLowerCase()} · {rows.length}/
+                >{localize("Добавить:")}{f.name.toLowerCase()} · {rows.length}/
                   {f.max_values}
                 </Button>
               )}
@@ -203,7 +196,7 @@ export function UzumProperties({
       </div>
       {legacy.length > 0 && (
         <details>
-          <summary>Ранее введённые свойства</summary>
+          <summary>{localize("Ранее введённые свойства")}</summary>
           <Properties value={legacy} onChange={onLegacy} />
         </details>
       )}

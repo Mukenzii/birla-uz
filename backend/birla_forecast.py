@@ -34,7 +34,7 @@ LEAD_DAYS = 14        # stock to keep for delivery to the Uzum warehouse, on top
 RESTOCK_DAYS = 14     # warn when stock covers fewer days than this
 OVERSTOCK_DAYS = 120  # stock covering more days than this risks paid storage
 AI_MODEL = os.getenv("BIRLA_OPENAI_MODEL", "gpt-5.6")
-AI_CONTEXT_VERSION = 2
+AI_CONTEXT_VERSION = 3
 AI_TTL = 6 * 3600     # saved advice is shown at once; older than this it is prepared again in the background
 _ai_running = set()
 _ai_lock = threading.Lock()
@@ -287,7 +287,7 @@ SYSTEM = (
     "unlisted products or say all other products need no replenishment. Prioritize out-of-stock and low-stock items. "
     "Forecasts are estimates, not guaranteed sales. "
     "Write 3 to 6 points. Each title is a short imperative (at most 8 words); each text is one or two sentences. "
-    "Write every point twice with the same meaning: in Russian (ru_title, ru_text) and in English (en_title, en_text). "
+    "Write every point in three languages with the same meaning: Russian (ru_title, ru_text), English (en_title, en_text), and Uzbek in Latin script (uz_title, uz_text). "
     "Keep product names exactly as given."
 )
 SCHEMA = {
@@ -296,8 +296,9 @@ SCHEMA = {
         "type": "object",
         "properties": {"ru_title": {"type": "string"}, "ru_text": {"type": "string"},
                        "en_title": {"type": "string"}, "en_text": {"type": "string"},
+                       "uz_title": {"type": "string"}, "uz_text": {"type": "string"},
                        "tone": {"type": "string", "enum": ["danger", "warning", "success", "neutral"]}},
-        "required": ["ru_title", "ru_text", "en_title", "en_text", "tone"], "additionalProperties": False}}},
+        "required": ["ru_title", "ru_text", "en_title", "en_text", "uz_title", "uz_text", "tone"], "additionalProperties": False}}},
     "required": ["items"], "additionalProperties": False,
 }
 
@@ -309,14 +310,14 @@ def client():
 
 
 def ask_ai(data):
-    """One request, both languages: switching the page language never asks ChatGPT again."""
+    """One request, all three languages: switching the page language never asks ChatGPT again."""
     import openai
     try:
         response = client().chat.completions.create(
-            model=AI_MODEL, max_completion_tokens=4000,
+            model=AI_MODEL, max_completion_tokens=6000,
             response_format={"type": "json_schema", "json_schema": {"name": "advice", "strict": True, "schema": SCHEMA}},
             messages=[{"role": "system", "content": SYSTEM},
-                      {"role": "user", "content": "Answer in Russian and English.\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
+                      {"role": "user", "content": "Answer in Russian, English and Uzbek (Latin script).\n\n" + json.dumps(summary(data), ensure_ascii=False)}],
         )
     except openai.AuthenticationError:
         raise HTTPException(502, "Ключ OpenAI не подходит.")
@@ -334,6 +335,7 @@ def ask_ai(data):
         raise HTTPException(502, "ChatGPT не ответил. Попробуйте позже.")
     return [{"ru": {"title": str(i["ru_title"])[:120], "text": str(i["ru_text"])[:600]},
              "en": {"title": str(i["en_title"])[:120], "text": str(i["en_text"])[:600]},
+             "uz": {"title": str(i["uz_title"])[:120], "text": str(i["uz_text"])[:600]},
              "tone": i["tone"] if i.get("tone") in ("danger", "warning", "success", "neutral") else "neutral"}
             for i in items[:6]]
 
@@ -349,7 +351,7 @@ def _saved(tenant, store):
 def _localized(saved, lang):
     if not saved:
         return None
-    lang = "en" if lang == "en" else "ru"
+    lang = lang if lang in ("ru", "en", "uz") else "ru"
     return {"items": [{"title": i[lang]["title"], "text": i[lang]["text"], "tone": i["tone"]} for i in saved["items"]],
             "generated_at": saved["generated_at"], "model": saved["model"]}
 

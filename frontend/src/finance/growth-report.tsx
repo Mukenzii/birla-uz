@@ -1,3 +1,5 @@
+import { formatMessage as localizedMessage } from "./i18n";
+import { t as localize } from "./i18n";
 import { Checkbox } from "./ui/checkbox";
 import { useState } from "react";
 import { Button, Card, Field, Heading, Input } from "./ui/primitives";
@@ -157,7 +159,7 @@ export default function GrowthReport({
             <Button type="submit">{t("Найти")}</Button>
             {market && (
               <select
-                aria-label="Категория"
+                aria-label={localize("Категория")}
                 className="ui-input work-select"
                 value={category}
                 onChange={(e) => {
@@ -191,7 +193,7 @@ export default function GrowthReport({
           <>
             <div className="work-controls">
               <Field
-                label="Доставка, дней"
+                label={localize("Доставка, дней")}
                 type="number"
                 min={0}
                 max={180}
@@ -201,7 +203,7 @@ export default function GrowthReport({
                 }
               />
               <Field
-                label="Запас после поставки, дней"
+                label={localize("Запас после поставки, дней")}
                 type="number"
                 min={1}
                 max={365}
@@ -265,8 +267,8 @@ export default function GrowthReport({
           <div className="tool-toolbar">
             {!market && (
               <Input
-                aria-label="Фильтр результатов"
-                placeholder="Фильтр результатов"
+                aria-label={localize("Фильтр результатов")}
+                placeholder={localize("Фильтр результатов")}
                 value={filter}
                 onChange={(e) => {
                   setFilter(e.target.value);
@@ -322,7 +324,7 @@ export default function GrowthReport({
                       {["pricing", "hits"].includes(kind) && (
                         <td>
                           <Checkbox
-                            aria-label={`Сравнить ${r.title}`}
+                            aria-label={localizedMessage("Сравнить {0}", r.title)}
                             checked={selected.includes(String(r.id))}
                             disabled={
                               !selected.includes(String(r.id)) &&

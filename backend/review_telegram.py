@@ -9,6 +9,7 @@ from urllib.parse import urlencode, urlsplit
 from fastapi import HTTPException
 from .db import db
 from . import telegram_bot as tg
+from . import notification_locale as nl
 
 SELLER_URL = 'https://seller.uzum.uz/seller/reviews'
 STATES = {'published': 'Опубликован', 'moderation': 'На модерации', 'rejected': 'Отклонён модерацией'}
@@ -56,8 +57,8 @@ def customer_name(review):
     return ' '.join(name.split())[:200] if isinstance(name, str) and name.strip() else 'Имя не указано'
 
 
-def customer_line(payload):
-    return '<b>Покупатель:</b> ' + tg.esc(tg.short(payload.get('customer') or 'Имя не указано', 200))
+def customer_line(payload, lang="ru"):
+    return nl.message('<b>Покупатель:</b> ', lang) + tg.esc(tg.short(payload.get('customer') or 'Имя не указано', 200))
 
 
 def enqueue(c, tenant, item, answer, state, automatic):
@@ -72,13 +73,13 @@ def enqueue(c, tenant, item, answer, state, automatic):
             (secrets.token_hex(12), tenant, item['id'], chat, version, json.dumps(payload, ensure_ascii=False), time.time()))
 
 
-def message_text(payload):
-    title = 'Автоответ на отзыв' if payload['automatic'] else 'Ответ обновлён'
+def message_text(payload, lang="ru"):
+    title = nl.message('Автоответ на отзыв' if payload['automatic'] else 'Ответ обновлён', lang)
     return (f"💬 <b>{title}</b>\n<b>{tg.esc(tg.short(payload['shop'], 80))}</b> · {'⭐' * payload['rating']}\n"
-            f"{tg.esc(payload['product'])}\n{customer_line(payload)}\n\n"
-            f"<b>Отзыв покупателя</b>\n{tg.esc(payload['body'] or 'Покупатель оставил только оценку')}\n\n"
-            f"<b>Ответ магазина</b>\n{tg.esc(payload['answer'])}\n\n"
-            f"<b>Статус:</b> {STATES.get(payload['status'], payload['status'])}")
+            f"{tg.esc(payload['product'])}\n{customer_line(payload, lang)}\n\n"
+            f"<b>{nl.message('Отзыв покупателя', lang)}</b>\n{tg.esc(payload['body'] or nl.message('Покупатель оставил только оценку', lang))}\n\n"
+            f"<b>{nl.message('Ответ магазина', lang)}</b>\n{tg.esc(payload['answer'])}\n\n"
+            f"<b>{nl.message('Статус:', lang)}</b> {nl.message(STATES.get(payload['status'], payload['status']), lang)}")
 
 
 def text_parts(text):
@@ -86,19 +87,19 @@ def text_parts(text):
     return [tg.esc(text[i:i+1500]) for i in range(0, len(text), 1500)]
 
 
-def receipt_parts(payload):
-    combined = message_text(payload)
+def receipt_parts(payload, lang="ru"):
+    combined = message_text(payload, lang)
     if len(combined.encode('utf-16-le')) <= 7600:
         return [combined]
     header = f"💬 <b>{tg.esc(tg.short(payload['shop'],80))}</b> · {payload['rating']} ⭐"
-    return ([header] + text_parts(payload['product']) + [customer_line(payload), '<b>Отзыв покупателя</b>'] + text_parts(payload['body'] or 'Покупатель оставил только оценку')
-            + ['<b>Ответ магазина</b>'] + text_parts(payload['answer'])
-            + ['Статус: '+STATES.get(payload['status'], payload['status'])])
+    return ([header] + text_parts(payload['product']) + [customer_line(payload, lang), nl.message('<b>Отзыв покупателя</b>', lang)] + text_parts(payload['body'] or nl.message('Покупатель оставил только оценку', lang))
+            + [nl.message('<b>Ответ магазина</b>', lang)] + text_parts(payload['answer'])
+            + [nl.message('Статус:', lang)+' '+nl.message(STATES.get(payload['status'], payload['status']), lang)])
 
 
 def send_parts(chat, parts, markup, silent=False):
     for index, part in enumerate(parts):
-        if not tg.send(chat, part, silent=silent, markup=markup if index==len(parts)-1 else None):
+        if not tg.send(chat, part, silent=silent, markup=markup if index==len(parts)-1 else None, localize=False):
             return False
     return True
 
@@ -124,7 +125,7 @@ def deliver():
             continue
         markup = {'inline_keyboard': [[{'text': '✍️ Написать свой ответ', 'callback_data': 'rv:write:'+event['id']}],
                                       [review_link_button(event['review_id'])]]}
-        ok = send_parts(event['chat_id'], receipt_parts(json.loads(event['payload'])),
+        ok = send_parts(event['chat_id'], receipt_parts(json.loads(event['payload']), prefs.get('language', 'ru')),
                         silent=prefs['quiet'] and tg.quiet_at(prefs), markup=markup)
         with db() as c:
             c.execute('UPDATE review_telegram_events SET state=?,next_try=? WHERE id=?',
@@ -210,6 +211,7 @@ def callback(query):
 
 def handle_text(message):
     chat = message.get('chat') or {}
+    lang = (tg.chat_prefs(chat.get("id")) or {}).get("language", "ru")
     sender = message.get('from') or {}
     if chat.get('type') != 'private' or chat.get('id') != sender.get('id'):
         return False
@@ -238,11 +240,11 @@ def handle_text(message):
             c.execute("UPDATE review_telegram_drafts SET answer=?,state='preview' WHERE id=? AND state='writing'", (text, draft['id']))
         token = draft['id']
         payload = json.loads(event['payload'])
-        header = (f"<b>Предпросмотр ответа</b>\n{tg.esc(tg.short(payload['shop'],80))} · {payload['rating']} ⭐\n"
-                  f"{tg.esc(tg.short(payload['product'],140))}\n{customer_line(payload)}")
-        parts = [header+'\n\n'+tg.esc(text)+'\n\nЗаменить текущий ответ в Uzum?']
+        header = (f"<b>{nl.message('Предпросмотр ответа', lang)}</b>\n{tg.esc(tg.short(payload['shop'],80))} · {payload['rating']} ⭐\n"
+                  f"{tg.esc(tg.short(payload['product'],140))}\n{customer_line(payload, lang)}")
+        parts = [header+'\n\n'+tg.esc(text)+'\n\n'+nl.message('Заменить текущий ответ в Uzum?', lang)]
         if len(parts[0].encode('utf-16-le')) > 7600:
-            parts = [header] + text_parts(text) + ['Заменить текущий ответ в Uzum?']
+            parts = [header] + text_parts(text) + [nl.message('Заменить текущий ответ в Uzum?', lang)]
         ok = send_parts(chat_id, parts, markup={'inline_keyboard': [[
             {'text': 'Отправить в Uzum', 'callback_data': 'rv:send:'+token},
             {'text': 'Отмена', 'callback_data': 'rv:cancel:'+token}]]})

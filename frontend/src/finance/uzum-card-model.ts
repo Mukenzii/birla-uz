@@ -1,3 +1,4 @@
+import { formatMessage as localizedMessage } from "./i18n";
 import type { Product } from "./listing-model";
 export type Bilingual = { ru: string; uz: string };
 export type CardProperty = { name: string; value: string };
@@ -93,7 +94,7 @@ export function makeVariants(p: Product): CardVariant[] {
     combinations = combinations.flatMap((c) =>
       group.values.map((v, i) => ({
         id: `${c.id}/${group.id}:${v.id || i}`,
-        labels: [...c.labels, v.ru || v.uz || `Значение ${i + 1}`],
+        labels: [...c.labels, v.ru || v.uz || localizedMessage("Значение {0}", i + 1)],
       })),
     );
   const usedSkus = new Set(card.variants.map((v) => v.sku));
@@ -143,14 +144,14 @@ export function uzumExportRows(p: Product): (string | number)[][] {
   ] as const) {
     rows.push([`${label} · RU`, c[key].ru], [`${label} · UZ`, c[key].uz]);
   }
-  c.certificates.forEach((url, i) => rows.push([`Сертификат ${i + 1}`, url]));
+  c.certificates.forEach((url, i) => rows.push([localizedMessage("Сертификат {0}", i + 1), url]));
   c.groups.forEach((g) =>
     rows.push([
-      `Характеристика · ${g.name.ru} / ${g.name.uz}`,
+      localizedMessage("Характеристика · {0} / {1}", g.name.ru, g.name.uz),
       g.values.map((v) => `${v.ru} / ${v.uz}`).join("; "),
     ]),
   );
-  c.properties.forEach((v) => rows.push([`Свойство · ${v.name}`, v.value]));
+  c.properties.forEach((v) => rows.push([localizedMessage("Свойство · {0}", v.name), v.value]));
   Object.entries(c.specifications).forEach(([code, values]) =>
     rows.push([
       code,
@@ -175,7 +176,7 @@ export function uzumExportRows(p: Product): (string | number)[][] {
         `${v.name} · ${{ sku: "SKU", barcode: "Штрихкод", ikpu: "ИКПУ", price: "Цена, сум", discount: "Скидка, сум", length: "Длина, мм", width: "Ширина, мм", height: "Высота, мм", weight: "Вес, г" }[key]}`,
         v[key],
       ]);
-    v.images.forEach((url, i) => rows.push([`${v.name} · Фото ${i + 1}`, url]));
+    v.images.forEach((url, i) => rows.push([localizedMessage("{0} · Фото {1}", v.name, i + 1), url]));
     v.properties.forEach((x) => rows.push([`${v.name} · ${x.name}`, x.value]));
     Object.entries(v.specifications || {}).forEach(([code, values]) =>
       rows.push([

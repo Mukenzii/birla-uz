@@ -1,3 +1,5 @@
+import { formatMessage as localizedMessage } from "./i18n";
+import { t as localize } from "./i18n";
 import { ListingGallery } from "./listing-gallery";
 import { Upload } from "@/icons";
 import { useRef, useState } from "react";
@@ -38,7 +40,7 @@ export function ListingMedia({
   async function upload(files: File[]) {
     if (!files.length) return;
     if (files.length + value.length > limit) {
-      onError(`Можно добавить до ${limit} файлов.`);
+      onError(localizedMessage("Можно добавить до {0} файлов.", limit));
       return;
     }
     setLoading(true);
@@ -57,7 +59,7 @@ export function ListingMedia({
           1024;
         if (file.size > maximum)
           throw new Error(
-            `Файл должен быть не больше ${maximum / 1024 / 1024} МБ.`,
+            localizedMessage("Файл должен быть не больше {0} МБ.", maximum / 1024 / 1024),
           );
         const mime =
           kind === "photo360"
@@ -100,15 +102,13 @@ export function ListingMedia({
         </Text>
       </div>
       {loading && (
-        <Text role="status" tone="muted">
-          Загрузка…
-        </Text>
+        <Text role="status" tone="muted">{localize("Загрузка…")}</Text>
       )}
       {kind === "image" ? (
         <ListingGallery
           images={value}
           limit={limit}
-          hint="JPG, PNG или WebP · до 5 МБ · от 800 px по каждой стороне · 3:4"
+          hint={localize("JPG, PNG или WebP · до 5 МБ · от 800 px по каждой стороне · 3:4")}
           add={upload}
           onChange={onChange}
           disabled={loading}
@@ -145,8 +145,7 @@ export function ListingMedia({
                     void upload(Array.from(e.dataTransfer.files));
                 }}
               >
-                <Upload />
-                Выбрать {limit > 1 ? "файлы" : "файл"}
+                <Upload />{localize("Выбрать")}{limit > 1 ? "файлы" : "файл"}
                 <small>
                   {kind === "video"
                     ? "MP4 до 3 МБ, 1080 × 1440 px"
@@ -168,19 +167,17 @@ export function ListingMedia({
                 variant="text"
                 size="sm"
                 onClick={() => onChange(value.filter((_, n) => n !== i))}
-              >
-                Убрать
-              </Button>
+              >{localize("Убрать")}</Button>
             </div>
           ))}
         </>
       )}
       {value.length < limit && (
         <details className="media-toggle">
-          <summary>Добавить по ссылке</summary>
+          <summary>{localize("Добавить по ссылке")}</summary>
           <div className="listing-search">
             <Field
-              label={`HTTPS-ссылка: ${label}`}
+              label={localizedMessage("HTTPS-ссылка: {0}", label)}
               value={link}
               onChange={(e) => setLink(e.target.value)}
             />
@@ -197,9 +194,7 @@ export function ListingMedia({
                   onError("Укажите полную HTTPS-ссылку.");
                 }
               }}
-            >
-              Добавить
-            </Button>
+            >{localize("Добавить")}</Button>
           </div>
         </details>
       )}

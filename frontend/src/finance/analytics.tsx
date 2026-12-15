@@ -1,3 +1,4 @@
+import { getLocale } from "./i18n";
 import { WeekdayChart } from "./ui/weekday-chart";
 import { analyticsReport } from "./analytics-report";
 import { downloadXlsx, tableSheet } from "./xlsx";
@@ -350,7 +351,7 @@ export default function AnalyticsPage() {
       analyticsReport({
         period: periodLabel(range),
         shop: shop === "all" ? translate("Все магазины") : shop,
-        generated: new Date().toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }),
+        generated: new Date().toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" }),
         granularity: effectiveGran,
         totals: data.t,
         previous: data.p,

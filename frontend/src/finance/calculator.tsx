@@ -1,3 +1,4 @@
+import { dateFormatter } from "./locale";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Calculator, ChartNoAxesCombined, Package, TrendingUp, Truck, Wallet } from "@/icons";
 import { api } from "./api";
@@ -85,7 +86,7 @@ export default function CalculatorPage() {
   const nf = useMemo(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }), [getLocale()]);
   const liters = useMemo(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }), [getLocale()]);
   const sum = (v: number | null | undefined) => (v == null ? "—" : `${nf.format(Math.round(v)).replace(/\s/g, " ")} ${translate("сум")}`);
-  const pct = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${(v * 100).toFixed(digits).replace(".", getLocale() === "ru-RU" ? "," : ".")}%`);
+  const pct = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${new Intl.NumberFormat(getLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v * 100)}%`);
 
   const volume = volumeLiters(parse(form.length), parse(form.width), parse(form.height));
   const volumeFee = logisticsByVolume(volume?.billed ?? null);
@@ -397,7 +398,7 @@ export default function CalculatorPage() {
 
           <Text tone="muted" size="caption" className="calc-note">
             {translate(formatMessage("Тарифы Uzum с {0} не сверены с официальными условиями, поэтому логистика по габаритам и хранение — оценка.",
-              new Intl.DateTimeFormat(getLocale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(UZUM_TARIFFS.effective + "T12:00:00Z"))))}
+              dateFormatter( { day: "numeric", month: "long", year: "numeric" }).format(new Date(UZUM_TARIFFS.effective + "T12:00:00Z"))))}
           </Text>
         </div>
       </div>

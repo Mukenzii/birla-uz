@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 
 from PIL import Image, ImageDraw, ImageFont
+from . import notification_locale as nl
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = Path(__file__).parent / 'assets' / 'reports'
@@ -97,8 +98,8 @@ def render(report):
     def card(box, fill='surface', radius=24):
         d.rounded_rectangle(box, radius=radius, fill=c[fill])
 
-    def text(x, y, value, size=24, weight=400, color='ink', width=None, right=False, shrink=False):
-        value = ' '.join(str(value).split())
+    def text(x, y, value, size=24, weight=400, color='ink', width=None, right=False, shrink=False, user_content=False):
+        value = ' '.join(str(value if user_content else nl.message(str(value))).split())
         f = font(size, weight)
         if width:
             while d.textlength(value, font=f) > width and size > 19 and (right or shrink):
@@ -116,7 +117,7 @@ def render(report):
     logo = Image.open(ASSETS / 'birla.png').convert('RGBA')
     logo.thumbnail((174, 70), Image.Resampling.LANCZOS)
     image.paste(logo, (56, 52), logo)
-    text(64, 143, report['workspace'], 24, width=650)
+    text(64, 143, report['workspace'], 24, width=650, user_content=True)
     text(1376, 68, report['title'], 32, 600, right=True)
     text(1376, 122, report['period'] + ' · Ташкент', 23, color='muted', right=True)
     d.rounded_rectangle((32, 32, 40, 196), radius=4, fill=c['brand-fill'])
@@ -150,8 +151,8 @@ def render(report):
             card((44, y, 1396, y + 74), 'surface-subtle', 8)
         rt = row['totals']
         rp, rm, _ = figures(rt)
-        text(56, y + 6, row['title'], 23, width=554)
-        text(56, y + 38, row['store'], 19, color='muted', width=554)
+        text(56, y + 6, row['title'], 23, width=554, user_content=True)
+        text(56, y + 38, row['store'], 19, color='muted', width=554, user_content=True)
         values = [amount(rt['units']), amount(rt['revenue']), amount(rt['payout']), amount(rp), percent(rm)]
         for x, value, width in zip(ends, values, [80, 176, 168, 170, 82]):
             text(x, y + 17, value, 23, 500, width=width, right=True)

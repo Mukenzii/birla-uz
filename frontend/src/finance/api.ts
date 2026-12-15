@@ -1,10 +1,11 @@
+import { t } from "./i18n";
 // Same-origin API client. Vite (dev and preview) proxies /api to the Birla backend.
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
   ) {
-    super(message);
+    super(t(message));
   }
 }
 

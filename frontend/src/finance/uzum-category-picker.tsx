@@ -1,3 +1,4 @@
+import { t as localize } from "./i18n";
 import { CategoryIcon } from "./listing-category-icon";
 import { useEffect, useState, useMemo } from "react";
 import { ChevronRight, ChevronLeft } from "@/icons";
@@ -94,7 +95,7 @@ export function UzumCategoryPicker({
   }
   return (
     <div className="listing-stack">
-      <Heading>Категория товара *</Heading>
+      <Heading>{localize("Категория товара *")}</Heading>
       <button
         type="button"
         className="uc-pick"
@@ -111,30 +112,23 @@ export function UzumCategoryPicker({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Категория товара"
+        title={localize("Категория товара")}
       >
         <div className="listing-stack">
           {pending ? (
             <>
               <Text>{pending.path}</Text>
-              <Text tone="muted">
-                При смене категории удалятся характеристики, варианты SKU и
-                свойства этой карточки.
-              </Text>
+              <Text tone="muted">{localize("При смене категории удалятся характеристики, варианты SKU и свойства этой карточки.")}</Text>
               <div className="listing-inline">
-                <Button variant="secondary" onClick={() => setPending(null)}>
-                  Отмена
-                </Button>
-                <Button variant="primary" onClick={() => choose(pending)}>
-                  Сменить категорию
-                </Button>
+                <Button variant="secondary" onClick={() => setPending(null)}>{localize("Отмена")}</Button>
+                <Button variant="primary" onClick={() => choose(pending)}>{localize("Сменить категорию")}</Button>
               </div>
             </>
           ) : (
             <>
               <Field
-                label="Поиск по каталогу"
-                placeholder="Например, книги или kitoblar"
+                label={localize("Поиск по каталогу")}
+                placeholder={localize("Например, книги или kitoblar")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -179,9 +173,7 @@ export function UzumCategoryPicker({
                   </Text>
                 )}
                 {query.trim() && results.length > 100 && (
-                  <Text tone="muted">
-                    Показаны первые 100 категорий. Уточните запрос.
-                  </Text>
+                  <Text tone="muted">{localize("Показаны первые 100 категорий. Уточните запрос.")}</Text>
                 )}
               </div>
             </>

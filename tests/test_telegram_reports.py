@@ -144,6 +144,7 @@ def test_daily_text_has_issued_and_expenses(client, owner):
 def test_schedule_waits_for_a_sync_and_sends_once(client, owner, bot, monkeypatch):
     t = owner["tenant_id"]
     link(client, bot)
+    client.patch("/api/birla/telegram/prefs", json={"quiet": False})
     d = today()
     put(t, "order", "1:1", hour_order(1, 9))
     with db() as c:

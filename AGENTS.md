@@ -14,3 +14,10 @@
 - Preserve the Birla UI kit and established Overview design and reporting period.
 - Telegram sales reports are one photo message with formatted text in the caption, not separate text/photo messages.
 - Preserve unrelated work and never commit credentials, local databases or untracked personal instruction files.
+
+## Languages
+
+- All user-facing interface changes must support Russian, English and Uzbek (Latin script). Add matching entries to both `frontend/src/finance/i18n/en.json` and `uz.json`; do not ship Russian-only labels, hints, errors or dynamic messages.
+- Use the selected locale for dates and numbers. Keep product names, customer messages, store names and identifiers unchanged. Marketplace product-content languages are independent from the interface language.
+- Keep AI advice and Telegram notification/report presentation available in all three languages. Telegram language is saved per linked chat.
+- Run `node frontend/src/finance/i18n/i18n.test.cjs` before releasing interface changes.

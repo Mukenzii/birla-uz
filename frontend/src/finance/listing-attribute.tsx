@@ -1,3 +1,5 @@
+import { formatMessage as localizedMessage } from "./i18n";
+import { t as localize } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, Field, Text, TextareaField } from "./ui/primitives";
@@ -19,8 +21,7 @@ export function AttributeField({
   if (a.unsupported)
     return (
       <Text tone="muted">
-        {label}: заполните это поле в кабинете маркетплейса.
-      </Text>
+        {label}{localize(": заполните это поле в кабинете маркетплейса.")}</Text>
     );
   if (a.field)
     return (
@@ -65,7 +66,7 @@ export function AttributeField({
           a.multiple && !a.numeric
             ? "Несколько значений — через точку с запятой"
             : "",
-          a.max_count ? `Не больше ${a.max_count} значений` : "",
+          a.max_count ? localizedMessage("Не больше {0} значений", a.max_count) : "",
         ]
           .filter(Boolean)
           .join(". ") || undefined
@@ -148,11 +149,9 @@ function DictionaryField({
         <Button
           variant="secondary"
           loading={busy}
-          aria-label={`Найти: ${a.name}`}
+          aria-label={localizedMessage("Найти: {0}", a.name)}
           onClick={() => search()}
-        >
-          Найти
-        </Button>
+        >{localize("Найти")}</Button>
       </div>
       {items.length > 0 && (
         <Select
@@ -177,7 +176,7 @@ function DictionaryField({
                 !value.some((x) => x.value === v.value)
               ) {
                 setError(
-                  `Не больше ${a.max_count} значений. Уберите лишнее значение.`,
+                  localizedMessage("Не больше {0} значений. Уберите лишнее значение.", a.max_count),
                 );
                 return;
               }
@@ -198,7 +197,7 @@ function DictionaryField({
               size="sm"
               variant="ghost"
               key={v.dictionary_value_id || v.value}
-              title="Убрать значение"
+              title={localize("Убрать значение")}
               onClick={() => onChange(value.filter((x) => x !== v))}
             >
               {v.value} ×
@@ -207,9 +206,7 @@ function DictionaryField({
         </div>
       )}
       {hasMore && (
-        <Button variant="text" loading={busy} onClick={() => search(true)}>
-          Ещё значения
-        </Button>
+        <Button variant="text" loading={busy} onClick={() => search(true)}>{localize("Ещё значения")}</Button>
       )}
       {error && (
         <p role="alert" className="listing-error">

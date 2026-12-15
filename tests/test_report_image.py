@@ -94,7 +94,7 @@ def test_hourly_photo_caption_retries_as_one_message(client, owner, bot, monkeyp
     tenant = owner['tenant_id']
     seed(tenant)
     link(client, bot)
-    client.patch('/api/birla/telegram/prefs', json={**{k: False for k in tg.PREFS}, 'hourly': True})
+    client.patch('/api/birla/telegram/prefs', json={**{k: False for k in tg.PREFS}, 'hourly': True, 'quiet': False})
     now = datetime.combine(today(), datetime.min.time(), TZ).replace(hour=10, minute=15)
     monkeypatch.setattr(reports, 'last_sync', lambda tenant: now)
     original = tg.send_photo

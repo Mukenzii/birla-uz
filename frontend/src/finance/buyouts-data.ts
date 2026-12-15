@@ -1,3 +1,4 @@
+import { t as translate } from "./i18n";
 import { getLocale } from "./locale";
 import { addDays, SHOPS, type Range } from "./data";
 
@@ -403,7 +404,7 @@ export function delta(
     new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(
       Math.abs(d),
     ) +
-    (points ? (getLocale() === "en-US" ? " pp" : " п.п.") : "%")
+    (points ? (" " + translate("п.п.")) : "%")
   );
 }
 export function exportCsv(rows: (string | number)[][], name: string) {

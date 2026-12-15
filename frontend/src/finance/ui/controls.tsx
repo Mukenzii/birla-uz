@@ -1,3 +1,4 @@
+import { dateFormatter } from "../locale";
 import { Checkbox } from "./checkbox";
 import { formatMessage } from "../i18n";
 import { getLocale } from "../locale";
@@ -29,7 +30,7 @@ function moveMonth(month: string, offset: number) {
   return d.toISOString().slice(0, 10);
 }
 const formatDate = (date: string) =>
-  new Intl.DateTimeFormat(getLocale(), {
+  dateFormatter( {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -38,7 +39,7 @@ const formatDate = (date: string) =>
     .format(new Date(date + "T12:00:00Z"))
     .replace(" г.", "");
 const formatMonth = (date: string) =>
-  new Intl.DateTimeFormat(getLocale(), {
+  dateFormatter( {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
