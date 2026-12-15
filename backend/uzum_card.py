@@ -1,4 +1,4 @@
-"""Locally prepared Uzum cards; never publishes through private seller endpoints."""
+"""Uzum card preparation models; explicit Seller submission lives in uzum_publishing."""
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Annotated, Literal
 from itertools import product as combinations

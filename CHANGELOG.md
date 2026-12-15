@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-16
+
+- Added explicit Uzum Seller card creation from Birla using the already connected Seller account, a named shop selector and product-create/read permission checks. Transfers bilingual titles and descriptions, category, main photos, brand/country/model selections, VAT and warranty.
+- Saves the returned Uzum ID, verifies the created card and provides a direct Seller link. Revision checks, tenant isolation and blocked retries after ambiguous responses protect against duplicate creation. Private photos are uploaded from the tenant’s own media folder.
+- This release creates the content step in Seller. SKU, pricing, variants, additional attributes, supplementary media and moderation still need completion in Uzum Seller; no stock is sent. The confirmation explains this scope in Russian, English and Uzbek.
+- Live verification: submitted one labelled test card from Birla through Dia and confirmed it in the real Seller product list with no SKU, no moderation and zero FBO/FBS stock. No test Telegram messages were sent.
+- Validation: 32 publishing/listing tests, 16 localization tests, TypeScript and production build passed.
+
 ## 0.3.1 — 2026-12-16
 
 - Audited the 28 seller routes in Russian, English and Uzbek, including page content, empty states and disabled-section notices. Fixed dynamic product-field hints, rich-text controls, API authentication/permission errors, and product-card export labels.

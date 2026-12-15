@@ -53,6 +53,7 @@ class Product(BaseModel):
     connection_id: str = Field(default='', max_length=64)
     revision: int = Field(default=0, ge=0)
     uzum_card: UzumCard | None = None
+    uzum_shop_id: str = Field(default='', max_length=20, pattern=r'^\d*$')
 
 
 def credentials(tenant, market, connection_id=''):
@@ -76,6 +77,13 @@ def connections(u=Depends(current)):
     return [{'market': m, 'connected': bool(uzum if m == 'uzum' else other.get(m)),
              'accounts': uzum if m == 'uzum' else ([other[m]] if m in other else []), 'direct_publish': m != 'uzum'}
             for m in ('uzum', 'wb', 'ozon')]
+
+
+@router.get('/uzum-publishing')
+def publishing_status(u=Depends(current)):
+    permit(u)
+    from .uzum_publishing import status
+    return status(u['tenant_id'])
 
 
 @router.post('/connections/{market}')
@@ -232,7 +240,9 @@ def submit(did: str, version: Revision, u=Depends(current)):
     row = get_draft(u['tenant_id'], did)
     if row['state'] not in EDITABLE: raise HTTPException(409, 'Товар уже отправлен. Проверьте статус.')
     p = json.loads(row['payload'])
-    if p['market'] == 'uzum': raise HTTPException(422, 'Создайте карточку в кабинете Uzum: его API не поддерживает создание товаров.')
+    if p['market'] == 'uzum':
+        from .uzum_publishing import publish
+        return publish(did, version.revision, u['tenant_id'])
     _, cred = credentials(u['tenant_id'], p['market'], p['connection_id'])
     attrs = seller.attributes(p['market'], cred, p['category_id'], p['type_id'])
     seller.validate(p, attrs)
@@ -284,6 +294,9 @@ def _check(did, u):
     row = get_draft(u['tenant_id'], did)
     if row['state'] in EDITABLE or row['state'] == 'created': return public(row)
     p = json.loads(row['payload'])
+    if p['market'] == 'uzum':
+        from .uzum_publishing import verify
+        return verify(did, u['tenant_id'])
     _, cred = credentials(u['tenant_id'], p['market'], p['connection_id'])
     if p['market'] == 'ozon':
         if not row['task_id']:

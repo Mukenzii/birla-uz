@@ -619,7 +619,7 @@ export function UzumCardForm({
               </Button>
             </div>
             <Text tone="muted" size="label">
-              {uiText(dirty ? "Есть несохранённые изменения. " : "")}{uiText("Черновик хранится в Birla. Публикация — в Uzum Seller.")}
+              {uiText(dirty ? "Есть несохранённые изменения. " : "")}{uiText("Черновик сохраняется в Birla. Для передачи используйте «Создать карточку в Uzum Seller».")}
             </Text>
           </Card>
         </aside>

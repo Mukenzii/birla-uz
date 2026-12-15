@@ -44,6 +44,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
   const live = session.mode === "live";
   const allowed = live && session.user?.role !== "analyst";
   const owner = session.user?.role === "owner";
+  const [uzumPublishing, setUzumPublishing] = useState<{connected: boolean; shops: {id: string; name: string}[]; message: string} | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [product, setProduct] = useState<Product>(() => emptyProduct());
@@ -58,6 +59,10 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+  useEffect(() => {
+    if (allowed) api<{connected: boolean; shops: {id: string; name: string}[]; message: string}>("/api/birla/listings/uzum-publishing")
+      .then(setUzumPublishing).catch(e => setError(e.message));
+  }, [allowed]);
   const [review, setReview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pendingOpen, setPendingOpen] = useState<Draft | "new" | "back" | null>(
@@ -161,7 +166,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
     try {
       const saved = await save();
       if (thenReview) {
-        await api(`/api/birla/listings/${saved.id}/validate`, {
+        if (product.market !== "uzum") await api(`/api/birla/listings/${saved.id}/validate`, {
           method: "POST",
           body: { revision: saved.revision },
         });
@@ -467,7 +472,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   )}
                   <a
                     className="ui-button"
-                    href={cabinet[product.market]}
+                    href={product.market === "uzum" && draft.external_id && product.uzum_shop_id ? `https://seller.uzum.uz/seller/${product.uzum_shop_id}/products/all/id/${draft.external_id}/main` : cabinet[product.market]}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -484,6 +489,18 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   ? "У вас доступ только для просмотра. Добавлять и редактировать товары могут владелец и редактор."
                   : "Эта карточка уже отправлена. Для нового товара нажмите «Новая карточка»."}
               </Text>
+            </Card>
+          )}
+          {product.market === "uzum" && canEdit && (
+            <Card className="listing-stack">
+              <Heading>{uiText("Отправка в Uzum Seller")}</Heading>
+              <Text tone="muted">{uiText("В Uzum передаются название, категория, описания, основные фото, НДС и гарантия. SKU, цены, варианты, остальные характеристики и модерацию завершите в кабинете Uzum. Остатки не отправляются.")}</Text>
+              {!uzumPublishing ? <Skeleton shape="line" /> : uzumPublishing.connected ? <>
+                <Select label={uiText("Магазин Uzum Seller")} value={product.uzum_shop_id || ""}
+                  options={[{value: "", label: uiText("Выберите магазин")}, ...uzumPublishing.shops.map(x => ({value: x.id, label: x.name}))]}
+                  onChange={id => change({uzum_shop_id: id})} disabled={busy}/>
+                <Button variant="primary" disabled={busy || !product.uzum_shop_id} loading={busy} onClick={() => saveClick(true)}>{uiText("Создать карточку в Uzum Seller")}</Button>
+              </> : <Text><a href="/reviews">{uiText("Подключите аккаунт Uzum Seller в разделе отзывов.")}</a></Text>}
             </Card>
           )}
           <fieldset
@@ -762,10 +779,9 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
           <Text>
             {marketNames[product.market]} · {product.title}
           </Text>
-          <Text>{uiText("Артикул:")} {product.offer_id || "не заполнен"}</Text>
-          <Text>
-            {uiText("Цена:")} {product.price} {product.currency}
-          </Text>
+          {product.market === "uzum" && <Text>{uiText("Магазин Uzum Seller")}: {uzumPublishing?.shops.find(x => x.id === product.uzum_shop_id)?.name}</Text>}
+          {product.market === "uzum" && <Text tone="muted">{uiText("В Uzum передаются название, категория, описания, основные фото, НДС и гарантия. SKU, цены, варианты, остальные характеристики и модерацию завершите в кабинете Uzum. Остатки не отправляются.")}</Text>}
+          {product.market !== "uzum" && <><Text>{uiText("Артикул:")} {product.offer_id || uiText("не заполнен")}</Text><Text>{uiText("Цена:")} {product.price} {product.currency}</Text></>}
           <Text tone="muted">
             {uiText("Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные и может вернуть ошибки. Это ещё не означает, что товар появился в продаже.")}
           </Text>

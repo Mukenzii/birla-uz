@@ -32,6 +32,7 @@ export type Category = {
 };
 export type Product = {
   uzum_card?: UzumCard;
+  uzum_shop_id?: string;
   market: Market;
   title: string;
   title_uz: string;
