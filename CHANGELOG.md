@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 — 2026-12-16
+
+- Keep the illustration, title, description and action centered together in empty workspace reports regardless of stylesheet load order.
+
 ## 0.1.5 — 2026-12-16
 
 - Added localized, role-aware starting screens for empty seller reports. Kept independent tools, existing public reports and initial sync flows available.
