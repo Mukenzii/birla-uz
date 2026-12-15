@@ -74,7 +74,7 @@ export function isPageEnabled(page: Page): boolean {
   const feature = PAGE_FEATURES[page];
   return !feature || FEATURES[feature];
 }
-export const SALES_PAGES: Page[] = ["buyouts", "analytics", "finance", "returns"];
+export const SALES_PAGES: Page[] = ["buyouts", "finance", "returns"];
 export const SETTINGS_PAGES: Page[] = ["settings", "stores", "help"];
 export const navPage = (page: Page): Page => SALES_PAGES.includes(page) ? "buyouts"
   : SETTINGS_PAGES.includes(page) ? "settings" : page === "product-create" ? "products" : page;

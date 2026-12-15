@@ -89,7 +89,7 @@ import PublicFinance from "./public-finance";
 
 import { ROUTES, pageFromLocation, pathFor, isPageEnabled, navPage, SALES_PAGES, SETTINGS_PAGES, type Page } from "./routes";
 import OverviewPage from "./overview";
-import AnalyticsPage from "./analytics";
+import AnalyticsSection from "./analytics-section";
 import ABCPage from "./abc";
 import GrowthPage from "./growth";
 import DeadStockPage from "./dead-stock";
@@ -466,7 +466,7 @@ function App() {
             <Segments<Page> label={translate(SALES_PAGES.includes(page) ? "Продажи и прибыль" : "Настройки")}
               value={page} onChange={navigate}
               items={SALES_PAGES.includes(page)
-                ? [["buyouts", "Продажи и прибыль"], ["analytics", "Аналитика"], ["finance", "Финансы"], ["returns", "Возвраты"]]
+                ? [["buyouts", "Продажи и прибыль"], ["finance", "Финансы"], ["returns", "Возвраты"]]
                 : [["settings", "Аккаунт и Telegram"], ["stores", "Магазины и подключения"], ["help", "Помощь"]]} />
           </Card>
         )}
@@ -482,7 +482,7 @@ function App() {
         ) : page === "overview" ? (
           <OverviewPage />
         ) : page === "analytics" ? (
-          <AnalyticsPage />
+          <AnalyticsSection />
         ) : page === "abc" ? (
           <ABCPage />
         ) : ["research", "growth", "supply", "planner"].includes(page) ? (

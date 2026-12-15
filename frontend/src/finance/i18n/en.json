@@ -2031,5 +2031,22 @@
   "C · малая выручка": "C · low revenue",
   "ABC по выручке выбранного магазина за 30 дней: A — первые 80%, B — следующие 15%, C — остальные товары. Поиск и другие фильтры не меняют группы.": "ABC uses the selected store’s 30-day revenue: A covers the first 80%, B the next 15%, C the rest. Search and other filters do not change the groups.",
   "Продажи, комиссии и оплата услуг": "Sales, fees and service charges",
-  "Настроить": "Configure"
+  "Настроить": "Configure",
+  "Раздел аналитики": "Analytics view",
+  "Аналитика продаж": "Sales analytics",
+  "Какие товары приносят основную выручку — по выкупленным заказам.": "See which products generate your revenue, based on completed purchases.",
+  "Для расчёта нужны ваши товары и история выкупленных заказов.": "The analysis needs your products and completed purchase history.",
+  "Период ABC": "ABC period",
+  "Группы ABC": "ABC groups",
+  "A · Лидеры": "A · Leaders",
+  "B · Средний вклад": "B · Medium contribution",
+  "C · Небольшой вклад": "C · Small contribution",
+  "Товары, которые дают основную выручку": "Products generating most revenue",
+  "Товары со средним вкладом в выручку": "Products with a medium revenue contribution",
+  "Товары с малой выручкой или без продаж": "Products with little revenue or no sales",
+  "Поиск товаров ABC": "Search ABC products",
+  "A — первые 80% выручки, B — следующие 15%, C — остальные товары. Группы рассчитаны до фильтрации и поиска.": "A covers the first 80% of revenue, B the next 15%, C the rest. Groups are calculated before filtering and search.",
+  "За этот период нет выкупленных продаж. Пока все товары относятся к C.": "No completed purchases in this period. All products are currently in C.",
+  "Товары по группам ABC": "Products by ABC group",
+  "Товаров: {0}": "Products: {0}"
 }

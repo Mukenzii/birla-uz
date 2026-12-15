@@ -1,9 +1,10 @@
 # Birla MVP scope
 
-The sidebar has nine destinations:
+The sidebar has ten destinations:
 
 - Overview: preserves the established layout and 30-day default, with revenue, orders, profit, 7/14-day payout estimates and urgent issues. Missing cost prices remain visible.
-- Sales & Profit: Buyouts is the main report; Analytics, Finance and Returns are views within the same section.
+- Analytics: existing sales analytics plus a simple ABC tab with period/store filters, three group counts and a five-column product table. The separate detailed ABC page stays deferred.
+- Sales & Profit: Buyouts is the main report; Finance and Returns are views within the same section.
 - Products & Stock: existing catalog, editable cost prices, stock warnings and an ABC filter based on 30-day revenue in the selected store. Search and category/stock filters do not reclassify products. The product crossing a revenue boundary stays in the group it started in; zero-sales products are C.
 - Reviews & replies: existing templates, automatic replies, Telegram receipts and manual replacement. Review polling stays at 10 minutes.
 - Calculator: cost and selling price, with live fees, profit, margin and break-even price. Commission, tax, logistics and other costs are editable under Fees & expenses. Nothing is presented as an official marketplace tariff; zero-fee defaults are explicitly labelled.
