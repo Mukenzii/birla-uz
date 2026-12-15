@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3 — 2026-12-16
+
+- Replaced the download arrow with a shopping cart for Purchasing and supplies in the navigation.
+
 ## 0.1.2 — 2026-12-16
 
 - Removed the public Uzum store search and switch forms from Overview, Analytics, Products, Stores, Finance and Buyouts. Existing public reports and API connections remain available.

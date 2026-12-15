@@ -17,6 +17,7 @@ import {
   ChartNoAxesCombined,
   Wallet,
   ShoppingBag,
+  ShoppingCart,
   Blocks,
   Package,
   Store,
@@ -120,7 +121,7 @@ const pageTitles: Record<Page, string> = Object.fromEntries(
 const NAV_ICONS: Record<Page, typeof Wallet> = {
   research: Search,
   growth: TrendingUp,
-  supply: Download,
+  supply: ShoppingCart,
   planner: FileText,
   overview: LayoutDashboard,
   analytics: ChartNoAxesCombined,
