@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS members(tenant_id TEXT REFERENCES tenants(id),user_id
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),tenant_id TEXT REFERENCES tenants(id),expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS attempts(ip TEXT,at REAL);
 CREATE TABLE IF NOT EXISTS marketplace_connections(tenant_id TEXT NOT NULL REFERENCES tenants(id),market TEXT NOT NULL,id TEXT NOT NULL UNIQUE,name TEXT NOT NULL,secret TEXT NOT NULL,PRIMARY KEY(tenant_id,market));
+CREATE TABLE IF NOT EXISTS uzum_listing_progress(tenant_id TEXT NOT NULL,draft_id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(tenant_id,draft_id));
 CREATE TABLE IF NOT EXISTS listing_drafts(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES tenants(id),market TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'draft',revision INTEGER NOT NULL DEFAULT 1,updated REAL NOT NULL,message TEXT NOT NULL DEFAULT '',external_id TEXT NOT NULL DEFAULT '',task_id TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS listing_drafts_scope ON listing_drafts(tenant_id,updated);
 CREATE TABLE IF NOT EXISTS connections(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES tenants(id),name TEXT NOT NULL,secret TEXT NOT NULL,state TEXT DEFAULT 'pending',last_success TEXT,error TEXT,next_run REAL DEFAULT 0);

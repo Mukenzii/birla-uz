@@ -126,8 +126,8 @@ def attribute_list(market: Literal['wb', 'ozon'], category_id: int = Query(gt=0)
 @router.get('/uzum-schema')
 def uzum_schema(category_id: int = Query(gt=0), u=Depends(current)):
     credentials(u['tenant_id'], 'uzum')
-    from .uzum_catalog import schema
-    return schema(category_id)
+    from .uzum_listing_schema import schema
+    return schema(u['tenant_id'], category_id)
 
 
 @router.get('/dictionary')
@@ -199,8 +199,12 @@ def save(did: str, p: Product, u=Depends(current)):
     row = get_draft(u['tenant_id'], did)
     if row['market'] != p.market: raise HTTPException(409, 'Для другого маркетплейса создайте копию.')
     data = checked_product(p, u['tenant_id'])
+    if row['external_id'] and row['market'] == 'uzum':
+        old = json.loads(row['payload'])
+        if data['uzum_shop_id'] != old['uzum_shop_id'] or data['category_id'] != old['category_id']:
+            raise HTTPException(409, 'Магазин и категория созданной карточки не могут быть изменены.')
     with db() as c:
-        n = c.execute("UPDATE listing_drafts SET payload=?,state='draft',message='',revision=revision+1,updated=? WHERE id=? AND tenant_id=? AND revision=? AND state IN ('draft','rejected')",
+        n = c.execute("UPDATE listing_drafts SET payload=?,state='draft',message='',revision=revision+1,updated=? WHERE id=? AND tenant_id=? AND revision=? AND (state IN ('draft','rejected') OR (market='uzum' AND state='created'))",
                       (json.dumps(data,ensure_ascii=False),time.time(),did,u['tenant_id'],p.revision)).rowcount
     if not n: raise HTTPException(409, 'Черновик уже изменён или отправлен. Откройте его заново.')
     return public(get_draft(u['tenant_id'], did))
@@ -238,11 +242,15 @@ def update(did, tenant, state, message='', external_id=None):
 def submit(did: str, version: Revision, u=Depends(current)):
     permit(u)
     row = get_draft(u['tenant_id'], did)
-    if row['state'] not in EDITABLE: raise HTTPException(409, 'Товар уже отправлен. Проверьте статус.')
     p = json.loads(row['payload'])
+    if row['state'] not in EDITABLE and not (p['market'] == 'uzum' and row['state'] == 'created'): raise HTTPException(409, 'Товар уже отправлен. Проверьте статус.')
     if p['market'] == 'uzum':
         from .uzum_publishing import publish
-        return publish(did, version.revision, u['tenant_id'])
+        from .uzum_employee import SellerError
+        try:
+            return publish(did, version.revision, u['tenant_id'])
+        except SellerError as e:
+            raise HTTPException(422, str(e)) from None
     _, cred = credentials(u['tenant_id'], p['market'], p['connection_id'])
     attrs = seller.attributes(p['market'], cred, p['category_id'], p['type_id'])
     seller.validate(p, attrs)
@@ -279,6 +287,9 @@ def check(did: str, u=Depends(current)):
 
 def refresh_submission(did, tenant):
     row = get_draft(tenant, did)
+    if row['market'] == 'uzum' and row['external_id']:
+        from .uzum_publishing import verify
+        return verify(did, tenant)
     if row['state'] in EDITABLE or row['state'] == 'created': return public(row)
     with db() as c:
         claimed = c.execute('UPDATE listing_drafts SET check_after=? WHERE id=? AND tenant_id=? AND check_after<=?',

@@ -2,19 +2,21 @@ import json
 import pytest
 import httpx
 from fastapi import HTTPException
-from backend import uzum_publishing as pub, birla_listings as listings
+from backend import uzum_publishing as pub, birla_listings as listings, uzum_listing_schema as schema, uzum_listing_media as media
 from backend.db import db
 from conftest import register
 
 @pytest.fixture
 def draft(client, monkeypatch):
     me=register(client,'publish@test.local'); tenant=me['tenant_id']
-    monkeypatch.setattr(pub,'shops',lambda t:[{'id':'129279','name':'Falaq_Nashr'}])
+    monkeypatch.setattr(pub,'shops',lambda t:[{'id':'129279','name':'Falaq_Nashr','sku_prefix':'FALAQ1'}])
     monkeypatch.setattr(pub.sessions,'connection',lambda t:{})
     monkeypatch.setattr(pub.sessions,'session_for',lambda t,r:{'access':'test'})
     monkeypatch.setattr(pub,'product_filters',lambda *a:[])
     monkeypatch.setattr(pub,'image',lambda t,u:{'key':'photo','url':'https://images.uzum.uz/photo.jpg'})
-    p={'market':'uzum','title':'ТЕСТ','title_uz':'SINOV','description':'Описание','description_uz':'Tavsif','category_id':16301,'uzum_shop_id':'129279','images':['/photo'],'vat':'0','uzum_card':{}}
+    p={'market':'uzum','title':'ТЕСТ','title_uz':'SINOV','description':'Описание','description_uz':'Tavsif','category_id':16301,'uzum_shop_id':'129279','images':['/photo'],'vat':'0','offer_id':'TEST','price':10000,'length':22,'width':14,'height':1,'weight':100,'uzum_card':{'ikpu':'04901001006000000'}}
+    monkeypatch.setattr(schema,'attribute_values',lambda *a:[{'attributeCode':'isbn','attributeValue':{'valueType':'string','value':'TEST'}}])
+    monkeypatch.setattr(media,'prepare',lambda t,s,p,b,*a:b.update(productImages=[{'key':'photo','url':'https://images.uzum.uz/photo.jpg'}]))
     with db() as c:
         c.execute("INSERT INTO listing_drafts(id,tenant_id,market,payload,state,revision,updated) VALUES('draft',?,'uzum',?,'draft',1,0)",(tenant,json.dumps(p)))
     return tenant,p
@@ -27,13 +29,23 @@ def test_payload_content_and_no_inventory():
     assert 'price' not in body and 'stock' not in body
 
 def test_submit_once_and_store_remote_id(client,draft,monkeypatch):
-    tenant,p=draft; calls=[]
-    monkeypatch.setattr(pub,'create_remote',lambda *a: calls.append(a) or {'id':123})
-    monkeypatch.setattr(pub.sessions,'read_with_refresh',lambda *a:{'title':{'ru':p['title']}})
+    tenant,p=draft; calls=[]; remote={'title':{'ru':p['title'],'uz':p['title_uz']},'productImages':[{'key':'photo'}],'skuList':[]}; fields={}
+    monkeypatch.setattr(pub,'create_remote',lambda *a:remote.update(a[2]) or calls.append('create') or {'id':123})
+    monkeypatch.setattr(pub,'remote_card',lambda *a:remote)
+    monkeypatch.setattr(pub,'remote_skus',lambda *a:remote)
+    def write(session,path,body):
+        calls.append(path)
+        if path.endswith('sendSkuData'):remote['skuList']=[{**x,'id':71} for x in body['skuList']]
+        else:fields['skuAttributes']=body['skuAttributeValues']
+    monkeypatch.setattr(pub,'write_remote',write)
+    monkeypatch.setattr(pub.sessions,'read_with_refresh',lambda *a:fields)
     out=pub.publish('draft',1,tenant)
     assert out['external_id']=='123' and out['state']=='created'
+    assert remote['skuList'][0]['sellPrice']==10000
+    assert fields['skuAttributes'][0]['skuId']==71
     with pytest.raises(HTTPException):pub.publish('draft',1,tenant)
-    assert len(calls)==1
+    assert calls.count('create')==1
+
 
 def test_unknown_does_not_replay(client,draft,monkeypatch):
     tenant,_=draft; calls=[]
@@ -77,3 +89,46 @@ def test_filter_ids_are_resolved_without_inventing_values(monkeypatch):
     assert pub.product_filters('t',{'access':'test'},p)==[{'filterId':6,'filterValueId':13942},{'filterId':8,'filterValueId':53}]
     p['uzum_card']={}
     with pytest.raises(HTTPException):pub.product_filters('t',{'access':'test'},p)
+
+def test_resume_reuses_remote_card_and_sku_after_attribute_failure(client,draft,monkeypatch):
+    tenant,p=draft; calls=[]; remote={}; fields={}; failing=[True]
+    monkeypatch.setattr(pub,'create_remote',lambda *a:remote.update(a[2]) or calls.append('create') or {'id':123})
+    monkeypatch.setattr(pub,'remote_card',lambda *a:remote)
+    monkeypatch.setattr(pub,'remote_skus',lambda *a:remote)
+    monkeypatch.setattr(pub.seller,'identity',lambda s:{'permissions':{'PRODUCT_UPDATE':['129279']}})
+    monkeypatch.setattr(pub.seller,'request',lambda *a,**k:fields)
+    monkeypatch.setattr(pub.sessions,'read_with_refresh',lambda t,s,fn:fn(s))
+    def write(session,path,body):
+        calls.append(path)
+        if path.endswith('sendSkuData'):
+            remote['skuList']=[{**x,'id':71,'barcode':'1000000000071'} for x in body['skuList']]
+        elif '/filters/' in path:
+            if failing[0]:raise pub.seller.SellerError('temporary',retryable=True)
+            fields['skuAttributes']=body['skuAttributeValues']
+        else:remote.update(body)
+    monkeypatch.setattr(pub,'write_remote',write)
+    out=pub.publish('draft',1,tenant)
+    assert out['external_id']=='123' and out['state']=='unknown'
+    before=list(calls)
+    checked=pub.verify('draft',tenant)
+    assert calls==before and checked['state']=='rejected'
+    failing[0]=False
+    out=pub.publish('draft',checked['revision'],tenant)
+    assert out['state']=='created'
+    assert calls.count('create')==1
+    assert sum(x.endswith('sendSkuData') for x in calls)==1
+    assert remote['skuList'][0]['id']==71
+
+
+def test_old_verification_cannot_mark_edited_payload_as_sent(client,draft,monkeypatch):
+    tenant,p=draft
+    pub.save_progress(tenant,'draft',{'payload_hash':'old-version','media':{}})
+    with db() as c:c.execute("UPDATE listing_drafts SET external_id='123' WHERE id='draft'")
+    monkeypatch.setattr(pub,'remote_card',lambda *a:pytest.fail('must not verify an obsolete payload'))
+    assert pub.verify('draft',tenant)['state']=='draft'
+
+
+def test_wrong_tenant_cannot_reuse_submission_progress(client,draft):
+    tenant,_=draft
+    pub.save_progress(tenant,'draft',{'media':{'photo':'private'}})
+    assert pub.progress('another-tenant','draft')=={'media':{}}

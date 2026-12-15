@@ -23,7 +23,7 @@ import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
 import { ListingNumberField } from "./listing-number-field";
 import { UzumCardForm } from "./uzum-card-form";
-import { uzumExportRows } from "./uzum-card-model";
+import { uzumExportRows, cardOf } from "./uzum-card-model";
 import { ListingCategory } from "./listing-category";
 import {
   cabinet,
@@ -44,7 +44,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
   const live = session.mode === "live";
   const allowed = live && session.user?.role !== "analyst";
   const owner = session.user?.role === "owner";
-  const [uzumPublishing, setUzumPublishing] = useState<{connected: boolean; shops: {id: string; name: string}[]; message: string} | null>(null);
+  const [uzumPublishing, setUzumPublishing] = useState<{connected: boolean; shops: {id: string; name: string; sku_prefix: string}[]; message: string} | null>(null);
   const [connections, setConnections] = useState<Connection[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [product, setProduct] = useState<Product>(() => emptyProduct());
@@ -60,9 +60,15 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
     if (error) errorRef.current?.focus();
   }, [error]);
   useEffect(() => {
-    if (allowed) api<{connected: boolean; shops: {id: string; name: string}[]; message: string}>("/api/birla/listings/uzum-publishing")
+    if (allowed) api<{connected: boolean; shops: {id: string; name: string; sku_prefix: string}[]; message: string}>("/api/birla/listings/uzum-publishing")
       .then(setUzumPublishing).catch(e => setError(e.message));
   }, [allowed]);
+  useEffect(() => {
+    const prefix = uzumPublishing?.shops.find(x => x.id === product.uzum_shop_id)?.sku_prefix;
+    if (product.market === "uzum" && prefix && product.uzum_card?.shop_sku !== prefix) {
+      setProduct(p => ({...p, uzum_card: {...cardOf(p), shop_sku: prefix}}));
+    }
+  }, [product.market, product.uzum_shop_id, product.uzum_card?.shop_sku, uzumPublishing]);
   const [review, setReview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pendingOpen, setPendingOpen] = useState<Draft | "new" | "back" | null>(
@@ -463,7 +469,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 )}
               </div>
               {draft.message && <Text role="status">{diagnosticText(draft.message)}</Text>}
-              {!editable(draft) && (
+              {(!editable(draft) || !!draft.external_id) && (
                 <div className="listing-inline">
                   {draft.state !== "created" && (
                     <Button variant="secondary" loading={busy} onClick={check}>
@@ -494,12 +500,12 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
           {product.market === "uzum" && canEdit && (
             <Card className="listing-stack">
               <Heading>{uiText("Отправка в Uzum Seller")}</Heading>
-              <Text tone="muted">{uiText("В Uzum передаются название, категория, описания, основные фото, НДС и гарантия. SKU, цены, варианты, остальные характеристики и модерацию завершите в кабинете Uzum. Остатки не отправляются.")}</Text>
+              <Text tone="muted">{uiText("В Uzum передаются данные карточки, фото, SKU, цены, скидки, ИКПУ, размеры и свойства категории. Остатки не отправляются. Доступность для покупателей зависит от модерации и остатков.")}</Text>
               {!uzumPublishing ? <Skeleton shape="line" /> : uzumPublishing.connected ? <>
                 <Select label={uiText("Магазин Uzum Seller")} value={product.uzum_shop_id || ""}
                   options={[{value: "", label: uiText("Выберите магазин")}, ...uzumPublishing.shops.map(x => ({value: x.id, label: x.name}))]}
-                  onChange={id => change({uzum_shop_id: id})} disabled={busy}/>
-                <Button variant="primary" disabled={busy || !product.uzum_shop_id} loading={busy} onClick={() => saveClick(true)}>{uiText("Создать карточку в Uzum Seller")}</Button>
+                  onChange={id => change({uzum_shop_id: id})} disabled={busy || !!draft?.external_id}/>
+                <Button variant="primary" disabled={busy || !product.uzum_shop_id} loading={busy} onClick={() => saveClick(true)}>{uiText(draft?.external_id ? "Обновить карточку в Uzum Seller" : "Создать карточку в Uzum Seller")}</Button>
               </> : <Text><a href="/reviews">{uiText("Подключите аккаунт Uzum Seller в разделе отзывов.")}</a></Text>}
             </Card>
           )}
@@ -719,9 +725,9 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
               )}
             </div>
             <Text tone="muted" size="label">
-              {product.market === "uzum"
+              {uiText(product.market === "uzum"
                 ? "Файл содержит данные для переноса в Uzum Seller. Это не шаблон импорта."
-                : "Одна карточка — один вариант товара. Остатки и поставки настраиваются в кабинете маркетплейса."}
+                : "Одна карточка — один вариант товара. Остатки и поставки настраиваются в кабинете маркетплейса.")}
             </Text>
             {!allowed && (
               <Text tone="muted">
@@ -780,7 +786,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             {marketNames[product.market]} · {product.title}
           </Text>
           {product.market === "uzum" && <Text>{uiText("Магазин Uzum Seller")}: {uzumPublishing?.shops.find(x => x.id === product.uzum_shop_id)?.name}</Text>}
-          {product.market === "uzum" && <Text tone="muted">{uiText("В Uzum передаются название, категория, описания, основные фото, НДС и гарантия. SKU, цены, варианты, остальные характеристики и модерацию завершите в кабинете Uzum. Остатки не отправляются.")}</Text>}
+          {product.market === "uzum" && <Text tone="muted">{uiText("В Uzum передаются данные карточки, фото, SKU, цены, скидки, ИКПУ, размеры и свойства категории. Остатки не отправляются. Доступность для покупателей зависит от модерации и остатков.")}</Text>}
           {product.market !== "uzum" && <><Text>{uiText("Артикул:")} {product.offer_id || uiText("не заполнен")}</Text><Text>{uiText("Цена:")} {product.price} {product.currency}</Text></>}
           <Text tone="muted">
             {uiText("Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные и может вернуть ошибки. Это ещё не означает, что товар появился в продаже.")}

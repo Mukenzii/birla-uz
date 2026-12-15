@@ -18,6 +18,7 @@ export type CardVariant = {
   id: string;
   name: string;
   sku: string;
+  seller_item_code?: string;
   barcode: string;
   ikpu: string;
   price: number;
@@ -35,6 +36,8 @@ export type UzumCard = {
   composition: Bilingual;
   care: Bilingual;
   size_grid: Bilingual;
+  certificate_number: string;
+  certificate_expiry: string;
   certificates: string[];
   video: string;
   photo360: string;
@@ -44,6 +47,7 @@ export type UzumCard = {
   no_brand: boolean;
   no_model: boolean;
   warranty: number;
+  seller_item_code?: string;
   shop_sku: string;
   ikpu: string;
   discount: number;
@@ -57,6 +61,8 @@ export const emptyUzumCard = (): UzumCard => ({
   composition: { ru: "", uz: "" },
   care: { ru: "", uz: "" },
   size_grid: { ru: "", uz: "" },
+  certificate_number: "",
+  certificate_expiry: "",
   certificates: [],
   video: "",
   photo360: "",

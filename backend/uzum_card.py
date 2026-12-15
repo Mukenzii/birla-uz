@@ -37,6 +37,7 @@ class Variant(CardModel):
     id: str = Field(max_length=500)
     name: str = Field(default='', max_length=500)
     sku: str = Field(default='', max_length=100)
+    seller_item_code: str = Field(default='', max_length=100)
     barcode: str = Field(default='', max_length=100)
     ikpu: str = Field(default='', max_length=30)
     price: float = Field(default=0, ge=0, le=1e12)
@@ -54,6 +55,8 @@ class UzumCard(CardModel):
     composition: Bilingual = Field(default_factory=Bilingual)
     care: Bilingual = Field(default_factory=Bilingual)
     size_grid: Bilingual = Field(default_factory=Bilingual)
+    certificate_number: str = Field(default='', max_length=200)
+    certificate_expiry: str = Field(default='', max_length=10, pattern=r'^(|\d{4}-\d{2}-\d{2})$')
     certificates: list[str] = Field(default_factory=list, max_length=10)
     video: str = Field(default='', max_length=2048)
     photo360: str = Field(default='', max_length=2048)
@@ -63,6 +66,7 @@ class UzumCard(CardModel):
     no_brand: bool = False
     no_model: bool = False
     warranty: int = Field(default=6, ge=0, le=1200)
+    seller_item_code: str = Field(default='', max_length=100)
     shop_sku: str = Field(default='', max_length=50)
     ikpu: str = Field(default='', max_length=30)
     discount: float = Field(default=0, ge=0, le=1e12)

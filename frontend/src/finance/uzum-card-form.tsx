@@ -402,6 +402,7 @@ export function UzumCardForm({
                     onChange={(certificates) => patch({ certificates })}
                     {...media}
                   />
+                  {c.certificates.length > 0 && <div className="listing-fields"><Field label={uiText("Номер сертификата")} value={c.certificate_number} onChange={e => patch({certificate_number: e.target.value})}/><Field label={uiText("Срок действия сертификата")} type="date" value={c.certificate_expiry} onChange={e => patch({certificate_expiry: e.target.value})}/></div>}
                 </details>
               </Card>
             </>
@@ -415,8 +416,8 @@ export function UzumCardForm({
                     label={uiText("SKU магазина")}
                     value={c.shop_sku}
                     maxLength={50}
-                    onChange={(e) => patch({ shop_sku: e.target.value })}
-                    hint={uiText("Короткое обозначение из настроек магазина Uzum.")}
+                    readOnly
+                    hint={uiText("SKU магазина загружается из Uzum автоматически.")}
                   />
                   <Field
                     label={uiText("SKU товара *")}
@@ -424,6 +425,7 @@ export function UzumCardForm({
                     maxLength={64}
                     onChange={(e) => change({ offer_id: e.target.value })}
                   />
+                  <Field label={uiText("Идентификатор SKU продавца")} value={c.seller_item_code || ""} onChange={e => patch({seller_item_code: e.target.value})} />
                   <Field
                     label={uiText("Штрихкод EAN-13")}
                     value={p.barcode}

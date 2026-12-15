@@ -274,6 +274,7 @@ export function VariantFields({
                 maxLength={13}
                 onChange={(e) => update(i, { barcode: e.target.value })}
               />
+              <Field label={uiText("Идентификатор SKU продавца")} value={v.seller_item_code || ""} onChange={e => update(i, {seller_item_code: e.target.value})} />
               <Field
                 label={uiText("ИКПУ варианта")}
                 value={v.ikpu}

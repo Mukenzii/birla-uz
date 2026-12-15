@@ -111,7 +111,7 @@ export const stateLabels: Record<string, string> = {
   media_unknown: "Проверьте фото",
 };
 export const editable = (draft: Draft | null) =>
-  !draft || ["draft", "rejected"].includes(draft.state);
+  !draft || ["draft", "rejected"].includes(draft.state) || (draft.product.market === "uzum" && draft.state === "created");
 export const cabinet: Record<Market, string> = {
   uzum: "https://seller.uzum.uz/",
   wb: "https://seller.wildberries.ru/",

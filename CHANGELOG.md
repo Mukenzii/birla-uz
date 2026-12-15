@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — 2026-12-16
+
+- Extended Birla's Uzum Seller submission to send SKU identifiers, prices and discounts, IKPU, barcodes, package dimensions, weight and category properties. Required properties and choices are loaded from the connected account's live Uzum category schema.
+- Added mappings for variant characteristics and individual SKU values, composition/care/size information, certificates, video and 360-degree media. Owned Birla images, including images inside descriptions, are transferred to Uzum; arbitrary URLs and another workspace's private files are rejected.
+- Existing submitted cards remain editable in Birla. Updates reuse the product and SKU IDs, preserve server-assigned barcodes, cache uploaded media and verify the saved content, SKU values and properties before showing success. Ambiguous creation responses cannot be replayed automatically.
+- Preserved the UI kit and added Russian, English and Uzbek labels, errors and submission status. Store SKU prefixes come from Uzum automatically.
+- Live test in Dia: completed the existing labelled test card 3823199 from Birla with its photo, SKU FALAQ1-BIRLATEST261216, 10,000 UZS price, 1,000 UZS discount, 9,000 UZS selling price, IKPU, dimensions and required book properties. A second Birla submission updated its seller identifier on the same card. FBO/FBS stock remained zero; no moderation or inventory activation was requested.
+- Limits: optional video, 360-degree media, certificates and color/multi-SKU variants have integration mappings but were not exercised against the live account. Availability to buyers still depends on Uzum moderation and stock.
+- Validation: 47 publishing, payload, media and listing tests; 16 localization tests; TypeScript and production build passed. No Telegram test or development messages were sent.
+
 ## 0.4.0 — 2026-12-16
 
 - Added explicit Uzum Seller card creation from Birla using the already connected Seller account, a named shop selector and product-create/read permission checks. Transfers bilingual titles and descriptions, category, main photos, brand/country/model selections, VAT and warranty.
