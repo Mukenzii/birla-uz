@@ -121,8 +121,7 @@
   pointer-events: none;
 }
 .ov-top-row b,
-.ov-comp-name strong,
-.ov-shortcut b {
+.ov-comp-name strong {
   font-weight: var(--weight-medium);
   white-space: normal;
   overflow-wrap: break-word;
@@ -133,7 +132,6 @@
   align-items: center;
   gap: var(--space-12);
 }
-.ov-shortcut b { font-weight: var(--weight-medium); }
 .ov-bar {
   height: var(--space-6);
   margin: var(--space-6) 0 var(--space-4);
@@ -170,42 +168,6 @@
 .ov-name small {
   color: var(--color-muted);
   font-size: var(--text-caption);
-}
-
-/* shortcuts */
-.ov-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: var(--space-12);
-}
-.ov-shortcut.ui-button {
-  justify-content: flex-start;
-  gap: var(--space-12);
-  padding: var(--space-16);
-  height: auto;
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-border);
-  text-align: left;
-}
-.ov-shortcut > span {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.ov-shortcut small {
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ov-shortcut svg {
-  width: var(--icon-md);
-  height: var(--icon-md);
-  color: var(--color-brand);
 }
 
 @media (max-width: 64rem) {
@@ -254,16 +216,6 @@
 .ov-col-share { width: 11rem; }
 .ov-products .ov-name { min-width: 0; }
 .ov-products-table .ov-name > span { color: var(--color-ink); }
-@media (max-width: 640px) {
-  .ov-shortcuts {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
-  }
-  .ov-shortcut.ui-button {
-    padding: var(--space-12);
-    gap: var(--space-8);
-  }
-}
 
 .ov-products-table .ov-book-row th,
 .ov-products-table .ov-book-row td { border-bottom: 0; }

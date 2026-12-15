@@ -31,6 +31,7 @@ def test_core_and_retained_endpoints_remain_available(client, mvp):
 
 def test_deferred_workspace_records_cannot_be_changed_until_restored(client, mvp):
     register(client, "planner@example.test")
+    features.FEATURES["businessPlanner"] = False
     payload = {"kind":"campaign", "title":"Saved campaign"}
     assert client.post("/api/birla/growth/entries", json=payload).status_code == 404
     features.FEATURES["businessPlanner"] = True
@@ -49,3 +50,14 @@ def test_essential_notifications_stay_on_and_market_reports_pause(mvp):
     assert not features.notification_enabled("rivals")
     features.FEATURES["marketResearch"] = True
     assert features.notification_enabled("hits")
+
+
+def test_business_plan_categories_can_save_and_reopen_in_mvp(client, mvp):
+    register(client, "business-plan@example.test")
+    for kind in ("campaign", "promotion", "payout", "cooperation"):
+        payload = {"kind": kind, "title": "Plan for " + kind}
+        response = client.post("/api/birla/growth/entries", json=payload)
+        assert response.status_code == 200
+        rows = client.get("/api/birla/growth/entries/" + kind).json()["rows"]
+        assert rows[0]["id"] == response.json()["id"]
+        assert rows[0]["title"] == payload["title"]

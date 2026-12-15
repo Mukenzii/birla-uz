@@ -14,7 +14,7 @@ import {
     XAxis,
   YAxis,
 } from "recharts";
-import { ArrowRight, Blocks, Calculator, CalendarDays, ChartNoAxesCombined, KeyRound, Layers, Package, PackageCheck, ShoppingBag, Star, Swords, Tag, Truck, TrendingUp, Undo2, Wallet } from "@/icons";
+import { ArrowRight, Blocks, CalendarDays, ChartNoAxesCombined, KeyRound, Layers, Package, PackageCheck, ShoppingBag, Star, Tag, TrendingUp, Wallet } from "@/icons";
 import { Modal } from "./ui/dialog";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading } from "./ui/primitives";
@@ -371,32 +371,6 @@ export default function OverviewPage() {
           </div>
         )}
       </Card>
-
-      <section className="ov-shortcuts" aria-label={translate("Разделы")}>
-        {(
-          [
-            ["finance", "Финансы", Wallet, formatMessage("{0} сум за 14 дней", compact(d.pay14))],
-            ["buyouts", "Выкупы и прибыль", ShoppingBag, formatMessage("Выкуп {0}", percent(d.t.buyout))],
-            ["products", "Товары", Package, `${money(d.top.length ? VARIANTS.length : 0)} SKU`],
-            ["analytics", "Аналитика", ChartNoAxesCombined, formatMessage("{0} заказов", money(d.t.orders))],
-            ["competitors", "Конкуренты", Swords, "Анализ рынка"],
-            ["fbs", "FBS/DBS заказы", Truck, "Сборка и отгрузка"],
-            ["returns", "Возвраты", Undo2, formatMessage("{0} шт. за период", money(d.t.returned))],
-            ["warehouse", "ВГХ и хранение", PackageCheck, "Габариты и платное хранение"],
-            ["calculator", "Калькулятор", Calculator, "Юнит-экономика"],
-            ["market", "Рынок Uzum", Layers, "Категории и магазины"],
-          ] as const
-        ).filter(([page]) => isPageEnabled(page)).map(([page, title, Icon, note]) => (
-          <Button key={page} variant="ghost" className="ov-shortcut" onClick={() => goTo(page)}>
-            <Icon />
-            <span>
-              <b>{translate(title)}</b>
-              <small>{translate(note)}</small>
-            </span>
-            <ArrowRight />
-          </Button>
-        ))}
-      </section>
 
       <PublicFrame store={store} title={translate("Магазин на Uzum")}>
         {(p) => <PublicOverview d={p} />}
