@@ -1,0 +1,96 @@
+.store-start,
+.tool-page > .card.store-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-12);
+  padding: clamp(44px, 9vh, 104px) var(--space-24);
+  min-height: clamp(380px, 60vh, 640px);
+  margin: 0;
+}
+.store-start.start-inline,
+.tool-page > .card.start-inline {
+  min-height: 0;
+  padding-block: clamp(32px, 6vh, 64px);
+}
+.store-start .ui-heading {
+  font-size: clamp(1.375rem, 3vw, var(--text-title));
+  line-height: 1.2;
+  text-wrap: balance;
+  margin: 0;
+}
+.store-start p,
+.tool-page > .card.store-start > h2 + p {
+  max-width: 29rem;
+  color: var(--color-muted);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+  margin: 0;
+}
+.start-actions, .store-start > .ui-button {
+  margin-top: var(--space-12);
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-12);
+  max-width: 100%;
+}
+.start-art {
+  width: 156px;
+  height: 112px;
+  position: relative;
+  margin-bottom: var(--space-12);
+  color: var(--color-brand);
+}
+.start-art::before, .start-sheet {
+  content: "";
+  position: absolute;
+  inset: 12px 24px 18px 20px;
+  border-radius: 17px;
+  background: color-mix(in srgb, currentColor 14%, var(--color-surface));
+  transform: rotate(-12deg) translate(-5px, -4px);
+}
+.start-sheet {
+  background: var(--color-surface);
+  border: 1px solid color-mix(in srgb, currentColor 18%, var(--color-surface));
+  box-shadow: 0 8px 20px rgb(30 90 178 / 12%);
+  transform: rotate(6deg);
+  display: flex;
+  align-items: end;
+  gap: 6px;
+  padding: 17px;
+}
+.start-sheet i {
+  flex: 1;
+  height: 40%;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: .28;
+}
+.start-sheet i:nth-child(2) { height: 70%; opacity: .48; }
+.start-sheet i:nth-child(3) { height: 54%; opacity: .40; }
+.start-sheet i:nth-child(4) { height: 90%; opacity: .7; }
+.start-sheet i:nth-child(5) { height: 100%; opacity: .86; }
+.start-symbol {
+  position: absolute;
+  bottom: 0;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: var(--color-brand-fill);
+  color: var(--color-on-brand);
+  border: 4px solid var(--color-surface);
+  border-radius: 18px;
+}
+.start-symbol svg { width: 26px; height: 26px; }
+@media (max-width: 480px) {
+  .start-actions, .start-actions .ui-button { width: 100%; }
+  .start-actions .ui-button { white-space: normal; height: auto; min-height: var(--control-lg); }
+}

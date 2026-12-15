@@ -3032,5 +3032,22 @@
   "Только собранные публичные карточки. Отзывы — сигнал интереса, не продажи. Это не позиции в поиске Uzum. Для роста нужны два наблюдения одного источника за разные дни.": "Based on collected public listings only. Reviews indicate interest, not sales. These figures do not represent Uzum search rankings. Measuring growth requires two observations from the same source on different days.",
   "Только собранные публичные карточки. Отзывы — сигнал интереса, не продажи. Это не позиции в поиске Uzum. Частота слов в карточках не равна частоте поисковых запросов.": "Based on collected public listings only. Reviews indicate interest, not sales. These figures do not represent Uzum search rankings. Word frequency in listings does not measure search volume.",
   "Расчёт: выкупы за 30 дней ÷ 30 × (срок доставки + запас в днях) − остаток. Поставки в пути не вычтены. Проверьте полноту истории перед закупкой.": "Units bought in 30 days ÷ 30 × (lead time + days of stock coverage) − current stock. Incoming shipments have not been deducted. Check that your sales history is complete before ordering.",
-  "Проверка загруженных данных по понятным правилам. Изменения карточек сохраняйте в кабинете Uzum. Отсутствующее поле может означать неполную синхронизацию.": "Birla checks the uploaded data against basic rules. Save listing changes in your Uzum account. Missing fields may indicate an incomplete sync."
+  "Проверка загруженных данных по понятным правилам. Изменения карточек сохраняйте в кабинете Uzum. Отсутствующее поле может означать неполную синхронизацию.": "Birla checks the uploaded data against basic rules. Save listing changes in your Uzum account. Missing fields may indicate an incomplete sync.",
+  "Подключите магазин Uzum, чтобы видеть продажи, прибыль и остатки на одном экране.": "Connect your Uzum store to see sales, profit and stock levels in one place.",
+  "Подключите магазин Uzum, чтобы сравнивать продажи по периодам и находить самые прибыльные товары.": "Connect your Uzum store to compare sales across periods and find your most profitable products.",
+  "Подключите магазин Uzum, чтобы видеть остатки по каждому товару и добавлять себестоимость.": "Connect your Uzum store to track stock by product and enter unit costs.",
+  "Подключите магазин Uzum, чтобы сверять выплаты, комиссии и расходы на услуги.": "Connect your Uzum store to check payouts, commissions and service fees.",
+  "Подключите магазин Uzum, чтобы узнать, сколько заказов выкупили и какую прибыль они принесли.": "Connect your Uzum store to see how many orders customers picked up and how much profit you earned.",
+  "Подключите магазин Uzum, чтобы видеть причины возвратов и товары, которые возвращают чаще всего.": "Connect your Uzum store to see why customers return items and which products they return most often.",
+  "Подключите магазин Uzum, чтобы узнать, какие товары приносят основную часть выручки.": "Connect your Uzum store to find out which products generate most of your revenue.",
+  "Подключите магазин Uzum, чтобы оценить будущие продажи и узнать, когда закончатся запасы.": "Connect your Uzum store to forecast sales and see when stock may run out.",
+  "Подключите магазин Uzum, чтобы найти товары без продаж и оценить стоимость их хранения.": "Connect your Uzum store to identify products with no sales and estimate storage costs.",
+  "Подключите магазин Uzum, чтобы проверить габариты товаров и расходы на хранение.": "Connect your Uzum store to check product dimensions and storage costs.",
+  "Подключите магазин Uzum, чтобы отслеживать статусы заказов и сроки отгрузки.": "Connect your Uzum store to track order status and shipping deadlines.",
+  "Подключите магазин Uzum, чтобы рассчитать объём закупки по продажам и остаткам.": "Connect your Uzum store to calculate how much to order based on sales and stock levels.",
+  "Подключите магазин Uzum, чтобы увидеть рекомендации по товарам и проверить карточки.": "Connect your Uzum store to get product recommendations and review your listings.",
+  "Попросите владельца рабочего пространства подключить магазин Uzum. После синхронизации здесь появятся данные магазина.": "Ask the workspace owner to connect an Uzum store. Store data will appear here after the first sync.",
+  "Публичных данных пока нет": "No public data yet",
+  "Измените запрос или сбросьте фильтры, чтобы увидеть все магазины.": "Try a different search or reset the filters to see all stores.",
+  "Здесь появятся данные о рынке Uzum. Подключать свой магазин для этого не нужно.": "Uzum market data will appear here. You can view it without connecting your store."
 }

@@ -3032,5 +3032,22 @@
   "A — первые 80% выручки, B — следующие 15%, C — остальные товары. Группы рассчитаны до фильтрации и поиска.": "A — tushumning dastlabki 80 foizi, B — keyingi 15 foizi, C — qolgan mahsulotlar. Guruhlar filtrlash va qidiruvdan oldin hisoblanadi.",
   "За этот период нет выкупленных продаж. Пока все товары относятся к C.": "Bu davrda xaridor olgan buyurtmalar yo‘q. Hozircha barcha mahsulotlar C guruhida.",
   "Товары по группам ABC": "ABC guruhlari bo‘yicha mahsulotlar",
-  "Товаров: {0}": "Mahsulotlar soni: {0}"
+  "Товаров: {0}": "Mahsulotlar soni: {0}",
+  "Подключите магазин Uzum, чтобы видеть продажи, прибыль и остатки на одном экране.": "Savdo, foyda va qoldiqlarni bir joyda ko‘rish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы сравнивать продажи по периодам и находить самые прибыльные товары.": "Turli davrlardagi savdoni solishtirish va eng ko‘p foyda keltiradigan tovarlarni topish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы видеть остатки по каждому товару и добавлять себестоимость.": "Har bir tovar qoldig‘ini ko‘rish va tannarxini kiritish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы сверять выплаты, комиссии и расходы на услуги.": "To‘lovlar, komissiyalar va xizmat haqlarini tekshirish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы узнать, сколько заказов выкупили и какую прибыль они принесли.": "Xaridorlar nechta buyurtmani olib ketgani va qancha foyda olganingizni ko‘rish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы видеть причины возвратов и товары, которые возвращают чаще всего.": "Tovarlar nega qaytarilishini va qaysi tovarlar ko‘proq qaytarilishini bilish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы узнать, какие товары приносят основную часть выручки.": "Tushumning asosiy qismini qaysi tovarlar keltirishini bilish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы оценить будущие продажи и узнать, когда закончатся запасы.": "Savdoni prognoz qilish va zaxira qachon tugashini bilish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы найти товары без продаж и оценить стоимость их хранения.": "Sotilmayotgan tovarlarni topish va saqlash xarajatlarini hisoblash uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы проверить габариты товаров и расходы на хранение.": "Tovar o‘lchamlari va saqlash xarajatlarini tekshirish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы отслеживать статусы заказов и сроки отгрузки.": "Buyurtmalar holati va jo‘natish muddatlarini kuzatish uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы рассчитать объём закупки по продажам и остаткам.": "Savdo va qoldiqlar asosida qancha tovar sotib olishni hisoblash uchun Uzum do‘koningizni ulang.",
+  "Подключите магазин Uzum, чтобы увидеть рекомендации по товарам и проверить карточки.": "Tovarlar bo‘yicha tavsiyalar olish va kartochkalarni tekshirish uchun Uzum do‘koningizni ulang.",
+  "Попросите владельца рабочего пространства подключить магазин Uzum. После синхронизации здесь появятся данные магазина.": "Ish maydoni egasidan Uzum do‘konini ulashni so‘rang. Sinxronlashdan keyin do‘kon ma’lumotlari shu yerda ko‘rinadi.",
+  "Публичных данных пока нет": "Hozircha ochiq ma’lumotlar yo‘q",
+  "Измените запрос или сбросьте фильтры, чтобы увидеть все магазины.": "Barcha do‘konlarni ko‘rish uchun boshqa so‘rov kiriting yoki filtrlarni tozalang.",
+  "Здесь появятся данные о рынке Uzum. Подключать свой магазин для этого не нужно.": "Uzum bozori haqidagi ma’lumotlar shu yerda ko‘rinadi. Buning uchun do‘koningizni ulashingiz shart emas."
 }

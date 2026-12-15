@@ -1,3 +1,4 @@
+import { StoreStart, isReport, showStoreStart, needsStore } from "./store-empty";
 import { formatMessage } from "./i18n";
 import AdminApp from "./admin";
 import { BirlaChart, Tooltip } from "./ui/charts";
@@ -459,7 +460,7 @@ function App() {
           <div className="account">
             <LanguageSelect />
             <Notifications />
-            <StoreSelect className="company header-island" value={shop} onChange={setShop} />
+            {!needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
         {isPageEnabled(page) && (SALES_PAGES.includes(page) || SETTINGS_PAGES.includes(page)) && (
@@ -476,6 +477,8 @@ function App() {
             <p>{translate("Эта функция сохранена для следующего этапа. Ваши данные не удалены.")}</p>
             <Button variant="primary" onClick={() => navigate("overview")}>{translate("Открыть обзор")}</Button>
           </Card>
+        ) : isReport(page) && showStoreStart(page, session) ? (
+          <StoreStart page={page} title={pageTitles[page]} icon={NAV_ICONS[page]} />
         ) : page === "ui-kit" ? (
           <UICatalog />
         ) : page === "competitors" ? (

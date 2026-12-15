@@ -1,3 +1,4 @@
+import { MarketEmpty } from "./store-empty";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
@@ -137,14 +138,15 @@ export default function MarketPage() {
             <Heading level={1}>{translate("Категории")}</Heading>
             <p>{translate("Рынок Uzum · спрос по отзывам")}</p>
           </div>
-          {data && <span className="mk-caption">{translate("Данные на ")}{date(data.observed_at)}</span>}
+          {!!data?.categories.length && <span className="mk-caption">{translate("Данные на ")}{date(data.observed_at)}</span>}
         </div>
       </Card>
 
       {error && <Card className="mk-error" role="alert">{translate(error)}</Card>}
       {!data && !error && <Card className="mk-empty" role="status">{translate("Загрузка…")}</Card>}
 
-      {t && (
+      {data && !data.categories.length && !error && <Card><MarketEmpty /></Card>}
+      {t && !!data?.categories.length && (
         <section className="ui-metric-grid" aria-label={translate("Итоги рынка")}>
           <MetricCard name={translate("Товары")} value={num(t.products)} note={translate("с категорией")} />
           <MetricCard name={translate("Магазины")} value={num(t.shops)} note={translate("в базе Birla")} />
@@ -153,7 +155,7 @@ export default function MarketPage() {
         </section>
       )}
 
-      {data && (
+      {data && data.categories.length > 0 && (
         <Card as="section">
           <Heading level={2} className="mk-title">{translate("Категории рынка")}</Heading>
           <div className="table-wrap">

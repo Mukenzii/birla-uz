@@ -123,18 +123,12 @@ function Connections() {
   const isOwner = role === "owner";
   return (
     <>
-      <Card as="section" className="sto-conns">
+      {(!data || data.connections.length > 0 || data.detached.length > 0 || error) && <Card as="section" className="sto-conns">
         <div className="sto-section-head">
           <Heading level={2}>{translate("API-подключения")}</Heading>
           <Badge>{translate(num(data?.connections.length ?? 0))}</Badge>
         </div>
         {error && <p className="form-error">{translate(error)}</p>}
-        {data && data.connections.length === 0 && (
-          <div className="empty-state">
-            <KeyRound />
-            <Heading level={3}>{translate("Нет подключений")}</Heading>
-          </div>
-        )}
         <ul className="sto-list">
           {data?.connections.map((c) => (
             <ConnectionRow
@@ -162,7 +156,7 @@ function Connections() {
             </ul>
           </div>
         )}
-      </Card>
+      </Card>}
       <AddConnection isOwner={isOwner} onAdded={after} />
       {removing && (
         <RemoveDialog

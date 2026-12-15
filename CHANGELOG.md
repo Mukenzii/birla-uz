@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — 2026-12-16
+
+- Added localized, role-aware starting screens for empty seller reports. Kept independent tools, existing public reports and initial sync flows available.
+- Separated empty market data from searches with no results and added a filter reset.
+
 ## 0.1.4 — 2026-12-16
 
 - Use the shared Birla dropdown for research categories, workspace status filters and editors, and Telegram report language. Aligned toolbar controls and protected chevron spacing on narrow screens.
