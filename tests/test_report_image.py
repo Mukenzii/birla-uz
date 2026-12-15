@@ -73,7 +73,7 @@ def test_png_is_readable_bounded_and_all_products_reconcile(client, owner):
 
 
 @pytest.mark.parametrize('kind', ['morning', 'daily', 'evening', 'weekly'])
-def test_scheduled_reports_send_one_image_and_text_per_chat(client, owner, bot, monkeypatch, kind):
+def test_scheduled_reports_send_one_photo_with_formatted_caption_per_chat(client, owner, bot, monkeypatch, kind):
     link(client, bot)
     now = datetime(2026, 12, 15, 10, 15, tzinfo=TZ)
     client.patch('/api/birla/telegram/prefs', json={**{k: False for k in tg.PREFS}, kind: True,
@@ -85,9 +85,12 @@ def test_scheduled_reports_send_one_image_and_text_per_chat(client, owner, bot, 
     photos = [p for m, p in bot if m == 'sendPhoto']
     assert len(photos) == 1 and photos[0]['chat_id'] == 555
     assert photos[0]['files']['photo'][1].startswith(b'\x89PNG')
+    assert photos[0]['caption'] and '<b>' in photos[0]['caption']
+    assert photos[0]['parse_mode'] == 'HTML'
+    assert not any(m == 'sendMessage' for m, _ in bot)
 
 
-def test_hourly_picture_retries_only_failed_part(client, owner, bot, monkeypatch):
+def test_hourly_photo_caption_retries_as_one_message(client, owner, bot, monkeypatch):
     tenant = owner['tenant_id']
     seed(tenant)
     link(client, bot)
@@ -97,7 +100,7 @@ def test_hourly_picture_retries_only_failed_part(client, owner, bot, monkeypatch
     original = tg.send_photo
     monkeypatch.setattr(tg, 'send_photo', lambda *a, **kw: False)
     reports.tick(now)
-    assert len(texts(bot)) == 1
+    assert not bot
     monkeypatch.setattr(tg, 'send_photo', original)
     reports.tick(now + timedelta(minutes=1))
     reports.tick(now + timedelta(minutes=2))
@@ -105,13 +108,14 @@ def test_hourly_picture_retries_only_failed_part(client, owner, bot, monkeypatch
     assert len([p for m,p in bot if m == 'sendPhoto']) == 1
 
 
-def test_image_render_failure_preserves_text_and_retries(client, owner, bot, monkeypatch):
+def test_image_render_failure_waits_then_sends_one_complete_message(client, owner, bot, monkeypatch):
     link(client, bot)
     tenant = owner['tenant_id']
     def broken():
         raise RuntimeError('renderer unavailable')
     with pytest.raises(RuntimeError):
         reports.deliver(tenant, 555, 'test-report', 'full report', image_build=broken)
+    assert not bot
     reports.deliver(tenant, 555, 'test-report', 'full report', image_build=lambda: b'png')
     assert texts(bot) == ['full report']
     assert len([p for m,p in bot if m == 'sendPhoto']) == 1
@@ -168,3 +172,13 @@ def test_image_failure_in_one_chat_does_not_duplicate_other_chat(client, owner, 
     assert len(texts(bot,555)) == len(texts(bot,777)) == 1
     assert sorted(p['chat_id'] for p in photos) == [555,777]
     assert all(p['disable_notification'] for p in photos)
+
+
+def test_caption_preserves_hour_and_day_bold_values_and_limits_long_reports():
+    text = '⚡️ <b>ЧАСОВОЙ ОТЧЁТ</b>\n🕐 <b>14:00–15:00</b>\n💵 Выручка: <b>105 000 сум</b>\n📅 <b>С начала дня</b>\n💵 Выручка: <b>750 000 сум</b>'
+    assert reports.photo_caption(text) == text
+    assert reports.photo_caption(text + '\n🔥 Лидеры\n' + 'Книга ' * 1000) == text
+    long = reports.photo_caption('<b>' + '📚 &amp; ' * 1000 + '</b>')
+    import html, re
+    assert len(html.unescape(re.sub('<[^>]+>', '', long)).encode('utf-16-le')) // 2 <= 1024
+    assert long.endswith('…') and '&amp;' in long

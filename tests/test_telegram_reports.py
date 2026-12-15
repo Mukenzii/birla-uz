@@ -306,7 +306,7 @@ def test_custom_schedules_wait_for_data_respect_pause_and_expire(client, owner, 
     rep.tick(now); assert not texts(bot)
     client.patch('/api/birla/telegram/prefs',json={'enabled':True})
     rep.tick(now)
-    sent = [p for m,p in bot if m == 'sendMessage']
+    sent = [p for m,p in bot if m == 'sendPhoto']
     assert len(sent) == 1 and sent[0]['disable_notification']  # user's quiet hours still apply
     with db() as c: c.execute('DELETE FROM telegram_sent')
     bot.clear()

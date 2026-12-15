@@ -156,10 +156,10 @@ def send(chat_id, text, keyboard=False, silent=False, markup=None):
     return ok
 
 
-def send_photo(chat_id, image, silent=False):
+def send_photo(chat_id, image, silent=False, caption=""):
     """Upload an in-memory report; no public URL or local temporary image is exposed."""
     ok, result = call("sendPhoto", wait=30, chat_id=chat_id,
-                      caption="Отчёт Birla · подробности в сообщении выше",
+                      caption=caption, parse_mode="HTML",
                       disable_notification=bool(silent),
                       files={"photo": ("birla-report.png", image, "image/png")})
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):

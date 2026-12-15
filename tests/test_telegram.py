@@ -21,7 +21,8 @@ def bot(monkeypatch):
 
 
 def texts(sent, chat=None):
-    return [p["text"] for m, p in sent if m == "sendMessage" and (chat is None or p["chat_id"] == chat)]
+    return [p["text"] if m == "sendMessage" else p["caption"] for m, p in sent
+            if m in ("sendMessage", "sendPhoto") and (chat is None or p["chat_id"] == chat)]
 
 
 def start(code, chat=555, username="seller"):

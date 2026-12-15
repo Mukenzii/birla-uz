@@ -1,6 +1,6 @@
 # Telegram report images
 
-Scheduled hourly, morning, daily, evening and weekly sales reports include a PNG after the existing full text message. Plans, stock alerts, market alerts and review receipts keep their existing format. The user's enabled reports, custom days/time and quiet hours continue to apply. Quiet hourly periods and hours without activity still send nothing.
+Scheduled hourly, morning, daily, evening and weekly sales reports arrive as one Telegram message: a PNG with the formatted report in its caption. Plans, stock alerts, market alerts and review receipts keep their existing format. The user's enabled reports, custom days/time and quiet hours continue to apply. Quiet hourly periods and hours without activity still send nothing.
 
 ## Design and data
 
@@ -12,7 +12,9 @@ A missing cost hides the affected product's profit/margin and the aggregate prof
 
 ## Delivery
 
-`sendPhoto` uploads the PNG directly as multipart data. The full text remains a separate message so it is not constrained by Telegram's photo-caption length. Text and image delivery are tracked separately per workspace/chat/report in `telegram_sent`; a known image failure retries the image during the existing report window without resending successful text. A rendering error also leaves the text available. As with other Bot API messages, a lost response after Telegram accepts a message cannot provide a strict exactly-once guarantee.
+`sendPhoto` uploads the PNG and HTML-formatted report caption together in one API request. Sales reports never send a separate text message. Captions that fit Telegram's 1024-unit limit retain all formatting; longer reports first omit product rankings already shown in the image. Unusually long remaining descriptions are safely shortened to the limit without broken HTML.
+
+Delivery is tracked per workspace/chat/report in `telegram_sent`. If image rendering or delivery fails, the complete message is retried during the existing report window. Non-sales alerts remain text-only. As with other Bot API messages, a lost response after Telegram accepts a message cannot provide a strict exactly-once guarantee.
 
 An image builder is cached only within the current report tick and never shared between workspaces. No customer details, API keys or Telegram identifiers are drawn in the image. In-memory images are not publicly hosted.
 

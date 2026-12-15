@@ -10,6 +10,8 @@ sold SKU has a cost. Market alerts use public uzum.uz observations and stay sile
 there are two observations far enough apart to measure sales.
 """
 import json
+import html
+import re
 import logging
 import os
 from collections import defaultdict
@@ -330,21 +332,40 @@ def forget(tenant, key):
         c.execute("DELETE FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, key))
 
 
+def photo_caption(text):
+    """Keep the formatted report in one photo caption (Telegram's 1024-unit limit)."""
+    def plain(value):
+        return html.unescape(re.sub(r"<[^>]+>", "", value))
+    def fits(value):
+        return len(plain(value).encode("utf-16-le")) // 2 <= 1024
+    if fits(text):
+        return text
+    # Rankings already appear in the image; preserve the financial summary first.
+    for marker in ("\n🔥", "\n🏆", "\n🗒", "\n\n<a href="):
+        text = text.split(marker, 1)[0]
+    if fits(text):
+        return text
+    # Rare, unusually long expense/shop descriptions: never send broken HTML,
+    # split the report into messages, or exceed Telegram's caption limit.
+    value = plain(text).encode("utf-16-le")[:2046].decode("utf-16-le", errors="ignore")
+    return html.escape(value.rstrip() + "…")
+
+
 def deliver(tenant, chat, key, text, silent=False, image_build=None):
-    """Track text and image separately: a failed image never duplicates delivered text."""
-    for part, send in [("text", lambda: tg.send(chat, text, silent=silent)),
-                       ("image", lambda: tg.send_photo(chat, image_build(), silent=silent))]:
-        if part == "image" and image_build is None:
-            continue
-        part_key = f"{key}:{part}"
-        if not tg.fresh(tenant, [part_key]):
-            continue
-        try:
-            if not send():
-                raise RuntimeError("Report delivery failed")
-        except Exception:
-            forget(tenant, part_key)
-            raise
+    """A report is one message: photo + formatted caption, or text for non-sales alerts."""
+    part_key = f"{key}:photo" if image_build else f"{key}:text"
+    if not tg.fresh(tenant, [part_key]):
+        return
+    try:
+        if image_build:
+            ok = tg.send_photo(chat, image_build(), silent=silent, caption=photo_caption(text))
+        else:
+            ok = tg.send(chat, text, silent=silent)
+        if not ok:
+            raise RuntimeError("Report delivery failed")
+    except Exception:
+        forget(tenant, part_key)
+        raise
 
 
 def image_builder(tenant, kind, day, hour=None):
@@ -360,7 +381,7 @@ def image_builder(tenant, kind, day, hour=None):
 
 
 def send_once(tenant, kind, key, build, night_report=False, report_at=None, image_build=None):
-    """Hourly delivery is per-chat, including partial text/photo retry progress."""
+    """Hourly delivery is per-chat, with one photo-caption message per period."""
     with db() as c:
         if c.execute("SELECT 1 FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, key)).fetchone():
             return  # an older backend already broadcast this hour
