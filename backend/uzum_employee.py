@@ -94,3 +94,8 @@ def review(session, rid):
 def reply(session, rid, text):
     return request('POST', '/seller/product-reviews/reply/create', token=session['access'],
                    json=[{'reviewId': int(rid), 'content': text}])
+
+
+def edit_reply(session, reply_id, text):
+    return request('POST', '/seller/product-reviews/reply/edit', token=session['access'],
+                   json={'replyId': int(reply_id), 'content': text})

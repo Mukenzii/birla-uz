@@ -78,6 +78,8 @@ CREATE TRIGGER IF NOT EXISTS birla_cost_update AFTER UPDATE OF cost ON costs WHE
 INSERT INTO birla_cost_history(tenant_id,sku,before_cost,after_cost,at) VALUES(NEW.tenant_id,NEW.sku,OLD.cost,NEW.cost,strftime('%Y-%m-%dT%H:%M:%SZ','now')); END;
 CREATE TABLE IF NOT EXISTS uzum_employee(tenant_id TEXT PRIMARY KEY REFERENCES tenants(id),secret TEXT NOT NULL,phone TEXT NOT NULL,shops TEXT NOT NULL,selected TEXT NOT NULL DEFAULT '[]',enabled INTEGER NOT NULL DEFAULT 0,since REAL NOT NULL DEFAULT 0,ratings TEXT NOT NULL DEFAULT '[4,5]',language TEXT NOT NULL DEFAULT 'ru',error TEXT NOT NULL DEFAULT '',checked REAL NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS uzum_review_queue(tenant_id TEXT NOT NULL REFERENCES tenants(id),id TEXT NOT NULL,shop TEXT NOT NULL,product TEXT NOT NULL,rating INTEGER NOT NULL,body TEXT NOT NULL,created REAL NOT NULL,state TEXT NOT NULL DEFAULT 'pending',answer TEXT NOT NULL DEFAULT '',message TEXT NOT NULL DEFAULT '',updated REAL NOT NULL,PRIMARY KEY(tenant_id,id));
+CREATE TABLE IF NOT EXISTS review_telegram_events(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL REFERENCES tenants(id),review_id TEXT NOT NULL,chat_id INTEGER NOT NULL,version TEXT NOT NULL,payload TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0,next_try REAL NOT NULL DEFAULT 0,created REAL NOT NULL,UNIQUE(tenant_id,review_id,chat_id,version));
+CREATE TABLE IF NOT EXISTS review_telegram_drafts(id TEXT PRIMARY KEY,event_id TEXT NOT NULL REFERENCES review_telegram_events(id),chat_id INTEGER NOT NULL,prompt_id INTEGER,answer TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT 'writing',expires REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS birla_review_settings(tenant_id TEXT PRIMARY KEY,payload TEXT NOT NULL,updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS telegram_links(tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,chat_id INTEGER NOT NULL,chat_name TEXT,linked_at TEXT NOT NULL,orders INTEGER NOT NULL DEFAULT 1,statuses INTEGER NOT NULL DEFAULT 1,stock INTEGER NOT NULL DEFAULT 1,sync INTEGER NOT NULL DEFAULT 1,settings TEXT,PRIMARY KEY(tenant_id,user_id,chat_id));
 CREATE TABLE IF NOT EXISTS telegram_codes(code TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,user_id TEXT NOT NULL,expires REAL NOT NULL);
@@ -140,6 +142,8 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
                 c.execute(f"ALTER TABLE sessions ADD COLUMN {col}")
         c.execute("UPDATE sessions SET sid=lower(hex(randomblob(8))) WHERE sid IS NULL")
         # Telegram notification switches beyond the four original columns, as JSON {kind: bool, "quiet": bool}.
+        if "telegram_notify" not in {r[1] for r in c.execute("PRAGMA table_info(uzum_employee)")}:
+            c.execute("ALTER TABLE uzum_employee ADD COLUMN telegram_notify INTEGER NOT NULL DEFAULT 1")
         if "settings" not in {r[1] for r in c.execute("PRAGMA table_info(telegram_links)")}:
             c.execute("ALTER TABLE telegram_links ADD COLUMN settings TEXT")
         # One login may connect several Telegram chats (people sharing an account), each with its own switches.

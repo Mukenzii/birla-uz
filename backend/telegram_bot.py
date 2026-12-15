@@ -44,6 +44,7 @@ KINDS = (
     ("statuses", "orders", "Выкупы, отмены и возвраты"),
     ("fbs", "orders", "FBS/DBS-заказы к приёмке"),
     ("logistics", "orders", "Логистика дороже, чем при заказе"),
+    ("review_replies", "orders", "Отзывы и ответы магазина"),
     ("stock", "warehouse", "Заканчивающиеся товары"),
     ("out_of_stock", "warehouse", "Товар закончился"),
     ("back_in_stock", "warehouse", "Товар снова в продаже"),
@@ -602,7 +603,10 @@ def toggle_pref(query):
 
 def handle(update):
     from . import telegram_auth
+    from . import review_telegram
     if update.get("callback_query"):
+        if (update['callback_query'].get('data') or '').startswith('rv:'):
+            return review_telegram.callback(update['callback_query'])
         if (update["callback_query"].get("data") or "").startswith("pref:"):
             return toggle_pref(update["callback_query"])
         return telegram_auth.bot_callback(update["callback_query"])
@@ -610,6 +614,8 @@ def handle(update):
     chat = message.get("chat") or {}
     text = (message.get("text") or "").strip()
     if not chat.get("id") or chat.get("type") not in (None, "private"):
+        return
+    if review_telegram.handle_text(message):
         return
     if message.get("contact"):
         return telegram_auth.bot_contact(chat, message.get("from") or {}, message["contact"])

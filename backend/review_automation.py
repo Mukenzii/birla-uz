@@ -11,7 +11,7 @@ from pydantic import AliasChoices, BaseModel, Field, SecretStr
 from . import uzum_employee as seller
 from .db import db
 from .security import current, permit, cipher, rate_limit
-from .birla_tools import review_settings
+from .birla_tools import review_settings, ReviewSettings
 from .analytics import stamp
 
 router = APIRouter(prefix='/api/birla/review-automation')
@@ -60,7 +60,7 @@ def fail(tenant, error):
 @router.get('')
 def status(u=Depends(current)):
     with db() as c:
-        r = c.execute('SELECT phone,shops,selected,enabled,since,ratings,language,error,checked FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
+        r = c.execute('SELECT phone,shops,selected,enabled,since,ratings,language,error,checked,telegram_notify FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
         names = {s['id']: s['name'] for s in c.execute('SELECT id,name FROM stores WHERE tenant_id=?', (u['tenant_id'],))}
     if not r:
         return {'connected': False}
@@ -70,7 +70,9 @@ def status(u=Depends(current)):
     # Resolve existing connections too; seller sessions may cache only numeric labels.
     out['shops'] = [s | {'name': names.get(s['id']) or s['name']} for s in out['shops']]
     out['enabled'] = bool(out['enabled'])
-    return out | {'connected': True, 'login': out['phone']}
+    from .review_telegram import destinations
+    return out | {'connected': True, 'login': out['phone'], 'templates': review_settings(u['tenant_id'])['templates'],
+                  'telegram_notify': bool(out['telegram_notify']), 'telegram_ready': bool(destinations(u['tenant_id']))}
 
 
 class Credentials(BaseModel):
@@ -129,6 +131,8 @@ class Settings(BaseModel):
     selected: list[str] = Field(min_length=1, max_length=50)
     ratings: list[int] = Field(min_length=1, max_length=5)
     language: Literal['ru', 'uz'] = 'ru'
+    templates: dict[str, dict[str, str]] | None = None
+    telegram_notify: bool = True
 
 
 @router.put('/settings')
@@ -136,14 +140,23 @@ def settings(a: Settings, u=Depends(current)):
     permit(u, ('owner',))
     if not set(a.ratings) <= {1, 2, 3, 4, 5} or any(not x.isdigit() for x in a.selected):
         raise HTTPException(422, 'Проверьте магазины и оценки.')
+    template_settings = None
+    if a.templates is not None:
+        try:
+            template_settings = ReviewSettings(**(review_settings(u['tenant_id']) | {'templates': a.templates, 'language': a.language})).model_dump()
+        except ValueError:
+            raise HTTPException(422, 'Заполните тексты ответов, до 3000 символов каждый.') from None
     with locks[u['tenant_id']]:
         row = connection(u['tenant_id'])
         if not set(a.selected) <= {x['id'] for x in json.loads(row['shops'])}:
             raise HTTPException(403, 'Магазин недоступен сотруднику.')
         with db() as c:
             # Changed rules require a fresh, explicit enable action.
-            c.execute('UPDATE uzum_employee SET selected=?,ratings=?,language=?,enabled=0 WHERE tenant_id=?',
-                      (json.dumps(sorted(set(a.selected))), json.dumps(sorted(set(a.ratings))), a.language, u['tenant_id']))
+            c.execute('UPDATE uzum_employee SET selected=?,ratings=?,language=?,telegram_notify=?,enabled=0 WHERE tenant_id=?',
+                      (json.dumps(sorted(set(a.selected))), json.dumps(sorted(set(a.ratings))), a.language, int(a.telegram_notify), u['tenant_id']))
+            if template_settings is not None:
+                c.execute('INSERT INTO birla_review_settings VALUES(?,?,?) ON CONFLICT(tenant_id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at',
+                          (u['tenant_id'], json.dumps(template_settings, ensure_ascii=False), stamp()))
             log(c, u['tenant_id'], u['email'], 'review.automation.rules.saved')
     return status(u)
 
@@ -201,7 +214,7 @@ def ingest(tenant, item, selected):
     return rid
 
 
-def send_one(tenant, rid, answer, automatic=False):
+def send_one(tenant, rid, answer, automatic=False, replace_answer=None):
     """Caller holds the tenant lock. Claim durably BEFORE sending; never blind-retry a POST."""
     row = connection(tenant)
     selected = json.loads(row['selected'])
@@ -218,16 +231,29 @@ def send_one(tenant, rid, answer, automatic=False):
         raise seller.SellerError('Магазин отзыва не совпадает. Отправка отменена.')
     if automatic and detail.get('rating') not in json.loads(row['ratings']):
         return
-    if detail.get('reply') or detail.get('replyStatus'):
+    existing = detail.get('reply') or {}
+    if replace_answer is not None:
+        rights = seller.identity(session)['permissions']
+        if item['shop'] not in {str(x) for x in rights.get('PRODUCT_REVIEW_UPDATE', [])}:
+            raise HTTPException(403, 'У аккаунта Uzum нет права изменять ответы.')
+        if not existing.get('editable') or not existing.get('replyId'):
+            raise HTTPException(409, 'Uzum пока не разрешает изменить этот ответ. Проверьте его статус в кабинете продавца.')
+        if existing.get('content') != replace_answer:
+            raise HTTPException(409, 'Ответ уже изменён. Обновите отзыв перед новой правкой.')
+    elif existing or detail.get('replyStatus'):
         with db() as c:
             c.execute("UPDATE uzum_review_queue SET state='answered',message='' WHERE tenant_id=? AND id=?", (tenant, rid))
         return
     with db() as c:
-        claimed = c.execute("UPDATE uzum_review_queue SET state='sending',answer=?,updated=? WHERE tenant_id=? AND id=? AND state='pending'", (answer, time.time(), tenant, rid)).rowcount
+        states = ('published', 'moderation', 'rejected', 'answered') if replace_answer is not None else ('pending',)
+        claimed = c.execute("UPDATE uzum_review_queue SET state='sending',answer=?,updated=? WHERE tenant_id=? AND id=? AND state IN (" + ','.join('?' for _ in states) + ")", (answer, time.time(), tenant, rid, *states)).rowcount
     if not claimed:
         raise HTTPException(409, 'Ответ уже обработан. Обновите список.')
     try:
-        seller.reply(session, rid, answer)
+        if replace_answer is not None:
+            seller.edit_reply(session, existing['replyId'], answer)
+        else:
+            seller.reply(session, rid, answer)
         # A 2xx can still mean moderation. Verify the remote reply before claiming success.
         verified = seller.review(session, rid)
         remote_reply = verified.get('reply') or {}
@@ -237,6 +263,9 @@ def send_one(tenant, rid, answer, automatic=False):
         with db() as c:
             c.execute('UPDATE uzum_review_queue SET state=?,message=?,updated=? WHERE tenant_id=? AND id=?', (state, '', time.time(), tenant, rid))
             log(c, tenant, 'automation' if automatic else 'review-editor', 'review.reply.submitted:' + rid)
+            if row['telegram_notify']:
+                from .review_telegram import enqueue
+                enqueue(c, tenant, dict(item), answer, state, automatic)
     except seller.SellerError as e:
         with db() as c:
             c.execute("UPDATE uzum_review_queue SET state='uncertain',message=?,updated=? WHERE tenant_id=? AND id=?", (str(e), time.time(), tenant, rid))
@@ -310,6 +339,12 @@ def manual_reply(rid: str, a: Answer, u=Depends(current)):
 
 def worker(stop):
     while not stop.wait(60):
+        from .review_telegram import deliver
+        # Telegram failures never trigger another Uzum reply, or pause auto-replies.
+        try:
+            deliver()
+        except Exception:
+            pass
         with db() as c:
             tenants = [r[0] for r in c.execute('SELECT tenant_id FROM uzum_employee WHERE enabled=1 AND checked<?', (time.time()-300,))]
         for tenant in tenants:
@@ -321,3 +356,7 @@ def worker(stop):
                 fail(tenant, e)
             except Exception:
                 fail(tenant, 'Автоответы приостановлены. Проверьте подключение и обновите отзывы.')
+        try:
+            deliver()
+        except Exception:
+            pass

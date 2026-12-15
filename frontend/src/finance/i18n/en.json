@@ -1965,5 +1965,20 @@
   "Введите email или номер в формате +998 XX XXX XX XX.": "Enter an email or a phone number in the format +998 XX XXX XX XX.",
   "Не удалось войти. Проверьте email или номер и пароль аккаунта в кабинете Uzum.": "Sign-in failed. Check your account email or phone number and password in Uzum Seller.",
   "Используйте email или номер и пароль аккаунта, через который вы уже управляете магазинами в Uzum Seller.": "Use the email or phone number and password of your existing Uzum Seller account.",
-  "Введите email или номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.": "Enter this account’s email or phone number and password here. Choose shops, save your rules, then enable auto-replies."
+  "Введите email или номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.": "Enter this account’s email or phone number and password here. Choose shops, save your rules, then enable auto-replies.",
+  "Ваши ответы покупателям": "Your replies to customers",
+  "Ответ на 5 звёзд": "Reply to 5-star reviews",
+  "Ответ на 4 звезды": "Reply to 4-star reviews",
+  "Ответ на 3 звезды": "Reply to 3-star reviews",
+  "Ответ на 1–2 звезды": "Reply to 1–2-star reviews",
+  "Вставьте готовые ответы. Birla отправит сохранённый текст без изменений для выбранной оценки и языка.": "Paste your replies below. Birla sends the saved text exactly as written for the selected rating and language.",
+  "Отправлять отзывы и ответы в Telegram": "Send reviews and replies to Telegram",
+  "После ответа бот пришлёт отзыв покупателя и ваш текст. Нажмите «Написать свой ответ», чтобы подготовить замену, проверить её и отправить в Uzum. Изменение доступно, пока Uzum разрешает редактировать ответ.": "After replying, the bot sends the customer review and your answer. Tap “Write my reply” to draft a replacement, preview it and send it to Uzum. Editing is available while Uzum allows changes to the reply.",
+  "Подключите Telegram и включите уведомления «Отзывы и ответы магазина» в настройках.": "Connect Telegram and enable “Reviews and shop replies” notifications in Settings.",
+  "Отзывы и ответы магазина": "Reviews and shop replies",
+  "Открыть настройки": "Open Settings",
+  "Сначала сохраните ответы и правила, затем включите автоответы. Сохранение ставит автоответы на паузу. Другие оценки остаются для ручного ответа.": "Save your replies and rules, then turn on auto-replies. Saving pauses auto-replies. Other ratings stay available for manual replies.",
+  "Сохранить ответы и правила": "Save replies and rules",
+  "Ответы и правила сохранены. Можно включить автоответы.": "Replies and rules saved. You can now turn on auto-replies.",
+  "Заполните тексты ответов, до 3000 символов каждый.": "Enter each reply, up to 3000 characters."
 }

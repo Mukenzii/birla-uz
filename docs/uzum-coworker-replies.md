@@ -11,8 +11,16 @@ An existing owner account with shop/review access can connect directly using its
 1. Register the separate phone number in Uzum Seller and set its password. Sign into that account once in Uzum to complete any required account steps.
 2. From the main seller account, open **Сотрудники → Добавить сотрудника**. Add that number to the required shops with permission to read reviews and create replies. Birla checks the actual `PRODUCT_REVIEW_READ` and `PRODUCT_REVIEW_CREATE` permissions; it does not assume a role name grants them.
 3. Sign into Birla as the workspace owner. Connect the account email or phone number and its Uzum Seller password under **Reviews → Auto-replies**. Password is used for login only; access/refresh tokens are encrypted with Birla's existing Fernet key. Neither token is sent back to the browser. Do not put passwords in chat.
-4. Select the shops already connected to this Birla workspace. Choose the ratings and Russian or Uzbek template language. Save rules.
-5. Review the texts under **Templates**, then enable **Automatic replies**. Default rating selection is 4–5; other reviews remain for manual replies. The switch immediately saves. Saving new rules pauses automation until you enable it again.
+4. Select the shops already connected to this Birla workspace. Choose the ratings and Russian or Uzbek template language. Paste your texts into **Reply to 5-star reviews** and **Reply to 4-star reviews** directly under Auto-replies. Fields for lower ratings appear if selected. The separate Templates tab shares the same stored texts.
+5. Press **Save replies and rules**, then enable **Automatic replies**. Saving alone never publishes a reply. Default rating selection is 4–5; other reviews remain for manual replies. The switch immediately saves. Saving new rules pauses automation until you enable it again.
+
+## Telegram receipts and replacement replies
+
+Enable **Send reviews and replies to Telegram** in Auto-replies, and connect Telegram in Settings. The chat's master notifications switch and **Reviews and shop replies** must be enabled. Quiet hours are respected. Receipts go only to current owners/editors in linked private chats, with the store name, product, rating, full customer review, exact submitted reply and its publication/moderation status. Long messages are split to fit Telegram.
+
+After a verified Uzum submission, a durable outbox delivers the receipt on the next worker pass (normally within a minute). Telegram failure retries notification delivery independently; it never reposts a marketplace reply. A transport timeout can produce a duplicate receipt, but its actions still reference the same review and draft.
+
+Tap **Написать свой ответ**, reply to the bot's prompt, review the preview, then tap **Отправить в Uzum**. Text entry alone never publishes. Cancel leaves the existing reply unchanged. Drafts expire after one hour. Each confirmation rechecks chat/workspace membership, selected shop, Uzum update permission, the reply's `editable` flag and whether its text has changed since the receipt. If Uzum disallows an edit, the bot explains this and links to the seller cabinet. Confirmation is single use; unknown marketplace outcomes are never automatically retried.
 
 Birla checks every five minutes while its backend is running (`BIRLA_SCHEDULER=1`). Only reviews created after the latest enable action qualify; older reviews and reviews received while paused remain manual. Refresh reviews never sends. Disconnect deletes saved session tokens and stops sending while keeping the review history. Direct replies made in Uzum are checked before sending from Birla.
 
@@ -32,6 +40,7 @@ Base: `https://api-seller.uzum.uz/api`.
 - POST `/seller/product-reviews?page=0&size=20`: read request with `{shopIds, filter: 'ALL'}`; response `payload` array.
 - GET `/seller/product-reviews/review/{id}`: current review and reply.
 - POST `/seller/product-reviews/reply/create`: `[{reviewId, content}]`.
+- POST `/seller/product-reviews/reply/edit`: `{replyId, content}`. Confirmed in `chunk-5770edb8.1.43.36.712de035.js` on 2026-12-15; UI gates on `PRODUCT_REVIEW_UPDATE` and `reply.editable`.
 
 These are internal seller-cabinet endpoints, not a promised public API. If Uzum changes the contract or revokes permission, Birla pauses and shows an error. There is no CAPTCHA, OTP or account-security bypass; complete those account steps in Uzum, then reconnect.
 
@@ -39,9 +48,9 @@ These are internal seller-cabinet endpoints, not a promised public API. If Uzum 
 
 Tenant-owned queue keyed by `(tenant_id, review_id)`. Claim is committed before POST. All connection/settings/sending operations serialize per workspace within the single backend process. A process restart or uncertain POST does not lead to a blind retry. Each send checks permissions, shop, current reply and saved rules. A read after sending distinguishes confirmed publication from moderation; ambiguous delivery is marked for checking and pauses automation. The worker processes at most 20 replies per pass, scanning at most 1,000 reviews; the inbox shows the latest 300 stored reviews. No AI-generated text is sent: this version uses the exact saved rating templates and the explicitly chosen language.
 
-## Verification and remaining live check
+## Verification and remaining live check (2026-12-15)
 
-- 284 tests passed, including 13 new tests for encryption, tenant/role boundaries, token refresh, scope changes, new-review cutoff, selected ratings, duplicate prevention, manual sending and unknown outcomes.
-- Frontend TypeScript/build and UI-kit token audit passed.
-- Browser tested connection → shop selection → save → enable → refresh → manual reply → published status in an isolated workspace with a fake Uzum adapter. At 320px there was no horizontal overflow.
-- **Live coworker login and live review delivery remain unverified until the user connects their new account. No real buyer review was answered during development.**
+- 307 tests passed, including saved exact templates, notification delivery/retry, private-chat and tenant boundaries, preview/confirm/cancel, expired/replayed actions, revoked permissions, stale/non-editable replies and ambiguous edit outcomes.
+- Frontend TypeScript/build passed. The changed reply screen uses existing UI-kit primitives; the full UI audit reports pre-existing violations in the product-editor/gallery files pulled from GitHub.
+- Browser tested the two Uzbek text fields, save, reload and persistence in an isolated workspace with a fake Uzum adapter. At 320px there was no horizontal overflow.
+- **No real buyer review was posted or edited during development. Live Uzum editing and real Telegram receipt delivery still need the user's first enabled review cycle.**
