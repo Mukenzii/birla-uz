@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 — 2026-12-16
+
+- Forecast stores separately. With at least 56 days of history, near-term revenue uses forecast units and the store’s unit-weighted 28-day price. Shorter histories retain the baseline.
+- Reconcile store forecasts to the validated portfolio weekly/monthly totals; store views add up exactly after rounding. New-store long-range shares use observed sales, avoiding extrapolation from launch-day spikes.
+- Added a read-only forecast audit CLI with rolling daily, weekly and monthly comparisons, a recent-period check, per-store results and explicit sparse-history limits.
+- The real-data audit passed before deployment. Historical saved forecasts are preserved. Updated in-page method and short-history explanation using existing UI-kit components.
+- See [forecast methodology](docs/forecast-method.md) for model, evaluation and reconciliation details.
+
 ## 0.2.1 — 2026-12-16
 
 - Forecast now responds to the latest completed day, week and month with a weekday pattern; short-term changes fade over the first week. Added chronological error evaluation and empirical uncertainty bands.

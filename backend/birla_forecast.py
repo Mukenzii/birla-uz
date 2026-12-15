@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from .analytics import stamp, today
 from .birla_ops import _check, _load, _n, resolver
 from .db import DATA, db
-from . import images, forecast_history, forecast_model
+from . import images, forecast_history, forecast_model, store_forecast
 from .security import current
 from .birla_tools import selected_store
 
@@ -78,8 +78,10 @@ def forecast_data(tenant, store=""):
     end = today()
     start = end - timedelta(days=HISTORY_DAYS)
     last = (end - timedelta(days=1)).isoformat()  # today is still running, so it is drawn but not learnt from
-    rows, names = _load(tenant, ["order", "product"], store, start.isoformat())
-    orders, products = rows["order"], rows["product"]
+    rows, names = _load(tenant, ["order", "product"], "", start.isoformat())
+    all_orders = rows["order"]
+    orders = [o for o in all_orders if not store or o.get("store_id") == store]
+    products = [p for p in rows["product"] if not store or p.get("store_id") == store]
     # Never teach the model invented zero days before this store's first order.
     first_order = min((o.get("day") for o in orders if o.get("day")), default=end.isoformat())
     history_start = max(start.isoformat(), first_order)
@@ -88,23 +90,38 @@ def forecast_data(tenant, store=""):
     with db() as c:
         successes = [r[0] for r in c.execute(
             "SELECT c.last_success FROM stores s JOIN connections c ON c.id=s.connection_id AND c.tenant_id=s.tenant_id "
-            "WHERE s.tenant_id=? AND (?='' OR s.id=?)", (tenant, store, store))]
+            "WHERE s.tenant_id=?", (tenant,))]
     if successes:
         completed = min((s or "")[:10] for s in successes)
         last = min(last, (date.fromisoformat(completed)-timedelta(days=1)).isoformat()) if completed else ""
     learn = [r for r in daily if r["day"] <= last]
     ready = len(learn) >= 14 and any(r["units"] for r in learn)
     first = date.fromisoformat(last) + timedelta(days=1) if learn else end
-    offset = (end-first).days + 1
-    amount, trend = project([r["amount"] for r in learn], HORIZON + offset, first=first)
-    units, _ = project([r["units"] for r in learn], HORIZON + offset, first=first)
-    amount, units = amount[offset:], units[offset:]
-    for a, u in zip(amount, units):
-        a["units"] = u["value"]
-    quality = forecast_model.evaluate([r["amount"] for r in learn], first, horizon=2)
-    quality["units_wape"] = forecast_model.evaluate([r["units"] for r in learn], first, horizon=2)["wape"]
-    quality.update({"model": forecast_model.MODEL_VERSION, "trained_through": last if learn else None,
-                    "history_days": len(learn), "stale": bool(learn and last < (end-timedelta(days=1)).isoformat())})
+    # All views share the same portfolio and cutoff so selected stores add up
+    # exactly to the all-store forecast, including after integer rounding.
+    portfolio_start = max(start.isoformat(), min((o.get("day") for o in all_orders if o.get("day")), default=end.isoformat()))
+    portfolio_daily = _daily(all_orders, portfolio_start, last) if last and portfolio_start <= last else []
+    grouped = defaultdict(list)
+    for order in all_orders:
+        grouped[order.get("store_id", "")].append(order)
+    amounts, quantities = {}, {}
+    for sid in sorted(set(names) | set(grouped)):
+        source = grouped[sid]
+        first_known = min((o.get("day") for o in source if o.get("day")), default=end.isoformat())
+        days = _daily(source, portfolio_start, last) if portfolio_daily else []
+        amounts[sid] = [r["amount"] if r["day"] >= first_known else None for r in days]
+        quantities[sid] = [r["units"] if r["day"] >= first_known else None for r in days]
+    portfolio_first = date.fromisoformat(last)+timedelta(days=1) if portfolio_daily else end
+    amount, checks = store_forecast.forecast(amounts, quantities, portfolio_first, store, lead=(end-portfolio_first).days+2)
+    trend = forecast_model.legacy_values([r["amount"] for r in learn], 1, first)[1]
+    trend = round(trend,3) if trend is not None else None
+    quality = {**checks["1"], "horizon": 2, "periods": checks}
+    scoped = [store] if store else list(amounts)
+    quality.update({"model": store_forecast.MODEL_VERSION, "trained_through": last if learn else None,
+                    "history_days": len(learn), "stale": bool(learn and last < (end-timedelta(days=1)).isoformat()),
+                    "stores": [{"id":sid, "name":names.get(sid,sid), "history_days":len(store_forecast.observed(quantities.get(sid, []))),
+                                "method": "quantity_price" if len(store_forecast.observed(quantities.get(sid, []))) >= store_forecast.MATURE_DAYS else "short_history"}
+                               for sid in scoped]})
     def reference(window):
         points = learn[-window:]
         return {"days": len(points), "units": sum(r["units"] for r in points), "amount": sum(r["amount"] for r in points)}
@@ -326,7 +343,7 @@ def _saved(tenant, store):
     with db() as c:
         row = c.execute("SELECT at,payload FROM birla_ai_advice WHERE tenant_id=? AND store=?", (tenant, store)).fetchone()
     saved = {"at": row[0], **json.loads(row[1])} if row else None
-    return saved if saved and saved.get("forecast_model") == forecast_model.MODEL_VERSION and saved.get("advice_version") == AI_CONTEXT_VERSION else None
+    return saved if saved and saved.get("forecast_model") == store_forecast.MODEL_VERSION and saved.get("advice_version") == AI_CONTEXT_VERSION else None
 
 
 def _localized(saved, lang):
@@ -351,7 +368,7 @@ def generate(tenant, store="", fresh=False):
         data = forecast_data(tenant, store)
         if not data["ready"]:
             raise HTTPException(409, "Недостаточно данных для совета.")
-        record = {"items": ask_ai(data), "generated_at": stamp(), "model": AI_MODEL, "forecast_model": forecast_model.MODEL_VERSION, "advice_version": AI_CONTEXT_VERSION}
+        record = {"items": ask_ai(data), "generated_at": stamp(), "model": AI_MODEL, "forecast_model": store_forecast.MODEL_VERSION, "advice_version": AI_CONTEXT_VERSION}
         with db() as c:
             c.execute("INSERT OR REPLACE INTO birla_ai_advice VALUES(?,?,?,?)", (tenant, store, time.time(), json.dumps(record)))
         return {"at": time.time(), **record}

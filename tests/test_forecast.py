@@ -117,7 +117,7 @@ def test_old_or_missing_advice_is_prepared_in_the_background(client, monkeypatch
     with db() as c:
         c.execute("INSERT OR REPLACE INTO birla_ai_advice VALUES(?,?,?,?)", (t, "", time.time() - bf.AI_TTL - 1, json.dumps(
             {"items": [{"ru": {"title": "Старый", "text": "т"}, "en": {"title": "Old", "text": "t"}, "tone": "neutral"}],
-             "generated_at": "2026-12-10T08:00:00+05:00", "model": bf.AI_MODEL, "forecast_model": bf.forecast_model.MODEL_VERSION, "advice_version": bf.AI_CONTEXT_VERSION})))
+             "generated_at": "2026-12-10T08:00:00+05:00", "model": bf.AI_MODEL, "forecast_model": bf.store_forecast.MODEL_VERSION, "advice_version": bf.AI_CONTEXT_VERSION})))
     old = client.get("/api/birla/forecast?lang=en").json()["ai"]["result"]
     assert old["items"][0]["title"] == "Old" and len(calls) == 2         # the old one is shown while a new one is made
     with db() as c:

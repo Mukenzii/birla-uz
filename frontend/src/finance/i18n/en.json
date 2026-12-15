@@ -2052,9 +2052,10 @@
   "На чём основан прогноз": "What the forecast uses",
   "Последний полный день": "Latest complete day",
   "Последние 30 дней": "Last 30 days",
-  "Данные по {0} · {1} дней истории. Последний полный день, неделя, месяц и день недели влияют на прогноз.": "Data through {0} · {1} days of history. The latest complete day, week, month and weekday pattern inform the forecast.",
   "Месячный итог пока включает только доступные дни.": "The monthly total includes only the available days so far.",
   "Данные устарели. Синхронизируйте магазины в настройках, чтобы уточнить прогноз.": "Data is out of date. Sync stores in Settings to update the forecast.",
   "Пока мало истории для проверки точности. Диапазон показывает неопределённость прогноза.": "There is not enough history to evaluate accuracy yet. The range shows forecast uncertainty.",
-  "Проверка прогноза на завтра: ошибка суммы {0}%, количества {1}% за {2} дней. Меньше — лучше. Проверка по текущей истории не гарантирует будущие продажи.": "Tomorrow forecast check: order-value error {0}%, unit error {1}% over {2} days. Lower is better. Testing current historical data does not guarantee future sales."
+  "Проверка прогноза на завтра: ошибка суммы {0}%, количества {1}% за {2} дней. Меньше — лучше. Проверка по текущей истории не гарантирует будущие продажи.": "Tomorrow forecast check: order-value error {0}%, unit error {1}% over {2} days. Lower is better. Testing current historical data does not guarantee future sales.",
+  "Данные по {0} · {1} дней истории. Каждый магазин рассчитывается отдельно: количество заказов и его средняя цена. Итоги согласованы с недельным и месячным прогнозом.": "Data through {0} · {1} days of history. Each store is forecast separately using order quantities and its average price. Totals are reconciled with weekly and monthly forecasts.",
+  "Магазинов с короткой историей: {0}. Для них сохранён базовый расчёт; точность пока ниже.": "Stores with short histories: {0}. They retain the baseline calculation; accuracy is lower for now."
 }

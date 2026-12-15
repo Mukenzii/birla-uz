@@ -1,6 +1,6 @@
 # Birla
 
-Current release: **0.2.1**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
+Current release: **0.2.2**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
 
 Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plus a public-market collector that observes Uzum shop and product pages over time. FastAPI + SQLite backend, React + shadcn/Radix + Recharts frontend, Uzbek UI. Separate from FalaqSync: its own code, database and accounts.
 

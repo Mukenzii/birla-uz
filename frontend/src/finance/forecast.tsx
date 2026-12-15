@@ -27,7 +27,7 @@ type Forecast = {
   generated_at: string;
   comparison: ForecastComparisonData;
   ready: boolean;
-  quality: { days: number; wape: number | null; baseline_wape: number | null; units_wape: number | null; trained_through: string | null; history_days: number; stale: boolean };
+  quality: { days: number; wape: number | null; baseline_wape: number | null; units_wape: number | null; trained_through: string | null; history_days: number; stale: boolean; stores: { id: string; name: string; history_days: number; method: string }[] };
   reference: Record<"day" | "week" | "month", { days: number; units: number; amount: number }>;
 
   history: Day[];
@@ -158,7 +158,8 @@ export default function ForecastPage() {
                 <span>{formatMessage("{0} сум", money(data.reference[period].amount))}</span>
               </div>)}
             </div>
-            <p className="fc-muted">{formatMessage("Данные по {0} · {1} дней истории. Последний полный день, неделя, месяц и день недели влияют на прогноз.", data.quality.trained_through ? shortDate(data.quality.trained_through) : "—", data.quality.history_days)}</p>
+            <p className="fc-muted">{formatMessage("Данные по {0} · {1} дней истории. Каждый магазин рассчитывается отдельно: количество заказов и его средняя цена. Итоги согласованы с недельным и месячным прогнозом.", data.quality.trained_through ? shortDate(data.quality.trained_through) : "—", data.quality.history_days)}</p>
+            {data.quality.stores.some(s => s.method === "short_history") && <p className="fc-muted">{formatMessage("Магазинов с короткой историей: {0}. Для них сохранён базовый расчёт; точность пока ниже.", data.quality.stores.filter(s => s.method === "short_history").length)}</p>}
             {data.quality.history_days < 30 && <p className="fc-muted">{translate("Месячный итог пока включает только доступные дни.")}</p>}
             {data.quality.stale && <p className="fc-error">{translate("Данные устарели. Синхронизируйте магазины в настройках, чтобы уточнить прогноз.")}</p>}
             <p className="fc-muted">{data.quality.days >= 7 && data.quality.wape !== null
