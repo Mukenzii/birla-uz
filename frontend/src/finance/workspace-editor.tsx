@@ -1,3 +1,4 @@
+import { Select } from "./ui/select";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, Card, Field, Heading } from "./ui/primitives";
@@ -101,21 +102,17 @@ export default function WorkspaceEditor({
               }
             />
           </div>
-          <label className="tool-field">
-            {t("Статус")}
-            <select
-              className="ui-input"
+          <div className="tool-field">
+            <span>{t("Статус")}</span>
+            <Select
+              label={t("Статус")}
+              className="work-select"
               disabled={readOnly}
               value={value.status}
-              onChange={(e) => setValue({ ...value, status: e.target.value })}
-            >
-              {Object.entries(statuses).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {t(v)}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={Object.entries(statuses).map(([value, label]) => ({ value, label: t(label) }))}
+              onChange={(status) => setValue({ ...value, status })}
+            />
+          </div>
           <div className="tool-fields">
             {config[value.kind].fields.map((f) => (
               <Field

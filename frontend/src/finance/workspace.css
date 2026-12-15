@@ -14,10 +14,15 @@
     max-width: 100%;
   }
 }
-.work-select {
-  max-width: 100%;
+.tool-page .store-trigger.work-select {
   width: auto;
   min-width: 0;
+  max-width: min(100%, 22rem);
+  height: var(--control-lg);
+}
+.tool-field .store-trigger.work-select {
+  width: 100%;
+  max-width: 100%;
 }
 .work-list {
   display: grid;
@@ -72,9 +77,6 @@
   padding: var(--space-12);
   border-left: 3px solid var(--color-brand);
 }
-.tool-page .tool-toolbar select {
-  max-width: 100%;
-}
 @media (max-width: 560px) {
   .work-row {
     grid-template-columns: minmax(0, 1fr);
@@ -85,8 +87,13 @@
   .work-actions {
     max-width: none;
   }
-  .work-select {
+  form.tool-toolbar:has(.work-select) > input.ui-input {
+    flex: 1 1 0;
+  }
+  .tool-toolbar .store-trigger.work-select {
     width: 100%;
+    flex-basis: 100%;
+    max-width: 100%;
   }
 }
 
@@ -102,11 +109,8 @@
 .tool-toolbar:has(.work-month) > input.ui-input {
   flex-basis: 12rem;
 }
-.tool-toolbar > select.work-select {
-  flex: 0 1 auto;
-}
 @media (max-width: 560px) {
-  .tool-toolbar:has(.work-month) > :is(.work-month, .ui-button, input.ui-input) {
+  div.tool-toolbar:has(.work-select) > :is(.work-month, .ui-button, input.ui-input) {
     width: 100%;
     flex-basis: 100%;
     max-width: none;

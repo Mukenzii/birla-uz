@@ -1,3 +1,4 @@
+import { Select } from "./ui/select";
 import { formatMessage as uiMessage } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Checkbox } from "./ui/checkbox";
@@ -160,23 +161,21 @@ export default function GrowthReport({
             />
             <Button type="submit">{t("Найти")}</Button>
             {market && (
-              <select
-                aria-label={uiText("Категория")}
-                className="ui-input work-select"
+              <Select
+                label={t("Категория")}
+                className="work-select"
                 value={category}
-                onChange={(e) => {
-                  onCategoryChange?.(e.target.value);
+                displayValue={category}
+                options={[
+                  { value: "", label: t("Все категории") },
+                  ...(state.data?.categories ?? []).filter(Boolean).map((value) => ({ value, label: value })),
+                ]}
+                onChange={(next) => {
+                  onCategoryChange?.(next);
                   setSelected([]);
                   setPage(0);
                 }}
-              >
-                <option value="">{t("Все категории")}</option>
-                {state.data?.categories?.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              />
             )}
           </form>
         ) : null}

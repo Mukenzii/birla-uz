@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 — 2026-12-16
+
+- Use the shared Birla dropdown for research categories, workspace status filters and editors, and Telegram report language. Aligned toolbar controls and protected chevron spacing on narrow screens.
+
 ## 0.1.3 — 2026-12-16
 
 - Replaced the download arrow with a shopping cart for Purchasing and supplies in the navigation.
