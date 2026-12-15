@@ -36,14 +36,34 @@ def session_for(tenant, row):
     except Exception:
         raise seller.SellerError('Подключите сотрудника заново: сохранённая сессия недоступна.', auth=True) from None
     if session['expires'] < time.time() + 120:
-        session = seller.refresh(session)
-        with db() as c:
-            c.execute('UPDATE uzum_employee SET secret=? WHERE tenant_id=?', (cipher().encrypt(json.dumps(session).encode()).decode(), tenant))
+        refresh_session(tenant, session)
     return session
 
 
+def refresh_session(tenant, session):
+    renewed = dict(seller.refresh(session))
+    with db() as c:
+        changed = c.execute('UPDATE uzum_employee SET secret=? WHERE tenant_id=?',
+                            (cipher().encrypt(json.dumps(renewed).encode()).decode(), tenant)).rowcount
+    if not changed:
+        raise seller.SellerError('Аккаунт Uzum отключён. Подключите его заново.', auth=True)
+    session.clear()
+    session.update(renewed)
+
+
+def read_with_refresh(tenant, session, read, *args, **kwargs):
+    """An access token can expire before its advertised lifetime. Retry reads once only."""
+    try:
+        return read(session, *args, **kwargs)
+    except seller.SellerError as error:
+        if not error.auth:
+            raise
+        refresh_session(tenant, session)
+        return read(session, *args, **kwargs)
+
+
 def check_scope(tenant, session, selected):
-    identity = seller.identity(session)
+    identity = read_with_refresh(tenant, session, seller.identity)
     rights = identity['permissions']
     allowed = {str(x) for x in rights.get('PRODUCT_REVIEW_READ', [])} & {str(x) for x in rights.get('PRODUCT_REVIEW_CREATE', [])}
     with db() as c:
@@ -108,10 +128,14 @@ def connect(a: Credentials, u=Depends(current)):
                 raise HTTPException(422, 'Нет общих магазинов с правами на отзывы. Подключите магазин в Birla и выдайте сотруднику права на чтение и ответы.')
             secret = cipher().encrypt(json.dumps(session).encode()).decode()
             with db() as c:
+                old = c.execute('SELECT selected FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
+                eligible = {s['id'] for s in shops}
+                selected = [s for s in json.loads(old['selected']) if s in eligible] if old else []
                 c.execute('''INSERT INTO uzum_employee(tenant_id,secret,phone,shops) VALUES(?,?,?,?)
                     ON CONFLICT(tenant_id) DO UPDATE SET secret=excluded.secret,phone=excluded.phone,
-                    shops=excluded.shops,selected='[]',enabled=0,error='',since=0''',
+                    shops=excluded.shops,enabled=0,error='',since=0''',
                     (u['tenant_id'], secret, masked_login, json.dumps(shops)))
+                c.execute('UPDATE uzum_employee SET selected=? WHERE tenant_id=?', (json.dumps(selected), u['tenant_id']))
                 log(c, u['tenant_id'], u['email'], 'review.employee.connected')
         except seller.SellerError as e:
             raise HTTPException(400, str(e)) from None
@@ -176,7 +200,7 @@ def toggle(a: Toggle, u=Depends(current)):
                 selected = json.loads(row['selected'])
                 check_scope(u['tenant_id'], session, selected)
                 # Check the real review contract before enabling. No publishing here.
-                seller.reviews(session, selected)
+                read_with_refresh(u['tenant_id'], session, seller.reviews, selected)
             except seller.SellerError as e:
                 fail(u['tenant_id'], e)
                 raise HTTPException(400, str(e)) from None
@@ -226,14 +250,14 @@ def send_one(tenant, rid, answer, automatic=False, replace_answer=None):
         raise HTTPException(404, 'Отзыв недоступен.')
     if automatic and (not row['enabled'] or item['created'] < row['since'] or item['rating'] not in json.loads(row['ratings'])):
         return
-    detail = seller.review(session, rid)
+    detail = read_with_refresh(tenant, session, seller.review, rid)
     if str((detail.get('shop') or {}).get('id')) != item['shop']:
         raise seller.SellerError('Магазин отзыва не совпадает. Отправка отменена.')
     if automatic and detail.get('rating') not in json.loads(row['ratings']):
         return
     existing = detail.get('reply') or {}
     if replace_answer is not None:
-        rights = seller.identity(session)['permissions']
+        rights = read_with_refresh(tenant, session, seller.identity)['permissions']
         if item['shop'] not in {str(x) for x in rights.get('PRODUCT_REVIEW_UPDATE', [])}:
             raise HTTPException(403, 'У аккаунта Uzum нет права изменять ответы.')
         if not existing.get('editable') or not existing.get('replyId'):
@@ -255,7 +279,7 @@ def send_one(tenant, rid, answer, automatic=False, replace_answer=None):
         else:
             seller.reply(session, rid, answer)
         # A 2xx can still mean moderation. Verify the remote reply before claiming success.
-        verified = seller.review(session, rid)
+        verified = read_with_refresh(tenant, session, seller.review, rid)
         remote_reply = verified.get('reply') or {}
         if not remote_reply or remote_reply.get('content') != answer:
             raise seller.SellerError('Ответ отправлен, но результат ещё не подтверждён. Проверьте отзыв в Uzum; повторной отправки не будет.')
@@ -283,7 +307,7 @@ def sync(tenant, automatic=False):
         ids = []
         # Bounded pagination. Persisted review IDs prevent duplicates across pages and restarts.
         for page in range(50):
-            items = seller.reviews(session, selected, page)
+            items = read_with_refresh(tenant, session, seller.reviews, selected, page)
             ids.extend(ingest(tenant, item, selected) for item in items)
             if len(items) < 20:
                 break

@@ -12,7 +12,7 @@ An existing owner account with shop/review access can connect directly using its
 2. From the main seller account, open **Сотрудники → Добавить сотрудника**. Add that number to the required shops with permission to read reviews and create replies. Birla checks the actual `PRODUCT_REVIEW_READ` and `PRODUCT_REVIEW_CREATE` permissions; it does not assume a role name grants them.
 3. Sign into Birla as the workspace owner. Connect the account email or phone number and its Uzum Seller password under **Reviews → Auto-replies**. Password is used for login only; access/refresh tokens are encrypted with Birla's existing Fernet key. Neither token is sent back to the browser. Do not put passwords in chat.
 4. Select the shops already connected to this Birla workspace. Choose the ratings and Russian or Uzbek template language. Paste your texts into **Reply to 5-star reviews** and **Reply to 4-star reviews** directly under Auto-replies. Fields for lower ratings appear if selected. The separate Templates tab shares the same stored texts.
-5. Press **Save replies and rules**, then enable **Automatic replies**. Saving alone never publishes a reply. Default rating selection is 4–5; other reviews remain for manual replies. The switch immediately saves. Saving new rules pauses automation until you enable it again.
+5. Turn on **Automatic replies**: the switch saves any pending store, rating and template changes before enabling. **Save replies and rules** separately saves without enabling and pauses active automation. Saving alone never publishes a reply. Default rating selection is 4–5; other reviews remain for manual replies. Reconnecting retains selected shops that still have permission, while leaving automation paused until enabled.
 
 ## Telegram receipts and replacement replies
 
@@ -49,6 +49,8 @@ These are internal seller-cabinet endpoints, not a promised public API. If Uzum 
 ## Delivery behavior
 
 Tenant-owned queue keyed by `(tenant_id, review_id)`. Claim is committed before POST. All connection/settings/sending operations serialize per workspace within the single backend process. A process restart or uncertain POST does not lead to a blind retry. Each send checks permissions, shop, current reply and saved rules. A read after sending distinguishes confirmed publication from moderation; ambiguous delivery is marked for checking and pauses automation. The worker processes at most 20 replies per pass, scanning at most 1,000 reviews; the inbox shows the latest 300 stored reviews. No AI-generated text is sent: this version uses the exact saved rating templates and the explicitly chosen language.
+
+If a read or permission check rejects the access token before its advertised expiry, Birla refreshes and persists the session, then retries that read once. A rejected create/edit POST is never retried. A persistent authorization failure still pauses automation and explains that the account must reconnect.
 
 ## Verification and remaining live check (2026-12-15)
 

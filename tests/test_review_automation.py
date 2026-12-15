@@ -162,6 +162,63 @@ def test_refresh_tokens_persist_before_use(client,owner,remote,monkeypatch):
     assert json.loads(cipher().decrypt(r[0].encode()))==refreshed
 
 
+@pytest.mark.parametrize('failing_read',['identity','reviews','review'])
+def test_recover_early_session_expiry_without_reposting(client,owner,remote,monkeypatch,failing_read):
+    tenant=setup(client,owner)
+    remote.items=[item()]
+    auto.sync(tenant)
+    original=getattr(seller,failing_read)
+    refreshed={'access':'fresh','refresh':'rotated','expires':time.time()+3600}
+    refreshes=[]
+    monkeypatch.setattr(seller,'refresh',lambda session:(refreshes.append(session['access']) or refreshed))
+    def stale(session,*args,**kwargs):
+        if session['access']!='fresh':raise seller.SellerError('Expired early',auth=True)
+        return original(session,*args,**kwargs)
+    monkeypatch.setattr(seller,failing_read,stale)
+    if failing_read=='review':
+        result=client.post(URL+'/reviews/10/reply',json={'text':'Only once'})
+        assert remote.sent==[('10','Only once')]
+    else:
+        result=client.post(URL+'/enabled',json={'enabled':True})
+        assert result.json()['enabled'] and not remote.sent
+    assert result.status_code==200,result.text
+    assert refreshes==['test-access']
+    with db() as c:
+        persisted=json.loads(cipher().decrypt(c.execute('SELECT secret FROM uzum_employee').fetchone()[0].encode()))
+    assert persisted['access']=='fresh'
+
+
+def test_persistent_auth_error_refreshes_once_and_pauses(client,owner,remote,monkeypatch):
+    setup(client,owner);calls=[]
+    def invalid(session):raise seller.SellerError('Still invalid',auth=True)
+    monkeypatch.setattr(seller,'identity',invalid)
+    monkeypatch.setattr(seller,'refresh',lambda session:(calls.append(1) or dict(remote.access)))
+    assert client.post(URL+'/enabled',json={'enabled':True}).status_code==400
+    assert calls==[1] and not client.get(URL).json()['enabled'] and not remote.sent
+
+
+def test_unauthorized_post_is_never_retried(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner);remote.items=[item()];auto.sync(tenant)
+    posts=[];refreshes=[]
+    def invalid(*args):posts.append(1);raise seller.SellerError('Expired during write',auth=True)
+    monkeypatch.setattr(seller,'reply',invalid)
+    monkeypatch.setattr(seller,'refresh',lambda session:(refreshes.append(1) or dict(remote.access)))
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Once'}).status_code==400
+    assert posts==[1] and not refreshes
+    assert client.get(URL+'/reviews').json()[0]['state']=='uncertain'
+
+
+def test_reconnect_keeps_eligible_selected_shops(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner)
+    result=client.post(URL+'/connect',json={'login':'owner@example.test','password':'pass'})
+    assert result.json()['selected']==['1'] and not result.json()['enabled']
+    with db() as c:
+        c.execute("INSERT INTO stores VALUES('2',?,NULL,'Second')",(tenant,))
+    monkeypatch.setattr(seller,'eligible_shops',lambda s,i:[{'id':'2','name':'Second'}])
+    result=client.post(URL+'/connect',json={'login':'owner@example.test','password':'pass'})
+    assert result.json()['selected']==[]
+
+
 def test_wrong_shop_and_unknown_date_do_not_send(client,owner,remote):
     tenant=setup(client,owner);client.post(URL+'/enabled',json={'enabled':True})
     remote.items=[item()];remote.items[0]['dateCreated']=None

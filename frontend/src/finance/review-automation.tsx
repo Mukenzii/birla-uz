@@ -48,6 +48,8 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
   const dirty=JSON.stringify(selected)!==JSON.stringify(saved?.selected||[])||JSON.stringify(ratings)!==JSON.stringify(saved?.ratings||[4,5])||language!==(saved?.language||'ru')||JSON.stringify(templates)!==JSON.stringify(saved?.templates||null)||notify!==(saved?.telegram_notify??true);
   const templateKeys=['5','4',...(ratings.includes(3)?['3']:[]),...(ratings.some(r=>r<3)?['low']:[])];
   const templateLabels:Record<string,string>={'5':'Ответ на 5 звёзд','4':'Ответ на 4 звезды','3':'Ответ на 3 звезды',low:'Ответ на 1–2 звезды'};
+  const ready=!!templates&&selected.length>0&&ratings.length>0&&ratings.every(r=>!!templates[language][r>=3?String(r):'low']?.trim());
+  async function saveRules(){await api(`${endpoint}/settings`,{method:'PUT',body:{selected,ratings,language,templates,telegram_notify:notify}});}
   async function act(fn:()=>Promise<void>){setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Ошибка');}finally{setBusy(false);}}
   function refresh(){connection.reload();inbox.reload();}
   useEffect(()=>{const timer=window.setInterval(refresh,30000);return()=>window.clearInterval(timer);},[]);
@@ -72,7 +74,8 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
     </Card>
     {error&&<p role="alert">{t(error)}</p>}{message&&<p role="status">{t(message)}</p>}
     {saved?.connected&&<>
-      <Card><div className="heading-row"><Heading level={2}>{t('Автоматические ответы')}</Heading><Switch label={t('Автоматические ответы')} checked={!!saved.enabled} disabled={!owner||busy||(!saved.enabled&&(dirty||!selected.length))} onChange={enabled=>act(async()=>{await api(`${endpoint}/enabled`,{method:'POST',body:{enabled}});setMessage(enabled?'Автоответы включены для новых отзывов.':'Автоответы приостановлены.');refresh();})}/></div>
+      <Card><div className="heading-row"><Heading level={2}>{t('Автоматические ответы')}</Heading><Switch label={t('Автоматические ответы')} checked={!!saved.enabled} disabled={!owner||busy||(!saved.enabled&&!ready)} onChange={enabled=>act(async()=>{try{if(enabled&&dirty)await saveRules();await api(`${endpoint}/enabled`,{method:'POST',body:{enabled}});setMessage(enabled?'Автоответы включены для новых отзывов.':'Автоответы приостановлены.');}finally{refresh();}})}/></div>
+        {!saved.enabled&&<p role="status">{t(!selected.length?'Выберите хотя бы один магазин.':!ratings.length?'Выберите хотя бы одну оценку.':!ready?'Заполните ответы для выбранных оценок.':dirty?'При включении сохранятся выбранные магазины, оценки и тексты ответов.':'Всё готово. Включите автоответы переключателем выше.')}</p>}
         <p>{t('Birla проверяет отзывы каждые 5 минут и отвечает по вашим шаблонам. Автоматически обрабатываются только отзывы, оставленные после включения.')}</p>
         {saved.error&&<p role="alert">{t(saved.error)}</p>}
         <div className="ui-card-grid">
@@ -88,8 +91,8 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         <p className="tool-muted">{t('После ответа бот пришлёт отзыв покупателя и ваш текст. Нажмите «Написать свой ответ», чтобы подготовить замену, проверить её и отправить в Uzum. Изменение доступно, пока Uzum разрешает редактировать ответ.')}</p>
         {notify&&!saved.telegram_ready&&<p role="status">{t('Подключите Telegram и включите уведомления «Отзывы и ответы магазина» в настройках.')} <a href="/settings">{t('Открыть настройки')}</a></p>}
         {notify&&saved.telegram_ready&&<Badge tone="success">{t('Telegram подключён')}</Badge>}
-        <p className="tool-muted">{t('Сначала сохраните ответы и правила, затем включите автоответы. Сохранение ставит автоответы на паузу. Другие оценки остаются для ручного ответа.')}</p>
-        <Button variant="primary" loading={busy} disabled={!owner||!dirty} onClick={()=>act(async()=>{await api(`${endpoint}/settings`,{method:'PUT',body:{selected,ratings,language,templates,telegram_notify:notify}});setMessage('Ответы и правила сохранены. Можно включить автоответы.');refresh();})}>{t('Сохранить ответы и правила')}</Button>
+        <p className="tool-muted">{t('Переключатель сохраняет настройки и включает автоответы. Кнопка ниже сохраняет настройки без включения и ставит текущие автоответы на паузу.')}</p>
+        <Button variant="primary" loading={busy} disabled={!owner||!dirty} onClick={()=>act(async()=>{await saveRules();setMessage('Ответы и правила сохранены. Можно включить автоответы.');refresh();})}>{t('Сохранить ответы и правила')}</Button>
         {!!saved.checked&&<p className="tool-muted">{t('Последняя проверка')}: {new Date(saved.checked*1000).toLocaleString()}</p>}
       </Card>
       <Card><div className="heading-row"><Heading level={2}>{t('Отзывы из Uzum')}</Heading><Button loading={busy} disabled={!canEdit||!saved.selected?.length||dirty} onClick={()=>act(async()=>{await api(`${endpoint}/sync`,{method:'POST'});setMessage('Отзывы обновлены.');refresh();})}>{t('Обновить отзывы')}</Button></div><Segments label="Состояние отзывов" value={filter} items={ [['pending','Нужен ответ'],['all','Все отзывы']] } onChange={setFilter}/><p>{t('Обновление списка не отправляет ответы. Отзывы с неизвестным результатом отправки проверьте в Uzum.')}</p></Card>

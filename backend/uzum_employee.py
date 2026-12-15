@@ -24,7 +24,9 @@ def request(method, path, token=None, form=None, **kwargs):
     except httpx.RequestError:
         raise SellerError('Uzum не ответил. Проверьте соединение и повторите проверку.') from None
     if r.status_code in (400, 401, 403) and form is not None:
-        raise SellerError('Не удалось войти. Проверьте email или номер и пароль аккаунта в кабинете Uzum.', auth=True)
+        if form.get('grant_type') == 'password':
+            raise SellerError('Не удалось войти. Проверьте email или номер и пароль аккаунта в кабинете Uzum.', auth=True)
+        raise SellerError('Сессия Uzum истекла. Подключите аккаунт заново, если обновление сессии не поможет.', auth=True)
     if r.status_code in (401, 403):
         raise SellerError('Сессия истекла или у сотрудника нет прав. Подключите аккаунт заново.', auth=True)
     if r.status_code == 429:

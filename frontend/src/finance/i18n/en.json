@@ -1982,5 +1982,12 @@
   "Ответы и правила сохранены. Можно включить автоответы.": "Replies and rules saved. You can now turn on auto-replies.",
   "Заполните тексты ответов, до 3000 символов каждый.": "Enter each reply, up to 3000 characters.",
   "Отзыв": "Review",
-  "Отзыв не найден в текущем рабочем пространстве.": "Review not found in the current workspace."
+  "Отзыв не найден в текущем рабочем пространстве.": "Review not found in the current workspace.",
+  "Выберите хотя бы один магазин.": "Select at least one store.",
+  "Выберите хотя бы одну оценку.": "Select at least one rating.",
+  "Заполните ответы для выбранных оценок.": "Enter a reply for each selected rating.",
+  "При включении сохранятся выбранные магазины, оценки и тексты ответов.": "Turning on saves your selected stores, ratings and reply text.",
+  "Всё готово. Включите автоответы переключателем выше.": "Ready. Use the switch above to turn on auto-replies.",
+  "Переключатель сохраняет настройки и включает автоответы. Кнопка ниже сохраняет настройки без включения и ставит текущие автоответы на паузу.": "The switch saves your settings and turns on auto-replies. The button below saves without enabling and pauses any active auto-replies.",
+  "Сессия Uzum истекла. Подключите аккаунт заново, если обновление сессии не поможет.": "Your Uzum session expired. Reconnect your account if session renewal fails."
 }
