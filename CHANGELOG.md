@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1 — 2026-12-16
+
+- Forecast now responds to the latest completed day, week and month with a weekday pattern; short-term changes fade over the first week. Added chronological error evaluation and empirical uncertainty bands.
+- Fixed Forecast ignoring the global store selector. Forecasts, comparisons and AI advice now follow the selected store.
+- Excluded partial/stale days and history before the first recorded order; added visible day/week/month references and historical error in existing UI-kit components.
+- Preserved saved completed-day forecasts, including December 15. AI advice from the old model regenerates; its input now includes urgent low-stock products even outside the bestsellers.
+- Verified Team phone-field validation in the live browser; no live invitations or coworkers created.
+- See [forecast methodology](docs/forecast-method.md) for calculation and evaluation limits.
+
 ## 0.2.0 — 2026-12-16
 
 - Restored Team in the sidebar, including Telegram invitations, member roles and access management.

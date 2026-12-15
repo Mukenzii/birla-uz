@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, XAxis, YAxis } from "recharts";
 import { AlertCircle, RefreshCw, Wand } from "@/icons";
 import { api, ApiError } from "./api";
+import { useSelectedShop } from "./store-scope";
 import { compact, delta, percent } from "./buyouts-data";
 import { dateCell, money, shortDate } from "./data";
 import { BirlaChart, Tooltip } from "./ui/charts";
@@ -26,6 +27,9 @@ type Forecast = {
   generated_at: string;
   comparison: ForecastComparisonData;
   ready: boolean;
+  quality: { days: number; wape: number | null; baseline_wape: number | null; units_wape: number | null; trained_through: string | null; history_days: number; stale: boolean };
+  reference: Record<"day" | "week" | "month", { days: number; units: number; amount: number }>;
+
   history: Day[];
   forecast: Point[];
   totals: {
@@ -43,6 +47,7 @@ const time = (iso: string) => iso.slice(11, 16);
 
 export default function ForecastPage() {
   const lang = useLanguage();
+  const [shop] = useSelectedShop();
   const [data, setData] = useState<Forecast | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -57,8 +62,9 @@ export default function ForecastPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setData(null); setAi(null); setAiBusy(false);
     setError("");
-    api<Forecast>(`/api/birla/forecast?lang=${lang}`)
+    api<Forecast>(`/api/birla/forecast?lang=${lang}&shop=${encodeURIComponent(shop)}`)
       .then((d) => {
         if (!alive) return;
         setData(d); setAi(d.ai.result); setAiError("");
@@ -69,7 +75,7 @@ export default function ForecastPage() {
       .catch((e: unknown) => alive && setError(e instanceof ApiError ? e.message : "Не удалось загрузить данные"))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; aiRun.current++; };
-  }, [tick, lang]);
+  }, [tick, lang, shop]);
 
   // Runs on its own after the forecast loads. If the same advice is already being prepared
   // (another tab, a quick reload) the server answers 409, so wait and ask again for the cached result.
@@ -79,7 +85,7 @@ export default function ForecastPage() {
     setAiError("");
     for (let attempt = 0; attempt < 30; attempt++) {
       try {
-        const result = await api<AiResult>("/api/birla/forecast/ai", { method: "POST", body: { lang, fresh: fresh && attempt === 0 } });
+        const result = await api<AiResult>("/api/birla/forecast/ai", { method: "POST", body: { lang, shop, fresh: fresh && attempt === 0 } });
         if (run === aiRun.current) { setAi(result); setAiBusy(false); }
         return;
       } catch (e: unknown) {
@@ -142,6 +148,23 @@ export default function ForecastPage() {
             <MetricCard name={translate("Тренд за 4 недели")} value={t.trend === null ? "—" : (t.trend > 1 ? "+" : "") + percent((t.trend - 1) * 100)}
               note={formatMessage("{0} SKU пора пополнить", t.restock)} />
           </div>
+
+          <Card as="section" className="fc-card">
+            <Heading level={2}>{translate("На чём основан прогноз")}</Heading>
+            <div className="fc-result-totals">
+              {(["day", "week", "month"] as const).map((period, i) => <div key={period}>
+                <span>{translate(["Последний полный день", "Последние 7 дней", "Последние 30 дней"][i])}</span>
+                <strong>{money(data.reference[period].units)} <small>{translate("шт.")}</small></strong>
+                <span>{formatMessage("{0} сум", money(data.reference[period].amount))}</span>
+              </div>)}
+            </div>
+            <p className="fc-muted">{formatMessage("Данные по {0} · {1} дней истории. Последний полный день, неделя, месяц и день недели влияют на прогноз.", data.quality.trained_through ? shortDate(data.quality.trained_through) : "—", data.quality.history_days)}</p>
+            {data.quality.history_days < 30 && <p className="fc-muted">{translate("Месячный итог пока включает только доступные дни.")}</p>}
+            {data.quality.stale && <p className="fc-error">{translate("Данные устарели. Синхронизируйте магазины в настройках, чтобы уточнить прогноз.")}</p>}
+            <p className="fc-muted">{data.quality.days >= 7 && data.quality.wape !== null
+              ? formatMessage("Проверка прогноза на завтра: ошибка суммы {0}%, количества {1}% за {2} дней. Меньше — лучше. Проверка по текущей истории не гарантирует будущие продажи.", data.quality.wape.toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 }), data.quality.units_wape === null ? "—" : data.quality.units_wape.toLocaleString(lang === "en" ? "en-US" : "ru-RU", { maximumFractionDigits: 1 }), data.quality.days)
+              : translate("Пока мало истории для проверки точности. Диапазон показывает неопределённость прогноза.")}</p>
+          </Card>
 
           <Card as="section" className="fc-card">
             <div className="fc-card-head">

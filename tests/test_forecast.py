@@ -98,7 +98,7 @@ def test_chatgpt_advice_is_one_request_for_both_languages_and_is_saved(client, m
     assert kw["model"] == bf.AI_MODEL and kw["response_format"]["json_schema"]["strict"] is True
     assert kw["messages"][0]["role"] == "system" and "Russian and English" in kw["messages"][1]["content"]
     payload = json.loads(kw["messages"][1]["content"].split("\n\n", 1)[1])
-    assert set(payload) == {"currency", "last_30_days", "trend_last_4_weeks_vs_previous_4", "forecast_next_30_days", "products"}
+    assert set(payload) == {"currency", "last_30_days", "trend_last_4_weeks_vs_previous_4", "forecast_next_30_days", "products", "products_omitted"}
     # saved in the database, so the page shows it at once in either language (and after a restart)
     assert client.get("/api/birla/forecast?lang=en").json()["ai"]["result"] == en
     assert client.get("/api/birla/forecast?lang=ru").json()["ai"]["result"] == ru
@@ -117,7 +117,7 @@ def test_old_or_missing_advice_is_prepared_in_the_background(client, monkeypatch
     with db() as c:
         c.execute("INSERT OR REPLACE INTO birla_ai_advice VALUES(?,?,?,?)", (t, "", time.time() - bf.AI_TTL - 1, json.dumps(
             {"items": [{"ru": {"title": "Старый", "text": "т"}, "en": {"title": "Old", "text": "t"}, "tone": "neutral"}],
-             "generated_at": "2026-12-10T08:00:00+05:00", "model": bf.AI_MODEL})))
+             "generated_at": "2026-12-10T08:00:00+05:00", "model": bf.AI_MODEL, "forecast_model": bf.forecast_model.MODEL_VERSION, "advice_version": bf.AI_CONTEXT_VERSION})))
     old = client.get("/api/birla/forecast?lang=en").json()["ai"]["result"]
     assert old["items"][0]["title"] == "Old" and len(calls) == 2         # the old one is shown while a new one is made
     with db() as c:

@@ -9,7 +9,6 @@ import json
 import logging
 import math
 import os
-import statistics
 import threading
 import time
 from collections import defaultdict
@@ -21,19 +20,21 @@ from pydantic import BaseModel
 from .analytics import stamp, today
 from .birla_ops import _check, _load, _n, resolver
 from .db import DATA, db
-from . import images, forecast_history
+from . import images, forecast_history, forecast_model
 from .security import current
+from .birla_tools import selected_store
 
 log = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/api/birla/forecast")
 
-HISTORY_DAYS = 56     # days of orders the forecast learns from (eight full weeks)
+HISTORY_DAYS = 112    # includes chronological validation; model fits the latest 56 complete days
 SHOWN_DAYS = 42       # days of history drawn next to the forecast
 HORIZON = 30          # days ahead
 LEAD_DAYS = 14        # stock to keep for delivery to the Uzum warehouse, on top of the next month of sales
 RESTOCK_DAYS = 14     # warn when stock covers fewer days than this
 OVERSTOCK_DAYS = 120  # stock covering more days than this risks paid storage
 AI_MODEL = os.getenv("BIRLA_OPENAI_MODEL", "gpt-5.6")
+AI_CONTEXT_VERSION = 2
 AI_TTL = 6 * 3600     # saved advice is shown at once; older than this it is prepared again in the background
 _ai_running = set()
 _ai_lock = threading.Lock()
@@ -61,43 +62,8 @@ def _daily(orders, start, end):
 
 
 def project(series, horizon=HORIZON, first=None):
-    """Forecast `horizon` days after the series: recent level × weekday pattern × damped trend.
-
-    Returns (rows, trend) where rows carry value/low/high and trend is the last-four-weeks ratio to the four
-    weeks before (None when there is not enough history). The band is the 10–90% spread of past residuals.
-    """
-    values = [float(v) for v in series]
-    n = len(values)
-    first = first or today() + timedelta(days=1)
-    if n == 0 or sum(values) == 0:
-        return [{"day": (first + timedelta(days=h)).isoformat(), "value": 0, "low": 0, "high": 0}
-                for h in range(horizon)], None
-    days = [first - timedelta(days=n - i) for i in range(n)]
-    mean = sum(values) / n
-    weekday = [1.0] * 7
-    if n >= 28 and mean > 0:
-        for w in range(7):
-            picked = [v for v, d in zip(values, days) if d.weekday() == w]
-            if picked:
-                weekday[w] = min(1.6, max(0.4, (sum(picked) / len(picked)) / mean))
-    recent = values[-14:]
-    older = values[-28:-14] or recent
-    level = 0.65 * (sum(recent) / len(recent)) + 0.35 * (sum(older) / len(older))
-    trend = None
-    if n >= 56 and sum(values[-56:-28]) > 0:
-        trend = sum(values[-28:]) / sum(values[-56:-28])
-    monthly = min(1.25, max(0.8, trend or 1.0))
-    fitted = [level * weekday[d.weekday()] for d in days[-28:]]
-    errors = sorted((v - f) / f for v, f in zip(values[-28:], fitted) if f > 0) or [0.0]
-    lo = errors[int(0.1 * (len(errors) - 1))]
-    hi = errors[int(0.9 * (len(errors) - 1))]
-    rows = []
-    for h in range(horizon):
-        d = first + timedelta(days=h)
-        v = level * weekday[d.weekday()] * monthly ** ((h + 1) / 30 * 0.5)
-        rows.append({"day": d.isoformat(), "value": round(v), "low": round(max(0.0, v * (1 + lo))),
-                     "high": round(v * (1 + hi))})
-    return rows, (round(trend, 3) if trend is not None else None)
+    """Recent day/week/month forecast with weekday seasonality and held-out bands."""
+    return forecast_model.forecast(series, horizon, first or today() + timedelta(days=1))
 
 
 def _named(p, card_size):
@@ -114,15 +80,35 @@ def forecast_data(tenant, store=""):
     last = (end - timedelta(days=1)).isoformat()  # today is still running, so it is drawn but not learnt from
     rows, names = _load(tenant, ["order", "product"], store, start.isoformat())
     orders, products = rows["order"], rows["product"]
-    daily = _daily(orders, start.isoformat(), end.isoformat())
+    # Never teach the model invented zero days before this store's first order.
+    first_order = min((o.get("day") for o in orders if o.get("day")), default=end.isoformat())
+    history_start = max(start.isoformat(), first_order)
+    daily = _daily(orders, history_start, end.isoformat())
+    # A day is only complete once each connected source has synced after it.
+    with db() as c:
+        successes = [r[0] for r in c.execute(
+            "SELECT c.last_success FROM stores s JOIN connections c ON c.id=s.connection_id AND c.tenant_id=s.tenant_id "
+            "WHERE s.tenant_id=? AND (?='' OR s.id=?)", (tenant, store, store))]
+    if successes:
+        completed = min((s or "")[:10] for s in successes)
+        last = min(last, (date.fromisoformat(completed)-timedelta(days=1)).isoformat()) if completed else ""
     learn = [r for r in daily if r["day"] <= last]
-    # Learning ends yesterday. Include today's step to preserve real weekday alignment,
-    # then expose tomorrow onward as before.
-    amount, trend = project([r["amount"] for r in learn], HORIZON + 1, first=end)
-    units, _ = project([r["units"] for r in learn], HORIZON + 1, first=end)
-    amount, units = amount[1:], units[1:]
+    ready = len(learn) >= 14 and any(r["units"] for r in learn)
+    first = date.fromisoformat(last) + timedelta(days=1) if learn else end
+    offset = (end-first).days + 1
+    amount, trend = project([r["amount"] for r in learn], HORIZON + offset, first=first)
+    units, _ = project([r["units"] for r in learn], HORIZON + offset, first=first)
+    amount, units = amount[offset:], units[offset:]
     for a, u in zip(amount, units):
         a["units"] = u["value"]
+    quality = forecast_model.evaluate([r["amount"] for r in learn], first, horizon=2)
+    quality["units_wape"] = forecast_model.evaluate([r["units"] for r in learn], first, horizon=2)["wape"]
+    quality.update({"model": forecast_model.MODEL_VERSION, "trained_through": last if learn else None,
+                    "history_days": len(learn), "stale": bool(learn and last < (end-timedelta(days=1)).isoformat())})
+    def reference(window):
+        points = learn[-window:]
+        return {"days": len(points), "units": sum(r["units"] for r in points), "amount": sum(r["amount"] for r in points)}
+    reference_data = {"day": reference(1), "week": reference(7), "month": reference(30)}
 
     resolve = resolver(products)
     card_size = defaultdict(int)
@@ -176,12 +162,12 @@ def forecast_data(tenant, store=""):
         "past_units_30": sum(r["units"] for r in past30), "trend": trend,
         "restock": sum(1 for x in skus if x["days_left"] is not None and x["days_left"] < RESTOCK_DAYS),
     }
-    ready = len(learn) >= 14 and any(r["units"] for r in learn)
     generated_at = stamp()
     if ready:
         forecast_history.save(tenant, store, amount, end.isoformat(), generated_at)
     return {"generated_at": generated_at, "history": daily[-SHOWN_DAYS:], "forecast": amount, "totals": totals,
             "skus": skus, "advice": advice(skus, totals), "ready": ready,
+            "quality": quality, "reference": reference_data,
             "comparison": forecast_history.comparison(tenant, store, end.isoformat())}
 
 
@@ -227,8 +213,11 @@ def advice(skus, totals):
 
 
 @router.get("")
-def forecast(store: str = "", lang: str = "ru", u=Depends(current)):
+def forecast(store: str = "", lang: str = "ru", shop: str = "", u=Depends(current)):
     _check(store)
+    _check(shop)
+    if shop:
+        store = selected_store(u["tenant_id"], shop)
     data = forecast_data(u["tenant_id"], store)
     configured = bool(api_key())
     saved = _saved(u["tenant_id"], store)
@@ -253,15 +242,22 @@ def api_key():
 def summary(data, limit=15):
     """The only data ChatGPT sees: aggregated totals, the daily forecast and the busiest products."""
     t = data["totals"]
+    # Include urgent low-stock products even when they are not top sellers.
+    ordered = sorted(data["skus"], key=lambda x: (
+        not (x["days_left"] is not None and x["days_left"] < RESTOCK_DAYS),
+        x["days_left"] if x["days_left"] is not None and x["days_left"] < RESTOCK_DAYS else 0,
+        -x["amount_28"]))
+    selected = ordered[:limit]
     return {
         "currency": "UZS",
+        "products_omitted": max(0, len(ordered)-len(selected)),
         "last_30_days": {"order_value": t["past_amount_30"], "units": t["past_units_30"]},
         "trend_last_4_weeks_vs_previous_4": t["trend"],
         "forecast_next_30_days": {"order_value": t["amount_30"], "low": t["amount_30_low"], "high": t["amount_30_high"],
                                   "units": t["units_30"]},
         "products": [{"title": x["title"], "store": x["store"], "sales_per_day": x["per_day"], "stock": x["stock"],
                       "stock_days": x["days_left"], "sales_change_2_weeks": x["change"], "reorder_units": x["reorder"]}
-                     for x in sorted(data["skus"], key=lambda x: -x["amount_28"])[:limit]],
+                     for x in selected],
     }
 
 
@@ -270,6 +266,9 @@ SYSTEM = (
     "the seller's last weeks of orders, a 30-day forecast and their products' stock. Give concrete, practical "
     "advice for the next month: what to restock and how much, what to promote or discount, what is at risk. "
     "Base every point on the numbers given, mention the product by name where it applies, and do not invent data. "
+    "The products list prioritizes stock risks and may omit other products. Never generalize a recommendation to "
+    "unlisted products or say all other products need no replenishment. Prioritize out-of-stock and low-stock items. "
+    "Forecasts are estimates, not guaranteed sales. "
     "Write 3 to 6 points. Each title is a short imperative (at most 8 words); each text is one or two sentences. "
     "Write every point twice with the same meaning: in Russian (ru_title, ru_text) and in English (en_title, en_text). "
     "Keep product names exactly as given."
@@ -326,7 +325,8 @@ def _saved(tenant, store):
     """The last advice prepared for this workspace and store, from the database (it survives restarts)."""
     with db() as c:
         row = c.execute("SELECT at,payload FROM birla_ai_advice WHERE tenant_id=? AND store=?", (tenant, store)).fetchone()
-    return {"at": row[0], **json.loads(row[1])} if row else None
+    saved = {"at": row[0], **json.loads(row[1])} if row else None
+    return saved if saved and saved.get("forecast_model") == forecast_model.MODEL_VERSION and saved.get("advice_version") == AI_CONTEXT_VERSION else None
 
 
 def _localized(saved, lang):
@@ -351,7 +351,7 @@ def generate(tenant, store="", fresh=False):
         data = forecast_data(tenant, store)
         if not data["ready"]:
             raise HTTPException(409, "Недостаточно данных для совета.")
-        record = {"items": ask_ai(data), "generated_at": stamp(), "model": AI_MODEL}
+        record = {"items": ask_ai(data), "generated_at": stamp(), "model": AI_MODEL, "forecast_model": forecast_model.MODEL_VERSION, "advice_version": AI_CONTEXT_VERSION}
         with db() as c:
             c.execute("INSERT OR REPLACE INTO birla_ai_advice VALUES(?,?,?,?)", (tenant, store, time.time(), json.dumps(record)))
         return {"at": time.time(), **record}
@@ -378,6 +378,7 @@ def prepare_soon(tenant, store=""):
 
 class AiRequest(BaseModel):
     store: str = ""
+    shop: str = ""
     lang: str = "ru"
     fresh: bool = False
 
@@ -385,9 +386,11 @@ class AiRequest(BaseModel):
 @router.post("/ai")
 def ai(body: AiRequest, u=Depends(current)):
     _check(body.store)
+    _check(body.shop)
+    store = selected_store(u["tenant_id"], body.shop) if body.shop else body.store
     if not api_key():
         raise HTTPException(409, "ChatGPT не подключён.")
-    return _localized(generate(u["tenant_id"], body.store, body.fresh), body.lang)
+    return _localized(generate(u["tenant_id"], store, body.fresh), body.lang)
 
 
 def capture_forecasts(tenant):
