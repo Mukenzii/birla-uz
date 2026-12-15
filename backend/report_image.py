@@ -97,11 +97,11 @@ def render(report):
     def card(box, fill='surface', radius=24):
         d.rounded_rectangle(box, radius=radius, fill=c[fill])
 
-    def text(x, y, value, size=24, weight=400, color='ink', width=None, right=False):
+    def text(x, y, value, size=24, weight=400, color='ink', width=None, right=False, shrink=False):
         value = ' '.join(str(value).split())
         f = font(size, weight)
         if width:
-            while d.textlength(value, font=f) > width and size > 19 and right:
+            while d.textlength(value, font=f) > width and size > 19 and (right or shrink):
                 size -= 1
                 f = font(size, weight)
             if d.textlength(value, font=f) > width:
@@ -129,7 +129,7 @@ def render(report):
         card((x, 216, x + 216, 362))
         text(x + 20, 238, label, 20, color='muted')
         color = 'danger' if key in ('profit', 'margin', 'roi') and profit is not None and profit < 0 else 'ink'
-        text(x + 196, 278, value, 34, 550, color, width=180, right=True)
+        text(x + 20, 278, value, 34, 550, color, width=176, shrink=True)
         if key in ('revenue', 'payout', 'profit'):
             text(x + 20, 326, 'сум' if value != '—' else 'нет себестоимости', 18, color='muted')
         elif key == 'roi':
