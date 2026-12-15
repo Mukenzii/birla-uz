@@ -1989,5 +1989,7 @@
   "При включении сохранятся выбранные магазины, оценки и тексты ответов.": "Turning on saves your selected stores, ratings and reply text.",
   "Всё готово. Включите автоответы переключателем выше.": "Ready. Use the switch above to turn on auto-replies.",
   "Переключатель сохраняет настройки и включает автоответы. Кнопка ниже сохраняет настройки без включения и ставит текущие автоответы на паузу.": "The switch saves your settings and turns on auto-replies. The button below saves without enabling and pauses any active auto-replies.",
-  "Сессия Uzum истекла. Подключите аккаунт заново, если обновление сессии не поможет.": "Your Uzum session expired. Reconnect your account if session renewal fails."
+  "Сессия Uzum истекла. Подключите аккаунт заново, если обновление сессии не поможет.": "Your Uzum session expired. Reconnect your account if session renewal fails.",
+  "Аккаунт Uzum подключён.": "Uzum account connected.",
+  "Birla проверяет отзывы каждые 10 минут и отвечает по вашим шаблонам. Автоматически обрабатываются только отзывы, оставленные после включения.": "Birla checks every 10 minutes and replies using your templates. Only reviews posted after you enable auto-replies are processed automatically."
 }

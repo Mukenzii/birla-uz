@@ -16,6 +16,7 @@ from .analytics import stamp
 
 router = APIRouter(prefix='/api/birla/review-automation')
 locks = defaultdict(threading.RLock)
+REVIEW_CHECK_INTERVAL = 10 * 60
 
 
 def log(c, tenant, actor, action):
@@ -381,7 +382,7 @@ def worker(stop):
         except Exception:
             pass
         with db() as c:
-            tenants = [r[0] for r in c.execute('SELECT tenant_id FROM uzum_employee WHERE enabled=1 AND checked<?', (time.time()-300,))]
+            tenants = [r[0] for r in c.execute('SELECT tenant_id FROM uzum_employee WHERE enabled=1 AND checked<=?', (time.time()-REVIEW_CHECK_INTERVAL,))]
         for tenant in tenants:
             if stop.is_set():
                 return

@@ -24,7 +24,7 @@ After a verified Uzum submission, a durable outbox delivers the receipt on the n
 
 Tap **Написать свой ответ**, reply to the bot's prompt, review the preview, then tap **Отправить в Uzum**. Text entry alone never publishes. Cancel leaves the existing reply unchanged. Drafts expire after one hour. Each confirmation rechecks chat/workspace membership, selected shop, Uzum update permission, the reply's `editable` flag and whether its text has changed since the receipt. If Uzum disallows an edit, the bot explains this and links to the seller cabinet. Confirmation is single use; unknown marketplace outcomes are never automatically retried.
 
-Birla checks every five minutes while its backend is running (`BIRLA_SCHEDULER=1`). Only reviews created after the latest enable action qualify; older reviews and reviews received while paused remain manual. Refresh reviews never sends. Disconnect deletes saved session tokens and stops sending while keeping the review history. Direct replies made in Uzum are checked before sending from Birla.
+Birla checks every ten minutes while its backend is running (`BIRLA_SCHEDULER=1`). Only reviews created after the latest enable action qualify; older reviews and reviews received while paused remain manual. Refresh reviews never sends. Disconnect deletes saved session tokens and stops sending while keeping the review history. Direct replies made in Uzum are checked before sending from Birla.
 
 ## Verified source contract
 

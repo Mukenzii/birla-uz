@@ -42,6 +42,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
   const [templates,setTemplates]=useState<Templates|null>(null),[notify,setNotify]=useState(true);
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[reconnect,setReconnect]=useState(false),[filter,setFilter]=useState('pending');
   const saved=connection.data;
+  useEffect(()=>{if(!message)return;const timer=window.setTimeout(()=>setMessage(''),6000);return()=>window.clearTimeout(timer);},[message]);
   useEffect(()=>{if(saved){setSelected(saved.selected||[]);setRatings(saved.ratings||[4,5]);setLanguage(saved.language||'ru');}},[JSON.stringify(saved?.selected),JSON.stringify(saved?.ratings),saved?.language]);
   useEffect(()=>{if(saved?.templates)setTemplates(saved.templates);},[JSON.stringify(saved?.templates)]);
   useEffect(()=>{setNotify(saved?.telegram_notify??true);},[saved?.telegram_notify]);
@@ -65,7 +66,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         <li>{t('Введите email или номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.')}</li>
       </ol><p>{t('Пароль используется только для входа и не сохраняется. Сессия хранится на сервере в зашифрованном виде.')}</p></details>
       {saved?.connected&&<div className="tool-toolbar"><span>{saved.login||saved.phone}</span>{owner&&<><Button disabled={busy} onClick={()=>setReconnect(!reconnect)}>{t('Подключить заново')}</Button><Button variant="danger" disabled={busy} onClick={()=>act(async()=>{await api(`${endpoint}/connection`,{method:'DELETE'});setReconnect(false);refresh();})}>{t('Отключить аккаунт')}</Button></>}</div>}
-      {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{login,password}});setReconnect(false);setMessage('Аккаунт подключён. Выберите магазины.');refresh();}finally{setPassword('');}});}}>
+      {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{login,password}});setReconnect(false);setMessage('Аккаунт Uzum подключён.');refresh();}finally{setPassword('');}});}}>
         <Field label="Email или номер аккаунта Uzum" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="name@example.com / +998 90 123 45 67" value={login} onChange={e=>setLogin(e.target.value)} required/>
         <Field label="Пароль Uzum Seller" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required labelAction={<Button size="sm" variant="ghost" onClick={()=>setShowPassword(!showPassword)}>{t(showPassword?'Скрыть':'Показать')}</Button>}/>
         <Button type="submit" variant="primary" loading={busy}>{t('Подключить аккаунт')}</Button>
@@ -76,7 +77,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
     {saved?.connected&&<>
       <Card><div className="heading-row"><Heading level={2}>{t('Автоматические ответы')}</Heading><Switch label={t('Автоматические ответы')} checked={!!saved.enabled} disabled={!owner||busy||(!saved.enabled&&!ready)} onChange={enabled=>act(async()=>{try{if(enabled&&dirty)await saveRules();await api(`${endpoint}/enabled`,{method:'POST',body:{enabled}});setMessage(enabled?'Автоответы включены для новых отзывов.':'Автоответы приостановлены.');}finally{refresh();}})}/></div>
         {!saved.enabled&&<p role="status">{t(!selected.length?'Выберите хотя бы один магазин.':!ratings.length?'Выберите хотя бы одну оценку.':!ready?'Заполните ответы для выбранных оценок.':dirty?'При включении сохранятся выбранные магазины, оценки и тексты ответов.':'Всё готово. Включите автоответы переключателем выше.')}</p>}
-        <p>{t('Birla проверяет отзывы каждые 5 минут и отвечает по вашим шаблонам. Автоматически обрабатываются только отзывы, оставленные после включения.')}</p>
+        <p>{t('Birla проверяет отзывы каждые 10 минут и отвечает по вашим шаблонам. Автоматически обрабатываются только отзывы, оставленные после включения.')}</p>
         {saved.error&&<p role="alert">{t(saved.error)}</p>}
         <div className="ui-card-grid">
           <div><Heading level={3}>{t('Магазины')}</Heading>{saved.shops?.map(shop=><label className="tool-check" key={shop.id}><Checkbox disabled={!owner||busy} checked={selected.includes(shop.id)} onChange={e=>setSelected(e.target.checked?[...selected,shop.id].sort():selected.filter(x=>x!==shop.id))}/><span>{shop.name}</span></label>)}</div>
