@@ -10,7 +10,7 @@ def mvp(monkeypatch):
     monkeypatch.setattr(features, "FEATURES", config)
 
 def test_deferred_endpoints_are_disabled_but_preserved(client, mvp):
-    for path in ("/api/birla/forecast", "/api/birla/market/categories", "/api/birla/competitors", "/api/market", "/api/birla/growth/own/audit",
+    for path in ("/api/birla/forecast", "/api/birla/growth/own/audit",
                  "/api/birla/tools/dead-stock", "/api/birla/tools/losses", "/api/birla/ops/warehouse", "/api/birla/account/team"):
         response = client.get(path)
         assert response.status_code == 404, path
@@ -43,13 +43,14 @@ def test_deferred_workspace_records_cannot_be_changed_until_restored(client, mvp
     features.FEATURES["businessPlanner"] = True
     assert client.get("/api/birla/growth/entries/campaign").json()["rows"][0]["title"] == "Saved campaign"
 
-def test_essential_notifications_stay_on_and_market_reports_pause(mvp):
+def test_essential_and_restored_market_notifications_are_available(mvp):
     for kind in ("review_replies", "daily", "plan", "evening", "fbs", "stock", "sync"):
         assert features.notification_enabled(kind)
+    assert features.notification_enabled("hits")
+    assert features.notification_enabled("rivals")
+    features.FEATURES["marketResearch"] = False
     assert not features.notification_enabled("hits")
     assert not features.notification_enabled("rivals")
-    features.FEATURES["marketResearch"] = True
-    assert features.notification_enabled("hits")
 
 
 def test_business_plan_categories_can_save_and_reopen_in_mvp(client, mvp):
@@ -61,3 +62,23 @@ def test_business_plan_categories_can_save_and_reopen_in_mvp(client, mvp):
         rows = client.get("/api/birla/growth/entries/" + kind).json()["rows"]
         assert rows[0]["id"] == response.json()["id"]
         assert rows[0]["title"] == payload["title"]
+
+
+def test_restored_market_sections_and_saved_comparisons(client, mvp):
+    from test_birla_growth import public_seed
+    from backend.birla_market import _cache
+    register(client, "market-restored@example.test")
+    public_seed()
+    _cache.clear()
+    for path in ("/api/birla/market/categories", "/api/birla/market/shops",
+                 "/api/birla/competitors?shop=falaq-nashr", "/api/birla/growth/research/niches"):
+        assert client.get(path).status_code == 200, path
+    for kind in ("favorite", "comparison"):
+        response = client.post("/api/birla/growth/entries", json={"kind": kind, "title": "Saved market item",
+            "fields": {"a": "101", "b": "102"} if kind == "comparison" else {}})
+        assert response.status_code == 200
+        identity = response.json()["id"]
+        assert client.get("/api/birla/growth/entries/" + kind).json()["rows"][0]["id"] == identity
+        assert client.delete("/api/birla/growth/entries/" + identity).status_code == 200
+    features.FEATURES["marketResearch"] = False
+    assert client.get("/api/birla/market/categories").status_code == 404

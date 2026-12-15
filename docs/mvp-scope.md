@@ -1,6 +1,6 @@
 # Birla MVP scope
 
-The sidebar has ten destinations:
+The sidebar has fifteen destinations:
 
 - Overview: preserves the established layout and 30-day default, with revenue, orders, profit, 7/14-day payout estimates and urgent issues. Missing cost prices remain visible.
 - Analytics: existing sales analytics plus a simple ABC tab with period/store filters, three group counts and a five-column product table. The separate detailed ABC page stays deferred.
@@ -11,6 +11,11 @@ The sidebar has ten destinations:
 - Business Plan: advertising, promotions, payouts and partnerships, with saved entries and calculations.
 - Purchasing & supply: existing supply recommendations, supply plans, cost history and cargo volume tools.
 - FBS/DBS: existing order management.
+- Market Research: niches, popular products, keywords, prices and partners from collected public data.
+- Categories: category and subcategory analysis.
+- Market Stores: public seller data with clearly labelled estimates.
+- Competitors: competitor monitoring and comparison with connected stores.
+- Product Comparison: compare products and save selections.
 - Settings: account and Telegram, stores/connections and help.
 
 Product-card creation, automatic translation and existing Uzum/WB/Ozon integrations remain accessible from Products. Existing integration prerequisites and marketplace publishing limitations are unchanged.
@@ -21,7 +26,7 @@ Product-card creation, automatic translation and existing Uzum/WB/Ozon integrati
 
 Flags control advanced calculator, standalone ABC, forecasts, market research/competitor tools, growth, business planning, dead stock, claims, warehouse tools and team management. Existing team members retain their permissions and sign-in access. Deferred direct page URLs show an unavailable state. Dedicated deferred APIs return 404; workspace records in deferred categories cannot be changed until re-enabled.
 
-The dedicated Forecast & advice page and its history jobs pause while forecasts are disabled. Existing Overview/Finance payout estimates remain available from synchronized orders. Market-wide discovery and market Telegram reports pause while market research is disabled. The collector still processes explicitly requested public products/stores for the retained catalog and own-store discovery; those shared APIs remain available. Orders, stock alerts, review notifications and user-configured report times are unaffected.
+The dedicated Forecast & advice page and its history jobs pause while forecasts are disabled. Existing Overview/Finance payout estimates remain available from synchronized orders. Market research is currently enabled, including its APIs and saved comparisons. Market-wide discovery respects the existing collector settings, and market Telegram reports respect each user’s notification preferences. Both pause if market research is disabled again. The collector still processes explicitly requested public products/stores for the retained catalog and own-store discovery; those shared APIs remain available. Orders, stock alerts, review notifications and user-configured report times are unaffected.
 
 ## Verification
 

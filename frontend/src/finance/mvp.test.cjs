@@ -58,10 +58,10 @@ test('ABC boundaries, no sales and a dominant product classify correctly', () =>
   assert.equal(abcGroups([{sku:'none',revenue_30:0}]).get('none'),'C');
   assert.equal(rows[0].sku, 'top');
 });
-test('MVP keeps requested tools and groups related pages into ten sidebar items', () => {
-  assert.equal(routes.ROUTES.filter(r => r.nav).map(r => r.page).join(','), 'overview,analytics,buyouts,products,reviews,calculator,planner,supply,fbs,settings');
-  for (const page of ['planner','product-create','supply','fbs','calculator','stores','analytics','finance','returns','reviews']) assert.equal(routes.isPageEnabled(page),true);
-  for (const page of ['abc','forecast','research','growth','dead-stock','losses','warehouse','team','compare']) assert.equal(routes.isPageEnabled(page),false);
+test('MVP keeps requested tools and groups related pages with the restored market sections', () => {
+  assert.equal(routes.ROUTES.filter(r => r.nav).map(r => r.page).join(','), 'overview,analytics,buyouts,products,reviews,calculator,planner,supply,fbs,research,market,market-shops,competitors,compare,settings');
+  for (const page of ['research','market','market-shops','competitors','compare','planner','product-create','supply','fbs','calculator','stores','analytics','finance','returns','reviews']) assert.equal(routes.isPageEnabled(page),true);
+  for (const page of ['abc','forecast','growth','dead-stock','losses','warehouse','team']) assert.equal(routes.isPageEnabled(page),false);
   assert.equal(routes.navPage('finance'),'buyouts');
   assert.equal(routes.navPage('analytics'),'analytics');
   assert.equal(routes.navPage('stores'),'settings');

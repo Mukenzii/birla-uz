@@ -2,7 +2,7 @@
   "advancedCalculator": false,
   "advancedAbc": false,
   "forecast": false,
-  "marketResearch": false,
+  "marketResearch": true,
   "growth": false,
   "businessPlanner": true,
   "deadStock": false,
