@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 — 2026-12-16
+
+- Removed the public Uzum store search and switch forms from Overview, Analytics, Products, Stores, Finance and Buyouts. Existing public reports and API connections remain available.
+
 ## 0.1.1 — 2026-12-16
 
 - Completed English and Uzbek interface translations for purchasing, delivery plans, market research, product cards and seller tools. Added checks for missing keys, placeholders and unexpected Cyrillic text.

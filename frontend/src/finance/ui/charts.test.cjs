@@ -13,7 +13,7 @@ const source = ts.transpileModule(fs.readFileSync(__dirname + '/charts.tsx', 'ut
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 vm.runInNewContext(source, { module: moduleShim, exports: moduleShim.exports,
-  require: name => name === '../i18n' ? { t: s => s } : name.endsWith('.css') ? {} : name === '@/components/ui/chart' ? {
+  require: name => name === '../i18n' ? { t: s => s, useLanguage: () => "ru" } : name.endsWith('.css') ? {} : name === '@/components/ui/chart' ? {
     ChartContainer: props => { captured.push(props); return null; },
     ChartLegendContent: () => null, ChartTooltip: R.Tooltip,
   } : require(name),

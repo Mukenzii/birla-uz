@@ -1,10 +1,7 @@
-import { formatMessage } from "./i18n";
 import { t as translate } from "./i18n";
 // Public Uzum data for the seller's own store (no API key). Shared by every page.
 import { useCallback, useEffect, useState } from "react";
-import { Search, Store } from "@/icons";
-import { Badge, Button, Input } from "./ui/primitives";
-import "./public-store.css";
+import { Badge } from "./ui/primitives";
 
 export const MY_STORE_KEY = "birla.competitors.shop";
 const headers = { "x-birla-request": "1", "content-type": "application/json" };
@@ -79,9 +76,9 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "ok"; data: PublicStore };
 
-/** Reads/writes the seller's store address and loads its public profile; re-polls while queued. */
+/** Reads the seller's store address and loads its public profile; re-polls while queued. */
 export function usePublicStore() {
-  const [slug, setSlugState] = useState(() => localStorage.getItem(MY_STORE_KEY) || "");
+  const [slug] = useState(() => localStorage.getItem(MY_STORE_KEY) || "");
   const [state, setState] = useState<State>({ kind: slug ? "loading" : "none" });
   const load = useCallback(async (s: string) => {
     if (!s) return setState({ kind: "none" });
@@ -104,64 +101,7 @@ export function usePublicStore() {
     const id = window.setInterval(() => load(slug), 8000);
     return () => window.clearInterval(id);
   }, [state.kind, slug, load]);
-  const setSlug = useCallback(async (value: string) => {
-    const v = value.trim();
-    if (!v) return;
-    // Queue the store page and its products so the profile fills in quickly.
-    await fetch("/api/birla/competitors/analyze", {
-      method: "POST",
-      credentials: "include",
-      headers,
-      body: JSON.stringify({ shop: v }),
-    }).catch(() => undefined);
-    const resolved = v.startsWith("http") ? v.replace(/\/+$/, "").split("/").pop()!.toLowerCase() : v.toLowerCase();
-    localStorage.setItem(MY_STORE_KEY, resolved);
-    setSlugState(resolved);
-  }, []);
-  return { slug, setSlug, state, reload: () => load(slug) };
-}
-
-type Suggestion = { slug: string; title: string | null; orders: number | null; observed: boolean };
-
-/** Compact "my Uzum store" picker with suggestions. */
-export function StorePicker({ onPick, initial = "" }: { onPick: (slug: string) => void; initial?: string }) {
-  const [q, setQ] = useState(initial);
-  const [rows, setRows] = useState<Suggestion[]>([]);
-  useEffect(() => {
-    const v = q.trim();
-    if (v.length < 2 || v === initial) return setRows([]);
-    const id = window.setTimeout(async () => {
-      const r = await fetch(`/api/birla/competitors/search?q=${encodeURIComponent(v)}`, { credentials: "include", headers }).catch(() => null);
-      setRows(r && r.ok ? (await r.json()).rows : []);
-    }, 250);
-    return () => window.clearTimeout(id);
-  }, [q, initial]);
-  return (
-    <form
-      className="pub-picker"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (q.trim()) onPick(q.trim());
-      }}
-    >
-      <div className="pub-picker-field">
-        <Search aria-hidden="true" />
-        <Input aria-label={translate("Ваш магазин на Uzum")} placeholder={translate("Ваш магазин на Uzum: ссылка или название")} value={q} onChange={(e) => setQ(e.target.value)} />
-        {rows.length > 0 && (
-          <div className="pub-suggest" role="listbox">
-            {rows.map((s) => (
-              <Button key={s.slug} variant="ghost" role="option" onClick={() => { setRows([]); setQ(s.slug); onPick(s.slug); }}>
-                <Store />
-                <span>{translate(s.title ?? s.slug)}</span>
-                <small>{translate(s.observed ? formatMessage("{0} заказов", s.orders ?? "—") : "ещё не изучен")}</small>
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
-      <Button className="primary" type="submit" disabled={!q.trim()}>{translate("Выбрать")}</Button>
-    </form>
-  );
+  return { state };
 }
 
 /** Status line for non-ok states; returns null when data is ready. */

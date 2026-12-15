@@ -20,7 +20,7 @@ import {
 import { ArrowDown, ArrowUp, Blocks, ChartNoAxesCombined, ChevronLeft, ChevronRight, Download, ExternalLink, MessageSquare, Package, Pencil, Search, Store, Tag, Wallet } from "@/icons";
 import { api } from "./api";
 import { DataStatus, SyncBanner, useSession } from "./session";
-import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
+import { PublicStoreStatus, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
 import { sales as demoSales, TODAY, addDays } from "./data";
 import { Modal } from "./ui/dialog";
 import { MetricCard } from "./ui/metric-card";
@@ -183,7 +183,7 @@ export default function ProductsPage() {
           <Heading level={1}>{translate("Товары и остатки")}</Heading>
           <div className="prd-inline">
             <Button variant="primary" onClick={() => goTo("product-create")}>{translate("Создать карточку товара")}</Button>
-            {view === "own" ? (
+            {view === "own" || pub.state.kind === "none" ? (
               <DataStatus banner />
             ) : (
               <>
@@ -692,36 +692,10 @@ function exportPublicCsv(rows: PublicProduct[], slug: string) {
 }
 
 export function PublicCatalog({ pub }: { pub: ReturnType<typeof usePublicStore> }) {
-  const [changing, setChanging] = useState(false);
-  const st = pub.state;
-  if (st.kind !== "ok" || changing)
-    return (
-      <Card as="section" className="prd-picker">
-        <Heading level={2}>{translate(st.kind === "ok" ? "Сменить магазин" : "Ваш магазин на Uzum")}</Heading>
-        <StorePicker
-          initial={pub.slug}
-          onPick={async (v) => {
-            await pub.setSlug(v);
-            setChanging(false);
-          }}
-        />
-        {st.kind === "pending" && (
-          <div className="empty-state">
-            <Store />
-            <Heading level={3}>{translate("Магазин ")}{translate(st.slug)}{translate(" изучается")}</Heading>
-          </div>
-        )}
-        {st.kind === "loading" && <p className="muted-cell">{translate("Загрузка…")}</p>}
-        {st.kind === "error" && <p className="form-error">{translate(st.message)}</p>}
-        {changing && (
-          <Button className="outline" onClick={() => setChanging(false)}>{translate("Отмена")}</Button>
-        )}
-      </Card>
-    );
-  return <PublicTable data={st.data} onChange={() => setChanging(true)} />;
+  return pub.state.kind === "ok" ? <PublicTable data={pub.state.data} /> : null;
 }
 
-function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => void }) {
+function PublicTable({ data }: { data: PublicStore }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [stock, setStock] = useState<PubStock>("all");
@@ -776,7 +750,6 @@ function PublicTable({ data, onChange }: { data: PublicStore; onChange: () => vo
           <small className="muted-cell">{translate("обновлено ")}{translate(data.shop.observed_at ? new Date(data.shop.observed_at).toLocaleString(getLocale()) : "—")}
           </small>
         </div>
-        <Button className="outline" onClick={onChange}>{translate("Сменить магазин")}</Button>
       </Card>
       <section className="ui-metric-grid prd-metrics" aria-label={translate("Итоги витрины")}>
         <MetricCard icon={<Blocks />}

@@ -16,58 +16,17 @@
   align-items: center;
   gap: var(--space-8);
 }
-.sto-public,
 .sto-conns,
 .sto-add {
   display: grid;
   gap: var(--space-24);
 }
-.sto-public-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-20);
-}
-.sto-public-body .sto-stats {
-  flex: 1 1 420px;
-}
-.sto-public-name {
-  display: flex;
-  align-items: center;
-  gap: var(--space-10);
-  font-size: var(--text-body-lg);
-  font-weight: var(--weight-medium);
-}
-.sto-public-name > svg,
 .sto-conn-head > svg,
 .sto-detached svg {
   width: var(--icon-md);
   height: var(--icon-md);
   color: var(--color-muted);
   flex: none;
-}
-.sto-public-pick {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-12);
-}
-.sto-public-pick .pub-picker {
-  width: min(640px, 100%);
-}
-.sto-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  color: var(--color-brand);
-  text-decoration: none;
-}
-.sto-link:hover {
-  text-decoration: underline;
-}
-.sto-link svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
 }
 .sto-stats {
   display: grid;
