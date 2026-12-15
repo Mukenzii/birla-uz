@@ -295,8 +295,9 @@ def send_one(tenant, rid, answer, automatic=False, replace_answer=None):
             c.execute('UPDATE uzum_review_queue SET state=?,message=?,updated=? WHERE tenant_id=? AND id=?', (state, '', time.time(), tenant, rid))
             log(c, tenant, 'automation' if automatic else 'review-editor', 'review.reply.submitted:' + rid)
             if row['telegram_notify']:
-                from .review_telegram import enqueue
-                enqueue(c, tenant, dict(item), answer, state, automatic)
+                from .review_telegram import enqueue, customer_name
+                receipt = dict(item) | {"customer": customer_name(detail | verified)}
+                enqueue(c, tenant, receipt, answer, state, automatic)
     except seller.SellerError as e:
         with db() as c:
             c.execute("UPDATE uzum_review_queue SET state='uncertain',message=?,updated=? WHERE tenant_id=? AND id=?", (str(e), time.time(), tenant, rid))

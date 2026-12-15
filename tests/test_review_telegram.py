@@ -200,3 +200,32 @@ def test_real_uzum_product_title_and_exact_review_scope(client,owner,remote,conn
     from conftest import register
     register(client,'other-review-viewer@example.test')
     assert client.get(URL+'/reviews/10').status_code==404
+
+
+@pytest.mark.parametrize('anonymous,expected', [(False, 'Aziza &amp; &lt;Ali&gt;'), (True, 'Анонимный покупатель')])
+def test_receipt_carries_real_customer_name_and_respects_anonymity(client, owner, remote, connected, anonymous, expected):
+    tenant, calls = connected
+    client.post(URL+'/enabled', json={'enabled': True})
+    remote.items = [item() | {'customerName': 'Aziza & <Ali>', 'anonymous': anonymous}]
+    auto.sync(tenant, automatic=True)
+    bridge.deliver()
+    messages = [p for m,p in calls if m == 'sendMessage']
+    assert len(messages) == 1
+    assert '<b>Покупатель:</b> ' + expected in messages[0]['text']
+    if anonymous:
+        assert 'Aziza' not in messages[0]['text']
+    with db() as c:
+        payload = json.loads(c.execute('SELECT payload FROM review_telegram_events').fetchone()[0])
+    assert payload['customer'] == ('Анонимный покупатель' if anonymous else 'Aziza & <Ali>')
+
+
+def test_customer_name_fallback_and_long_receipt():
+    for value in (None, '', '  ', {'id': 1}):
+        assert bridge.customer_name({'customerName': value}) == 'Имя не указано'
+    assert bridge.customer_name({'customerName':'  Alisher   Karimov '}) == 'Alisher Karimov'
+    payload = {'shop':'Books','product':'Book','rating':5,'body':'Review '*1000,
+               'answer':'Answer '*1000,'status':'published','automatic':True,'customer':'Alisher <3'}
+    parts = bridge.receipt_parts(payload)
+    assert '<b>Покупатель:</b> Alisher &lt;3' in parts
+    payload.pop('customer')
+    assert '<b>Покупатель:</b> Имя не указано' in bridge.receipt_parts(payload)

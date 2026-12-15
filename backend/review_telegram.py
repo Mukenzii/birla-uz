@@ -49,10 +49,22 @@ def authorized(tenant, chat):
             WHERE l.tenant_id=? AND l.chat_id=? AND m.role IN ('owner','editor')""", (tenant, chat)).fetchone() is not None
 
 
+def customer_name(review):
+    if review.get('anonymous'):
+        return 'Анонимный покупатель'
+    name = review.get('customerName')
+    return ' '.join(name.split())[:200] if isinstance(name, str) and name.strip() else 'Имя не указано'
+
+
+def customer_line(payload):
+    return '<b>Покупатель:</b> ' + tg.esc(tg.short(payload.get('customer') or 'Имя не указано', 200))
+
+
 def enqueue(c, tenant, item, answer, state, automatic):
     version = hashlib.sha256(answer.encode()).hexdigest()
     name = c.execute('SELECT name FROM stores WHERE tenant_id=? AND id=?', (tenant, item['shop'])).fetchone()
     payload = {'shop': name[0] if name else item['shop'], 'product': item['product'], 'rating': item['rating'],
+               'customer': item.get('customer') or 'Имя не указано',
                'body': item['body'], 'answer': answer, 'status': state, 'automatic': automatic}
     for chat in destinations(tenant):
         c.execute('''INSERT OR IGNORE INTO review_telegram_events
@@ -63,7 +75,7 @@ def enqueue(c, tenant, item, answer, state, automatic):
 def message_text(payload):
     title = 'Автоответ на отзыв' if payload['automatic'] else 'Ответ обновлён'
     return (f"💬 <b>{title}</b>\n<b>{tg.esc(tg.short(payload['shop'], 80))}</b> · {'⭐' * payload['rating']}\n"
-            f"{tg.esc(payload['product'])}\n\n"
+            f"{tg.esc(payload['product'])}\n{customer_line(payload)}\n\n"
             f"<b>Отзыв покупателя</b>\n{tg.esc(payload['body'] or 'Покупатель оставил только оценку')}\n\n"
             f"<b>Ответ магазина</b>\n{tg.esc(payload['answer'])}\n\n"
             f"<b>Статус:</b> {STATES.get(payload['status'], payload['status'])}")
@@ -79,7 +91,7 @@ def receipt_parts(payload):
     if len(combined.encode('utf-16-le')) <= 7600:
         return [combined]
     header = f"💬 <b>{tg.esc(tg.short(payload['shop'],80))}</b> · {payload['rating']} ⭐"
-    return ([header] + text_parts(payload['product']) + ['<b>Отзыв покупателя</b>'] + text_parts(payload['body'] or 'Покупатель оставил только оценку')
+    return ([header] + text_parts(payload['product']) + [customer_line(payload), '<b>Отзыв покупателя</b>'] + text_parts(payload['body'] or 'Покупатель оставил только оценку')
             + ['<b>Ответ магазина</b>'] + text_parts(payload['answer'])
             + ['Статус: '+STATES.get(payload['status'], payload['status'])])
 
@@ -227,7 +239,7 @@ def handle_text(message):
         token = draft['id']
         payload = json.loads(event['payload'])
         header = (f"<b>Предпросмотр ответа</b>\n{tg.esc(tg.short(payload['shop'],80))} · {payload['rating']} ⭐\n"
-                  f"{tg.esc(tg.short(payload['product'],140))}")
+                  f"{tg.esc(tg.short(payload['product'],140))}\n{customer_line(payload)}")
         parts = [header+'\n\n'+tg.esc(text)+'\n\nЗаменить текущий ответ в Uzum?']
         if len(parts[0].encode('utf-16-le')) > 7600:
             parts = [header] + text_parts(text) + ['Заменить текущий ответ в Uzum?']
