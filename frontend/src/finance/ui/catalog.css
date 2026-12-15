@@ -146,7 +146,7 @@
 
 .ui-kit-title-example {
   font-size: var(--text-title);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-number);
 }

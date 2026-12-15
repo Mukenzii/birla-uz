@@ -1,15 +1,12 @@
-"""Birla account routes: profile, workspace, password, sessions, team roles, activity log."""
+"""Birla account routes: profile, workspace, sessions, team roles, activity log."""
 from fastapi.testclient import TestClient
 
 from backend.db import db
 from backend.main import app
 from conftest import register
 
-PW = "test-password-123"
-
-
 def second_client():
-    return TestClient(app, headers={"X-Falaq-Request": "1"})
+    return TestClient(app, headers={"X-Birla-Request": "1"})
 
 
 def join(owner, other, email, role="editor"):
@@ -33,23 +30,24 @@ def test_account_profile_and_workspace(client):
     assert client.patch("/api/birla/account/profile", json={"name": ""}).status_code == 422
 
 
-def test_password_change_ends_other_sessions(client):
+def test_sessions_list_end_one_and_others(client):
     register(client, "owner@example.test")
-    other = second_client()
-    assert other.post("/api/auth/login", json={"email": "owner@example.test", "password": PW}).status_code == 200
-    bad = client.post("/api/birla/account/password", json={"current": "wrong-password-1", "new": "new-password-456"})
-    assert bad.status_code == 403
-    assert client.post("/api/birla/account/password", json={"current": PW, "new": "short"}).status_code == 422
-    assert client.post("/api/birla/account/password", json={"current": PW, "new": PW}).status_code == 422
-    ok = client.post("/api/birla/account/password", json={"current": PW, "new": "new-password-456"})
-    assert ok.status_code == 200 and ok.json()["ended_sessions"] == 1
-    assert other.get("/api/me").status_code == 401  # other device signed out
-    assert client.get("/api/me").status_code == 200  # this device stays
-    fresh = second_client()
-    assert fresh.post("/api/auth/login", json={"email": "owner@example.test", "password": PW}).status_code == 401
-    assert fresh.post("/api/auth/login", json={"email": "owner@example.test", "password": "new-password-456"}).status_code == 200
+    other, third = second_client(), second_client()
+    register(other, "owner@example.test")
+    register(third, "owner@example.test")
+    rows = client.get("/api/birla/account/sessions").json()["sessions"]
+    assert len(rows) == 3 and sum(r["current"] for r in rows) == 1
+    mine = next(r for r in rows if r["current"])
+    assert client.delete(f"/api/birla/account/sessions/{mine['id']}").status_code == 422  # use «Выйти»
+    victim = next(r for r in rows if not r["current"])
+    assert client.delete(f"/api/birla/account/sessions/{victim['id']}").status_code == 200
+    assert client.delete(f"/api/birla/account/sessions/{victim['id']}").status_code == 404
+    assert [other.get("/api/me").status_code, third.get("/api/me").status_code].count(401) == 1
     assert client.post("/api/birla/account/sessions/revoke-others").json()["ended_sessions"] == 1
-    assert fresh.get("/api/me").status_code == 401
+    assert other.get("/api/me").status_code == 401 and third.get("/api/me").status_code == 401
+    assert client.get("/api/me").status_code == 200
+    assert client.post("/api/birla/account/password", json={"current": "x" * 12, "new": "y" * 12}).status_code in (404, 405)
+    assert client.post("/api/auth/login", json={"email": "owner@example.test", "password": "x" * 12}).status_code in (404, 405)
 
 
 def test_team_roles_last_owner_and_permissions(client):
@@ -105,3 +103,45 @@ def test_audit_paging_and_search(client):
     assert page["total"] == 30 and len(page["rows"]) == 10 and page["pages"] == 3
     assert client.get("/api/birla/account/audit", params={"q": "nothing-like-this"}).json()["total"] == 0
     assert client.get("/api/birla/account/audit", params={"size": 999}).json()["size"] == 100
+
+
+def test_telegram_invite_requires_verified_recipient(client):
+    register(client, "owner@example.test")
+    created = client.post("/api/invites", json={"telegram_phone": "+998 (90) 123-45-67", "role": "editor"})
+    assert created.status_code == 200
+    token = created.json()["token"]
+    pending = client.get("/api/birla/account/team").json()["invites"][0]
+    assert pending["telegram_phone"] == "+998901234567" and pending["email"] == ""
+    recipient = second_client()
+    register(recipient, "recipient@example.test")
+    assert recipient.post("/api/invites/accept", json={"token": token}).status_code == 403
+    with db() as c:
+        c.execute("UPDATE users SET phone=? WHERE email=?", ("+998901234567", "recipient@example.test"))
+    # A phone on its own is insufficient: Telegram must have verified it.
+    assert recipient.post("/api/invites/accept", json={"token": token}).status_code == 403
+    with db() as c:
+        c.execute("INSERT INTO telegram_accounts VALUES(?,?,?,?,?)", ("+998901234567", 123456, 123456, "Recipient", "2026-12-12"))
+    assert client.post("/api/invites/accept", json={"token": token}).status_code == 403
+    assert recipient.post("/api/invites/accept", json={"token": token}).status_code == 200
+    assert recipient.post("/api/invites/accept", json={"token": token}).status_code == 403
+    tenant = client.get("/api/me").json()["tenant_id"]
+    recipient.post("/api/workspace", json={"tenant_id": tenant})
+    assert recipient.get("/api/me").json()["role"] == "editor"
+    assert recipient.post("/api/invites", json={"telegram_phone": "+998901234567"}).status_code == 403
+
+
+def test_telegram_invite_validation_expiry_and_revocation(client):
+    register(client, "owner@example.test")
+    for value in ("", "@username", "123", "abc998901234567"):
+        assert client.post("/api/invites", json={"telegram_phone": value}).status_code == 422
+    assert client.post("/api/invites", json={}).status_code == 422
+    assert client.post("/api/invites", json={"telegram_phone": "+998901234567", "email": "a@b.test"}).status_code == 422
+    for revoke in (False, True):
+        token = client.post("/api/invites", json={"telegram_phone": "+998901234567"}).json()["token"]
+        if revoke:
+            pending = client.get("/api/birla/account/team").json()["invites"][0]
+            assert client.delete("/api/birla/account/team/invites/" + pending["id"]).status_code == 200
+        else:
+            with db() as c:
+                c.execute("UPDATE invites SET expires=0")
+        assert client.post("/api/invites/accept", json={"token": token}).status_code == 403

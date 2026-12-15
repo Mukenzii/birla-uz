@@ -6,11 +6,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const ts = require('typescript');
 const cache = new Map();
+/** The data modules translate labels through ./i18n; here they keep the Russian source text. */
+const I18N={t:(s)=>s,formatMessage:(key,...v)=>key.replace(/\{(\d+)\}/g,(_,i)=>String(v[Number(i)]))};
 function load(name) {
   if(cache.has(name)) return cache.get(name);
   const module={exports:{}}; cache.set(name,module.exports);
   const source=ts.transpileModule(fs.readFileSync(path.join(__dirname,name+'.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  vm.runInNewContext(source,{module,exports:module.exports,require:p=>p.startsWith('./')?load(p.slice(2)):require(p),Intl,Date,Map,Set,console});
+  vm.runInNewContext(source,{module,exports:module.exports,require:p=>p==='./i18n'?I18N:p.startsWith('./')?load(p.slice(2)):require(p),Intl,Date,Map,Set,console});
   return module.exports;
 }
 const d=load('buyouts-data');

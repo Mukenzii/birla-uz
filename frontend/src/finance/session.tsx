@@ -1,8 +1,13 @@
+import { ThemePicker } from "./theme";
+import { formatMessage } from "./i18n";
+import { getLocale } from "./locale";
+import { t as translate } from "./i18n";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -52,6 +57,7 @@ export function SessionRoot({
   const [connections, setConnections] = useState<Connection[]>([]);
 
   const load = useCallback(async () => {
+    if (new URLSearchParams(location.search).has("invite")) sessionStorage.removeItem(DEMO_KEY);
     if (sessionStorage.getItem(DEMO_KEY) === "demo") {
       applyFinance("demo");
       applyBuyouts();
@@ -123,122 +129,121 @@ export function SessionRoot({
     return (
       <div className="auth-shell">
         <Card className="auth-card" aria-busy="true">
-          <span className="ui-spinner" aria-hidden="true" />
-          Загрузка…
-        </Card>
+          <span className="ui-spinner" aria-hidden="true" />{translate("Загрузка…")}</Card>
       </div>
     );
   if (phase === "auth")
     return (
-      <AuthScreen
-        serverError={error}
-        onDone={load}
-        onDemo={() => {
-          sessionStorage.setItem(DEMO_KEY, "demo");
-          load();
-        }}
-      />
+      <AuthScreen serverError={error} onDone={load} />
     );
   return (
     <SessionContext.Provider value={session}>
-      {children(version)}
+      {translate(children(version))}
     </SessionContext.Provider>
   );
 }
 
-function AuthScreen({
-  serverError,
-  onDone,
-  onDemo,
-}: {
-  serverError: string;
-  onDone: () => void;
-  onDemo: () => void;
-}) {
-  const [tab, setTab] = useState<"login" | "register">("login");
-  const [form, setForm] = useState({ email: "", password: "", name: "", company: "" });
+/* The demo-mode button is hidden until the demo is ready. */
+function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () => void }) {
+  const [login, setLogin] = useState<{ nonce: string; bot_url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm({ ...form, [k]: e.target.value });
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  const done = useRef(onDone);
+  done.current = onDone;
+
+  const invitation = new URLSearchParams(location.search).get("invite");
+  const autoStarted = useRef(false);
+
+  function openTelegram(botUrl: string) {
+    const url = new URL(botUrl);
+    const params = new URLSearchParams({ domain: url.pathname.slice(1) });
+    const start = url.searchParams.get("start");
+    if (start) params.set("start", start);
+    // Use the registered app handler in this tab; keep Birla open to poll for approval.
+    window.location.href = `tg://resolve?${params}`;
+  }
+
+  async function start() {
     setBusy(true);
     setError("");
     try {
-      await api(tab === "login" ? "/api/auth/login" : "/api/auth/register", {
-        method: "POST",
-        body:
-          tab === "login"
-            ? { email: form.email, password: form.password }
-            : {
-                email: form.email,
-                password: form.password,
-                name: form.name || "Владелец",
-                company: form.company || "Мой бизнес",
-              },
-      });
-      onDone();
+      const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: { invite: invitation } });
+      setLogin(r);
+      openTelegram(r.bot_url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка");
     } finally {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (invitation && !autoStarted.current) {
+      autoStarted.current = true;
+      void start();
+    }
+  }, [invitation]);
+
+  // Wait for the confirmation in Telegram.
+  useEffect(() => {
+    if (!login) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const r = await api<{ status: "waiting" | "ok" | "expired" | "cancelled"; invited?: boolean }>("/api/auth/telegram/poll", {
+          method: "POST",
+          body: { nonce: login.nonce },
+        });
+        if (stopped) return;
+        if (r.status === "ok") {
+          if (r.invited) history.replaceState(null, "", "/team");
+          return done.current();
+        }
+        if (r.status === "waiting") return void setTimeout(tick, 2000);
+        setLogin(null);
+        setError(r.status === "expired" ? "Время вышло" : "Вход отменён");
+      } catch (err) {
+        if (stopped) return;
+        setLogin(null);
+        setError(err instanceof Error ? err.message : "Ошибка");
+      }
+    };
+    const first = setTimeout(tick, 2000);
+    return () => {
+      stopped = true;
+      clearTimeout(first);
+    };
+  }, [login]);
+
   return (
     <div className="auth-shell">
       <Card className="auth-card">
-        <img
-          className="auth-logo"
-          src="/brand/birla-black.svg"
-          alt="Birla"
-          width="365"
-          height="144"
-        />
-        <Heading level={1}>{tab === "login" ? "Вход" : "Регистрация"}</Heading>
-        <Segments<"login" | "register">
-          label="Вход или регистрация"
-          value={tab}
-          items={[
-            ["login", "Вход"],
-            ["register", "Регистрация"],
-          ]}
-          onChange={(v) => {
-            setTab(v);
-            setError("");
-          }}
-        />
-        <form className="auth-form" onSubmit={submit}>
-          {tab === "register" && (
-            <>
-              <Field label="Имя" value={form.name} onChange={set("name")} autoComplete="name" maxLength={100} />
-              <Field label="Компания" value={form.company} onChange={set("company")} autoComplete="organization" maxLength={100} />
-            </>
-          )}
-          <Field label="Email" type="email" required value={form.email} onChange={set("email")} autoComplete="email" />
-          <Field
-            label="Пароль"
-            type="password"
-            required
-            minLength={12}
-            maxLength={128}
-            value={form.password}
-            onChange={set("password")}
-            autoComplete={tab === "login" ? "current-password" : "new-password"}
-            hint="Минимум 12 символов"
-          />
-          {(error || serverError) && (
-            <p className="form-error" role="alert">
-              {error || serverError}
+        <img className="auth-logo" src="/brand/birla-black.svg" alt="Birla" width="365" height="144" />
+        <Heading level={1}>{translate("Вход")}</Heading>
+        {login ? (
+          <>
+            <p className="auth-wait" role="status">
+              <RefreshCw />
+              {translate("Ожидаем подтверждение в Telegram")}
             </p>
-          )}
-          <Button type="submit" variant="primary" className="primary" loading={busy}>
-            {tab === "login" ? "Войти" : "Создать аккаунт"}
+            <Button variant="primary" className="primary" onClick={() => openTelegram(login.bot_url)}>
+              {translate("Открыть Telegram")}
+            </Button>
+            <Button variant="ghost" onClick={() => setLogin(null)}>
+              {translate("Отмена")}
+            </Button>
+          </>
+        ) : (
+          <Button variant="primary" className="primary" onClick={start} loading={busy}>
+            {translate("Войти через Telegram")}
           </Button>
-        </form>
-        <Button variant="ghost" className="outline" onClick={onDemo}>
-          Демо-режим
-        </Button>
+        )}
+        {(error || serverError) && (
+          <p className="form-error" role="alert">
+            {translate(error || serverError)}
+          </p>
+        )}
+        <ThemePicker />
       </Card>
     </div>
   );
@@ -260,23 +265,93 @@ const STAGE_LABEL: Record<SyncProgress["stage"], string> = {
   products: "Товары",
   orders: "Заказы",
   expenses: "Расходы",
+  fbs: "FBS-заказы",
   saving: "Сохранение",
 };
-const count = (n: number) => new Intl.NumberFormat("ru-RU").format(n);
+const count = (n: number) => new Intl.NumberFormat(getLocale()).format(n);
 
-/** "Заказы 5 200 из 12 230 · магазин 1 из 2" */
+/** "Заказы 5 200 из 12 230 · магазин 1 из 2". Each piece is translated on its own, so the line never mixes languages. */
 export function syncDetail(p: SyncProgress) {
-  const amount = p.total ? `${count(p.done)} из ${count(p.total)}` : p.done ? count(p.done) : "";
-  const shop = p.shops > 1 && p.stage !== "saving" ? ` · магазин ${p.shop} из ${p.shops}` : "";
-  return `${STAGE_LABEL[p.stage]}${amount ? " " + amount : ""}${shop}`;
+  const amount = p.total ? formatMessage("{0} из {1}", count(p.done), count(p.total)) : p.done ? count(p.done) : "";
+  const shop = p.shops > 1 && p.stage !== "saving" ? " · " + formatMessage("магазин {0} из {1}", p.shop, p.shops) : "";
+  return `${translate(STAGE_LABEL[p.stage])}${amount ? " " + amount : ""}${shop}`;
 }
 
-export function SyncMeter({ progress }: { progress: SyncProgress | null | undefined }) {
-  const pct = Math.max(1, Math.min(99, Math.round(progress?.percent ?? 0)));
+const syncPercent = (p: SyncProgress | null | undefined) => (p ? Math.max(1, Math.min(99, Math.round(p.percent ?? 0))) : null);
+
+/** Wide banner above the overview while Uzum data loads: a spinning sync icon, the current stage and a bar that fills up.
+    Without progress yet, the bar runs as an indeterminate stripe. */
+export function SyncBannerView({ progress }: { progress: SyncProgress | null | undefined }) {
+  const pct = syncPercent(progress);
   return (
-    <span className="sync-meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+    <section className="sync-banner" aria-label={translate("Синхронизация данных")}>
+      <span className="sync-banner-icon" aria-hidden="true">
+        <RefreshCw />
+      </span>
+      <div className="sync-banner-body">
+        <div className="sync-banner-head">
+          <b>{translate("Идёт синхронизация с\u00a0Uzum")}</b>
+          <span className="sync-banner-pct">{pct === null ? "…" : `${pct}%`}</span>
+        </div>
+        <p>
+          {progress ? syncDetail(progress) : translate("Готовим загрузку…")}
+          <span className="sync-banner-note">{translate("Цифры обновятся, когда загрузка закончится.")}</span>
+        </p>
+        <span
+          className={`sync-banner-track${pct === null ? " is-waiting" : ""}`}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct ?? undefined}
+          aria-label={translate("Синхронизация данных")}
+        >
+          <i style={pct === null ? undefined : { width: `${pct}%` }} />
+        </span>
+      </div>
+    </section>
+  );
+}
+
+/** Made-up progress that loops from 0 to 99%, for previews of the banner without a real Uzum sync. */
+const DEMO_STAGES: SyncProgress["stage"][] = ["shops", "products", "orders", "expenses", "saving"];
+export function useDemoSyncProgress(enabled = true): SyncProgress | null {
+  const [percent, setPercent] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const id = setInterval(() => setPercent((p) => (p >= 99 ? 0 : p + 3)), 900);
+    return () => clearInterval(id);
+  }, [enabled]);
+  if (percent === 0) return null;
+  const step = Math.floor(percent / 20);
+  return { stage: DEMO_STAGES[Math.min(DEMO_STAGES.length - 1, step)], shop: Math.min(5, step + 1), shops: 5, done: percent * 410, total: 41_000, percent, at: "" };
+}
+
+/* Local development only: open a page with ?sync-preview to see the banner with demo progress. */
+const SYNC_PREVIEW = import.meta.env.DEV && new URLSearchParams(location.search).has("sync-preview");
+
+/** A connection's first import (all history). Routine updates read only recent days and stay quiet. */
+const firstLoad = (c: { last_success?: string | number | null; progress?: SyncProgress | null }) =>
+  c.progress?.mode ? c.progress.mode === "full" : !c.last_success;
+
+/** Shows the banner only while one of the workspace's connections runs its first, full import. */
+export function SyncBanner() {
+  const s = useSession();
+  const demo = useDemoSyncProgress(SYNC_PREVIEW);
+  if (SYNC_PREVIEW) return <SyncBannerView progress={demo} />;
+  if (s.mode === "demo") return null;
+  const running = s.connections.find((c) => c.state === "running" && firstLoad(c));
+  return running ? <SyncBannerView progress={running.progress} /> : null;
+}
+
+/** `lastSuccess` tells a connection's first import (no earlier success) from a routine update before progress names it. */
+export function SyncMeter({ progress, lastSuccess = null }: { progress: SyncProgress | null | undefined; lastSuccess?: string | number | null }) {
+  const pct = Math.max(1, Math.min(99, Math.round(progress?.percent ?? 0)));
+  // Only a connection's first load is a big, orange event; routine updates stay quiet.
+  const first = firstLoad({ progress, last_success: lastSuccess });
+  return (
+    <span className={first ? "sync-meter" : "sync-meter quiet"} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <span className="sync-meter-head">
-        <b>Синхронизация {progress ? `${pct}%` : "…"}</b>
+        <b>{translate(first ? "Первая загрузка " : "Обновление ")}{progress ? `${pct}%` : "…"}</b>
         {progress && <small>{syncDetail(progress)}</small>}
       </span>
       <span className="sync-meter-track">
@@ -286,42 +361,42 @@ export function SyncMeter({ progress }: { progress: SyncProgress | null | undefi
   );
 }
 
-export function DataStatus() {
+/** Data source badge for page headings. With `banner`, the page shows SyncBanner instead, so the compact meter is left out. */
+export function DataStatus({ banner = false }: { banner?: boolean } = {}) {
   const s = useSession();
   const waiting = s.connections.some((c) => c.state === "waiting");
   if (s.mode === "demo")
     return (
       <span className="demo-badge">
-        <i />
-        Демо-данные
-      </span>
+        <i />{translate("Демо-данные")}</span>
     );
   const running = s.connections.find((c) => c.state === "running");
+  if (running && banner && firstLoad(running)) return null;
   if (running)
     return (
       <span className="live-status">
-        <SyncMeter progress={running.progress} />
+        <SyncMeter progress={running.progress} lastSuccess={running.last_success} />
       </span>
     );
   return (
     <span className="live-status">
-      <Badge tone={waiting ? "warning" : s.hasData ? "success" : "neutral"}>
-        {waiting ? "Uzum · ожидает повтора" : s.generatedAt
+      <Badge tone={waiting ? "warning" : s.hasData ? "info" : "neutral"}>
+        {translate(waiting ? "Uzum · ожидает повтора" : s.generatedAt
             ? "Uzum · " +
-              new Intl.DateTimeFormat("ru-RU", {
+              new Intl.DateTimeFormat(getLocale(), {
                 day: "numeric",
                 month: "short",
                 hour: "2-digit",
                 minute: "2-digit",
                 timeZone: "Asia/Tashkent",
               }).format(new Date(s.generatedAt))
-            : "Uzum"}
+            : "Uzum")}
       </Badge>
       {s.connections.length > 0 && (
         <Button
           className="icon-button"
-          aria-label="Синхронизировать"
-          title="Синхронизировать"
+          aria-label={translate("Синхронизировать")}
+          title={translate("Синхронизировать")}
           disabled={s.syncing || !s.connections.some(canSyncConnection)}
           onClick={() => s.syncAll()}
         >
@@ -357,7 +432,7 @@ export function ConnectPanel() {
       <div className="empty-state">
         <PlugZap />
         <Heading level={3}>
-          {s.connections.length ? "Нет данных магазина" : "Подключите магазин Uzum"}
+          {translate(s.connections.length ? "Нет данных магазина" : "Подключите магазин Uzum")}
         </Heading>
       </div>
       {s.connections.length > 0 && (
@@ -365,7 +440,7 @@ export function ConnectPanel() {
           {s.connections.map((c) => (
             <li key={c.id}>
               <Store />
-              <strong>{c.name}</strong>
+              <strong>{translate(c.name)}</strong>
               <Badge
                 tone={
                   c.state === "error"
@@ -377,7 +452,7 @@ export function ConnectPanel() {
                         : "neutral"
                 }
               >
-                {stateLabel(c)}
+                {translate(stateLabel(c))}
               </Badge>
               {c.state !== "running" && c.state !== "disabled" && (
                 <Button
@@ -390,18 +465,16 @@ export function ConnectPanel() {
                     s.reload();
                   }}
                 >
-                  <RefreshCw />
-                  Повторить
-                </Button>
+                  <RefreshCw />{translate("Повторить")}</Button>
               )}
             </li>
           ))}
         </ul>
       )}
       <form className="connect-form" onSubmit={connect}>
-        <Field label="Название" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
+        <Field label={translate("Название")} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} />
         <Field
-          label="API-ключ продавца Uzum"
+          label={translate("API-ключ продавца Uzum")}
           type="password"
           value={key}
           onChange={(e) => setKey(e.target.value)}
@@ -411,12 +484,10 @@ export function ConnectPanel() {
         />
         {error && (
           <p className="form-error" role="alert">
-            {error}
+            {translate(error)}
           </p>
         )}
-        <Button type="submit" variant="primary" className="primary" loading={busy}>
-          Подключить
-        </Button>
+        <Button type="submit" variant="primary" className="primary" loading={busy}>{translate("Подключить")}</Button>
       </form>
     </Card>
   );

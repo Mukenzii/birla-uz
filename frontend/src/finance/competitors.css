@@ -190,7 +190,7 @@
   min-width: 0;
 }
 .cmp-tips li strong {
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
 }
 .cmp-tips li span {
   color: var(--color-muted);
@@ -253,7 +253,8 @@
 }
 @media (max-width: 640px) {
   .cmp-metrics {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8);
   }
   .cmp-search {
     flex-direction: column;
@@ -276,3 +277,33 @@
 .cmp-choice { justify-content: flex-start; height: auto; white-space: normal; text-align: left; }
 .cmp-choice span { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .cmp-choice small { color: var(--color-muted); overflow-wrap: anywhere; }
+.cmp-product-cell {
+  min-width: 16rem;
+  max-width: 24rem;
+  white-space: normal;
+}
+.cmp-product .cmp-link {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.cmp-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+.cmp-mine-label {
+  color: var(--muted);
+  margin-right: var(--space-4);
+}
+.cmp-mine-chip {
+  border: 1px solid var(--stroke);
+}
+.cmp-mine-chip.active {
+  border-color: var(--brand);
+  color: var(--brand);
+}

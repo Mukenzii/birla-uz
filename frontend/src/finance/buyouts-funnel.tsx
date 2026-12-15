@@ -1,3 +1,5 @@
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
 import { Card } from "./ui/primitives";
 import { Button, Heading } from "./ui/primitives";
 import { useState } from "react";
@@ -16,6 +18,9 @@ import {
   type Status,
 } from "./buyouts-data";
 import { Segments } from "./buyouts-controls";
+import { Bar, BarChart, LabelList, XAxis, YAxis } from "recharts";
+import { BirlaChart, Tooltip } from "./ui/charts";
+import { ChartTooltip } from "./ui/primitives";
 export function Funnel({ rows }: { rows: Order[] }) {
   const [unit, setUnit] = useState<"items" | "orders">("items"),
     [detail, setDetail] = useState<Status | null>(null);
@@ -33,7 +38,7 @@ export function Funnel({ rows }: { rows: Order[] }) {
     {
       name: "Не отменено",
       value: count(["bought", "returned", "transit"]),
-      note: `${money(count(["transit"]))} ещё в пути`,
+      note: formatMessage("{0} ещё в пути", money(count(["transit"]))),
     },
     {
       name: "Выдано",
@@ -64,11 +69,11 @@ export function Funnel({ rows }: { rows: Order[] }) {
     <Card as="section" className="">
       <div className="buy-section-head">
         <div>
-          <Heading level={2}>От заказа к выкупу</Heading>
-          <p>В пути — не значит потеряно</p>
+          <Heading level={2}>{translate("От заказа к выкупу")}</Heading>
+          <p>{translate("В пути — не значит потеряно")}</p>
         </div>
         <Segments<"items" | "orders">
-          label="Единица воронки"
+          label={translate("Единица воронки")}
           value={unit}
           onChange={setUnit}
           items={[
@@ -77,79 +82,69 @@ export function Funnel({ rows }: { rows: Order[] }) {
           ]}
         />
       </div>
-      <div className="buy-funnel">
-        {stages.map((s, i) => (
-          <div className="buy-funnel-stage" key={s.name}>
-            <div className="buy-funnel-title">
-              <span>{s.name}</span>
-              {i < 3 && <ArrowRight />}
-            </div>
-            <strong>
-              {money(s.value)}
-              <small>{unit === "items" ? "шт." : "заказов"}</small>
-            </strong>
-            <div className="buy-funnel-track">
-              <i
-                style={{
-                  width: `${stages[0].value ? (s.value / stages[0].value) * 100 : 0}%`,
-                }}
-              />
-            </div>
-            <p>{s.note}</p>
-          </div>
-        ))}
-      </div>
+      <BirlaChart variant="bar-horizontal" height={240} aria-label={translate("От заказа к выкупу")}>
+        <BarChart data={stages.map(s => ({ ...s, name: translate(s.name) }))}
+          layout="vertical" margin={{ top: 12, right: 72, bottom: 8, left: 0 }}>
+          <XAxis type="number" hide domain={[0, stages[0].value || 1]} />
+          <YAxis type="category" dataKey="name" width={130} />
+          <Tooltip content={({ active, payload }) => {
+            if (!active || !payload?.length) return null;
+            const stage = payload[0].payload;
+            return <ChartTooltip><strong>{stage.name}</strong>
+              <span>{translate(unit === "items" ? "Товары" : "Заказы")}<b>{money(stage.value)}</b></span>
+              <span>{translate(stage.note)}</span>
+            </ChartTooltip>;
+          }} />
+          <Bar dataKey="value" name={translate(unit === "items" ? "Товары" : "Заказы")}
+            fill="var(--color-brand)" radius={[0, 6, 6, 0]} barSize={20}>
+            <LabelList dataKey="value" position="right" offset={10}
+              formatter={(value) => money(Number(value))} fill="var(--color-ink)" />
+          </Bar>
+        </BarChart>
+      </BirlaChart>
       <div className="buy-funnel-bottom">
         <div className="buy-losses">
           <Button onClick={() => setDetail("cancelled")}>
             <CircleX />
-            <span>
-              Отменено<strong>{money(count(["cancelled"]))}</strong>
+            <span>{translate("Отменено")}<strong>{translate(money(count(["cancelled"])))}</strong>
             </span>
             <ArrowRight />
           </Button>
           <Button onClick={() => setDetail("returned")}>
             <Undo2 />
-            <span>
-              Возвращено<strong>{money(count(["returned"]))}</strong>
+            <span>{translate("Возвращено")}<strong>{translate(money(count(["returned"])))}</strong>
             </span>
             <ArrowRight />
           </Button>
           <Button onClick={() => setDetail("transit")}>
             <Truck />
-            <span>
-              В пути<strong>{money(count(["transit"]))}</strong>
+            <span>{translate("В пути")}<strong>{translate(money(count(["transit"])))}</strong>
             </span>
             <ArrowRight />
           </Button>
         </div>
         <div className="buy-reasons">
-          <Heading level={3}>Причины невыкупа</Heading>
+          <Heading level={3}>{translate("Причины невыкупа")}</Heading>
           {reasons.length ? (
             reasons.map(([reason, n]) => (
               <div key={reason}>
-                <span>{reason}</span>
-                <b>{money(n)}</b>
+                <span>{translate(reason)}</span>
+                <b>{translate(money(n))}</b>
               </div>
             ))
           ) : (
-            <p className="buy-muted">В этой выборке нет отмен и возвратов.</p>
+            <p className="buy-muted">{translate("В этой выборке нет отмен и возвратов.")}</p>
           )}
         </div>
       </div>
-      <p className="buy-note">
-        Процент выкупа: {percent(total.buyout)} от завершённых товаров. Без
-        возврата осталось {percent(total.retained)} выданных товаров. Стоимость
-        отмен и возвратов — {compact(total.lostValue)} сум.
-      </p>
+      <p className="buy-note">{translate("Процент выкупа: ")}{translate(percent(total.buyout))}{translate(" от завершённых товаров. Без возврата осталось ")}{translate(percent(total.retained))}{translate(" выданных товаров. Стоимость отмен и возвратов — ")}{translate(compact(total.lostValue))}{translate(" сум.")}</p>
       <Modal
         open={detail !== null}
         onClose={() => setDetail(null)}
-        title={detail ? labels[detail] : ""}
+        title={translate(detail ? labels[detail] : "")}
       >
         <p className="modal-intro">
-          {LIVE ? "Заказы" : "Демонстрационные заказы"} из текущей выборки.
-        </p>
+          {translate(LIVE ? "Заказы" : "Демонстрационные заказы")}{translate(" из текущей выборки.")}</p>
         <div className="buy-order-details">
           {rows.filter((r) => r.status === detail).length ? (
             rows
@@ -157,16 +152,16 @@ export function Funnel({ rows }: { rows: Order[] }) {
               .map((r) => (
                 <div key={r.id}>
                   <span>
-                    {VARIANTS.find((v) => v.id === r.sku)?.title}
+                    {translate(VARIANTS.find((v) => v.id === r.sku)?.title)}
                     <small>
-                      {r.sku} · Заказан {shortDate(r.ordered)}
+                      <span className="ui-sku">{translate(r.sku)}</span>{translate(" · Заказан ")}{translate(shortDate(r.ordered))}
                     </small>
                   </span>
-                  <b>{r.qty} шт.</b>
+                  <b>{r.qty}{translate(" шт.")}</b>
                 </div>
               ))
           ) : (
-            <p>Таких заказов в выбранном периоде нет.</p>
+            <p>{translate("Таких заказов в выбранном периоде нет.")}</p>
           )}
         </div>
       </Modal>
@@ -196,7 +191,7 @@ export function Insights({
       ? {
           p: leader,
           label: leader.profit >= 0 ? "Лидер по прибыли" : "Наименьший убыток",
-          note: `${compact(leader.profit)} сум · маржа ${percent(leader.margin)}`,
+          note: formatMessage("{0} сум · маржа {1}", compact(leader.profit), percent(leader.margin)),
           icon: PackageCheck,
         }
       : null,
@@ -204,7 +199,7 @@ export function Insights({
       ? {
           p: low,
           label: "Низкий выкуп",
-          note: `${percent(low.buyout)} · ${low.cancelled + low.returned} товаров не выкуплено`,
+          note: formatMessage("{0} · {1} товаров не выкуплено", percent(low.buyout), low.cancelled + low.returned),
           icon: CircleX,
         }
       : null,
@@ -212,14 +207,14 @@ export function Insights({
       ? {
           p: economy,
           label: "Проверьте экономику",
-          note: `Маржа ${percent(economy.margin)} · расходы ${percent(economy.revenue ? ((economy.cost + economy.withholding + economy.tax) / economy.revenue) * 100 : null)}`,
+          note: formatMessage("Маржа {0} · расходы {1}", percent(economy.margin), percent(economy.revenue ? ((economy.cost + economy.withholding + economy.tax) / economy.revenue) * 100 : null)),
           icon: Undo2,
         }
       : null,
   ].filter((c) => c !== null);
   if (!cards.length) return null;
   return (
-    <section className="buy-insights" aria-label="Подсказки по товарам">
+    <section className="buy-insights" aria-label={translate("Подсказки по товарам")}>
       {cards.map((c) => (
         <Button
           className="card buy-insight"
@@ -228,11 +223,11 @@ export function Insights({
         >
           <span className="buy-insight-label">
             <c.icon />
-            {c.label}
+            {translate(c.label)}
             <ArrowRight />
           </span>
-          <strong>{c.p.title}</strong>
-          <span>{c.note}</span>
+          <strong>{translate(c.p.title)}</strong>
+          <span>{translate(c.note)}</span>
         </Button>
       ))}
     </section>

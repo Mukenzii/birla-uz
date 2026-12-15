@@ -2,7 +2,9 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from . import competitors, shop_lookup
+import json
+
+from . import collector, competitors, shop_lookup
 from .analytics import stamp, today
 from .db import db
 from .security import current, permit
@@ -28,6 +30,34 @@ def get_analysis(shop: str, u=Depends(current)):
     if out["status"] == "invalid":
         raise HTTPException(422, "Укажите магазин Uzum: ссылку uzum.uz/uz/shop/... или его адрес.")
     return out
+
+
+@router.get("/mine")
+def my_stores(u=Depends(current)):
+    """The workspace's connected stores with their public Uzum address when it is known.
+
+    The seller API shop id is the same id the public storefront carries, so a store is matched by it, or else by
+    one of its products. A store not seen yet gets one product queued, so its address is known next time.
+    """
+    rows = []
+    with db() as c:
+        stores = c.execute("SELECT id,name FROM stores WHERE tenant_id=? ORDER BY name", (u["tenant_id"],)).fetchall()
+        for store_id, name in stores:
+            hit = c.execute("SELECT shop_slug FROM pub_products WHERE shop_id=? AND shop_slug IS NOT NULL LIMIT 1",
+                            (int(store_id) if str(store_id).isdigit() else -1,)).fetchone()
+            products = [str(json.loads(p).get("product_id") or "") for (p,) in c.execute(
+                "SELECT payload FROM records WHERE tenant_id=? AND kind='product' AND store_id=? LIMIT 50",
+                (u["tenant_id"], store_id))]
+            products = [x for x in products if x.isdigit()]
+            if not hit and products:
+                marks = ",".join("?" * len(products))
+                hit = c.execute(f"SELECT shop_slug FROM pub_products WHERE id IN ({marks}) AND shop_slug IS NOT NULL LIMIT 1",
+                                products).fetchone()
+                if not hit:
+                    collector.enqueue(c, "product", products[0], f"{collector.BASE}/uz/product/item-{products[0]}",
+                                      priority=2, source="own-store")
+            rows.append({"id": store_id, "name": name, "slug": hit[0] if hit else None})
+    return {"rows": rows}
 
 
 @router.get("/search")

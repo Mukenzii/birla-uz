@@ -1,4 +1,4 @@
-// Same-origin API client. Vite (dev and preview) proxies /api to the Falaq Analytics backend.
+// Same-origin API client. Vite (dev and preview) proxies /api to the Birla backend.
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -12,20 +12,31 @@ export async function api<T = unknown>(
   path: string,
   init: { method?: string; body?: unknown } = {},
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      method: init.method || "GET",
+  const method = init.method || "GET";
+  const send = () =>
+    fetch(path, {
+      method,
       credentials: "same-origin",
       headers: {
-        "x-falaq-request": "1",
+        "x-birla-request": "1",
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
-  } catch {
-    throw new ApiError(0, "Сервер недоступен");
+  // While the backend restarts (a few seconds) the proxy answers 502-504 or the connection fails.
+  // Reading is safe to repeat, so GET requests wait and try again before showing an error.
+  const waits = method === "GET" ? [1000, 2000, 3000, 4000] : [];
+  let response: Response | null = null;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      response = await send();
+      if (![502, 503, 504].includes(response.status) || attempt >= waits.length) break;
+    } catch {
+      if (attempt >= waits.length) throw new ApiError(0, "Сервер недоступен");
+    }
+    await new Promise((r) => setTimeout(r, waits[attempt]));
   }
+  if (!response) throw new ApiError(0, "Сервер недоступен");
   const text = await response.text();
   let data: any = null;
   try {
@@ -58,12 +69,14 @@ export type Connection = {
   progress?: SyncProgress | null;
 };
 export type SyncProgress = {
-  stage: "shops" | "products" | "orders" | "expenses" | "saving";
+  stage: "shops" | "products" | "orders" | "expenses" | "fbs" | "saving";
   shop: number;
   shops: number;
   done: number;
   total: number | null;
   percent: number;
+  /** full: first load of a connection; recheck: daily two-week pass; quick: days since the last sync. */
+  mode?: "full" | "recheck" | "quick";
   at: string;
 };
 

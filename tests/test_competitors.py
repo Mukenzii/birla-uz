@@ -137,3 +137,19 @@ def test_unique_titles_still_match_by_category():
     assert competitors.similarity(seller, other, 0.0)["total"] > competitors.MIN_SIMILARITY
     other["section_vec"] = {"9": 1.0}
     assert competitors.similarity(seller, other, 0.0)["total"] == 0.0
+
+
+def test_my_stores_are_offered_with_their_public_address(client, owner):
+    import json as _json
+    from backend.db import db as _db
+    t = owner["tenant_id"]
+    with _db() as c:
+        c.execute("INSERT INTO stores(id,tenant_id,name) VALUES('501',?,'Shop_A'),('502',?,'Shop_B'),('503',?,'Shop_C')", (t, t, t))
+        c.execute("INSERT INTO pub_products(id,title,shop_slug,shop_id) VALUES('9001','A','shop-a',501),('9002','B','shop-b',777)")
+        for pid, store in (("9002", "502"), ("9003", "503")):
+            c.execute("INSERT INTO records VALUES(?,?,?,?,?,?)", (t, "product", "p" + pid, store, "2026-12-10",
+                                                                  _json.dumps({"product_id": int(pid)})))
+    rows = {r["name"]: r["slug"] for r in client.get("/api/birla/competitors/mine").json()["rows"]}
+    assert rows == {"Shop_A": "shop-a", "Shop_B": "shop-b", "Shop_C": None}   # by shop id, by product, unknown
+    with _db() as c:  # the unknown store's product is queued, so its address is learned
+        assert [r["entity_id"] for r in c.execute("SELECT entity_id FROM pub_targets WHERE kind='product' AND source='own-store'")] == ["9003"]

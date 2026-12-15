@@ -1,0 +1,45 @@
+# Changelog
+
+## 0.1.0 — 2026-12-16
+
+First versioned MVP release, collecting the work previously shipped under `0.0.1`.
+
+### Seller workspace
+
+- Overview retains the established UI-kit design, 30-day default, urgent issues, missing-cost warnings and 7/14-day payout estimates. Removed the duplicate shortcut-card row.
+- Restored Analytics in navigation. Added a compact ABC view inside Analytics, with period/store filters, A/B/C groups and a product table. The standalone detailed ABC page remains disabled.
+- Sales & Profit groups Buyouts, Finance and Returns. Products & Stock retains cost-price entry, stock warnings and a simple ABC filter.
+- Simplified the calculator to cost and selling price, editable fees, profit, margin and break-even price.
+- Enabled Business Plan, purchasing/supply and FBS/DBS workflows.
+- Restored Market Research, Categories, Market Stores, Competitors and Product Comparison, including saved selections. Public-market figures remain labelled observations or estimates.
+- Added reversible shared feature flags. Dedicated Forecast, advanced ABC/calculator, Growth, Dead Stock, Claims, Warehouse and Team pages remain off; their code and saved data are preserved.
+
+### Telegram and reviews
+
+- Hourly, morning, daily, evening and weekly sales reports now arrive as **one photo message with the formatted report as its caption**.
+- Report images use the Birla UI kit, Onest, Birla logo, summary cards, product/store rows and totals. Fixed card-value alignment. Missing cost prices are shown explicitly; profit is never fabricated.
+- Hourly text has compact hour and day-to-date sections, bold amounts and explicit store scope. User-selected report days/times, master switch and quiet hours remain supported.
+- Review checking runs every ten minutes. Temporary read failures no longer unnecessarily disable automatic replies; expired sessions can refresh.
+- Connect an existing Uzum Seller account by email or phone. Store selection shows names rather than numeric IDs.
+- Saved Uzbek/Russian reply templates, selected ratings/stores, Telegram receipts, product names and exact Birla review links.
+- Review receipts include the customer's name; anonymous reviews remain anonymous. Manual replacements through Telegram require preview and confirmation.
+- Telegram-based sign-in and team-invitation flow remain available to existing members; team management UI is currently deferred.
+
+### Product cards and UI
+
+- Uzum-style product-card preparation with bilingual fields, category selection, characteristics, SKU variants, media and step navigation.
+- Visible translation actions automatically detect Uzbek/Russian and fill the paired language field.
+- WB/Ozon credential gating, category requirements, draft validation and submission/status workflows. Uzum drafts still require completion/publication in the seller cabinet; no direct Uzum publication is claimed.
+- Shared UI-kit form controls, headers, icons, spacing, themes and responsive layouts.
+- Saved forecast-versus-actual comparisons remain implemented behind the disabled Forecast feature.
+
+### Versioning
+
+- App sidebar, About page, backend OpenAPI and `/api/health` now share version `0.1.0`.
+- Repository instructions require version and changelog updates alongside future user-visible changes.
+
+### Validation and limits
+
+- Recent review changes: 49 focused tests passed. Single-message Telegram reports: 45 focused tests passed, and live photo/caption delivery was confirmed in the user's connected Telegram chat.
+- This release rebuilds the frontend and checks version consistency and the local health endpoint. Existing marketplace/API limitations remain documented; the release does not imply all marketplace publishing flows were exercised live.
+- Market estimates are not settled seller revenue. Report profit excludes taxes and separate expenses, and requires cost prices. No data migration or reset is required for this version update.

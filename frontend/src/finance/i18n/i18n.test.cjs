@@ -1,0 +1,106 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ts = require('typescript');
+const cache = new Map();
+const storage = new Map();
+const document = {documentElement: {lang: 'ru'}};
+function load(file) {
+  if (cache.has(file)) return cache.get(file).exports;
+  if (file.endsWith('.json')) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  const module = {exports: {}};
+  cache.set(file, module);
+  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true}}).outputText;
+  vm.runInNewContext(source, {module, exports: module.exports, document,
+    localStorage: {getItem: key => storage.get(key), setItem: (key,value) => storage.set(key,value)},
+    require: name => name.startsWith('.') ? load(path.resolve(path.dirname(file), name + (path.extname(name) ? '' : '.ts'))) : require(name),
+  });
+  return module.exports;
+}
+const locale = load(path.join(__dirname, '../locale.ts'));
+const {t, formatMessage} = load(path.join(__dirname, 'index.ts'));
+test('language changes notify subscribers, persist preference and update document language', () => {
+  let updates=0;
+  const stop=locale.subscribe(()=>updates++);
+  locale.setLanguage('en');
+  assert.equal(updates,1);
+  assert.equal(document.documentElement.lang,'en');
+  assert.equal(storage.get('birla.language'),'en');
+  assert.equal(locale.getLocale(),'en-US');
+  locale.setLanguage('en');
+  assert.equal(updates,1);
+  stop();
+});
+test('English interface text and explicit templates preserve product and store names', () => {
+  locale.setLanguage('en');
+  assert.equal(t('Выручка'),'Revenue');
+  assert.equal(formatMessage('В пути: {0} шт.', 21),'In transit: 21 units');
+  assert.equal(t('Письма из Корана · Подарочное издание'),'Письма из Корана · Подарочное издание');
+  assert.equal(t('Falaq Nashr'),'Falaq Nashr');
+  assert.equal(formatMessage('Удалить «{0}»', 'Письма из Корана'),'Delete “Письма из Корана”');
+  assert.equal(t(218200000),218200000);
+});
+test('switching back restores Russian without changing interpolation values', () => {
+  locale.setLanguage('ru');
+  assert.equal(t('Выручка'),'Выручка');
+  assert.equal(formatMessage('В пути: {0} шт.',21),'В пути: 21 шт.');
+  assert.equal(locale.getLocale(),'ru-RU');
+});
+test('every translated message preserves its placeholders', () => {
+  const dictionary=JSON.parse(fs.readFileSync(path.join(__dirname,'en.json'),'utf8'));
+  for (const [key,value] of Object.entries(dictionary)) {
+    assert.deepEqual([...key.matchAll(/\{\d+\}/g)].map(m=>m[0]).sort(),[...value.matchAll(/\{\d+\}/g)].map(m=>m[0]).sort(),key);
+  }
+});
+test('currency wording follows the selected language in labels and templates', () => {
+  locale.setLanguage('en');
+  assert.equal(t('сум'), 'sum');
+  assert.equal(t('Выручка, сум'), 'Revenue, sum');
+  assert.equal(formatMessage('{0} сум', '1,200'), '1,200 sum');
+  locale.setLanguage('ru');
+  assert.equal(t('сум'), 'сум');
+  assert.equal(formatMessage('{0} сум', '1 200'), '1 200 сум');
+});
+test('interface text in the pages is wrapped for translation and has an English entry', () => {
+  // Product names in the demo data and the native language name stay as they are.
+  const skip = new Set(['data.ts', 'buyouts-data.ts', 'header-actions.tsx']);
+  const root = path.join(__dirname, '..');
+  const dictionary = JSON.parse(fs.readFileSync(path.join(__dirname, 'en.json'), 'utf8'));
+  const cyr = /[А-Яа-яЁё]/, norm = (s) => s.trim().replace(/\s+/g, ' ');
+  const problems = [];
+  const files = [];
+  (function walk(dir) {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).isDirectory()) { if (f !== 'i18n') walk(p); }
+      else if (/\.tsx?$/.test(f) && !skip.has(f)) files.push(p);
+    }
+  })(root);
+  for (const file of files) {
+    const src = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const where = (n) => `${path.relative(root, file)}:${src.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
+    const visit = (n) => {
+      if (ts.isJsxText(n) && cyr.test(n.text)) problems.push(`${where(n)} raw JSX text «${norm(n.text)}»`);
+      if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && cyr.test(n.initializer.text)) problems.push(`${where(n)} raw attribute «${n.initializer.text}»`);
+      if (ts.isCallExpression(n) && /^(t|translate|formatMessage)$/.test(n.expression.getText(src))) {
+        const a = n.arguments[0];
+        if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in dictionary)) problems.push(`${where(a)} no English for «${norm(a.text)}»`);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(src);
+  }
+  assert.deepEqual(problems, []);
+});
+test('server text with counts matches its template entry; names with numbers stay as they are', () => {
+  locale.setLanguage('en');
+  assert.equal(t('13 заказ(ов)'), '13 order(s)');
+  assert.equal(t('1 SKU закончатся за 7 дней'), '1 SKU will run out within 7 days');
+  assert.equal(t('19 SKU · 11 274 сум в день'), '19 SKU · 11 274 UZS a day');
+  assert.equal(t('В сборке'), 'Packing');
+  assert.equal(t('Farzand tarbiyasida 700 saboq, 1-2-3 qismlari'), 'Farzand tarbiyasida 700 saboq, 1-2-3 qismlari');
+  locale.setLanguage('ru');
+  assert.equal(t('13 заказ(ов)'), '13 заказ(ов)');
+});

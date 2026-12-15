@@ -1,7 +1,9 @@
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Search } from "@/icons";
 import { Badge, Button, Card, Heading, Input } from "./ui/primitives";
-import { ROUTES, goTo, type Page } from "./routes";
+import { ROUTES, goTo, isPageEnabled, type Page } from "./routes";
 import { useSession } from "./session";
 import { version } from "../../package.json";
 import "./help.css";
@@ -109,7 +111,7 @@ const FAQ: Faq[] = [
   {
     group: "Аккаунт",
     q: "Как пригласить коллегу?",
-    a: "Команда → Пригласить: введите email и роль, отправьте ссылку. Она действует 72 часа.",
+    a: "Команда → Пригласить: введите номер Telegram и роль, отправьте ссылку в Telegram. Она действует 72 часа.",
     page: "team",
   },
   {
@@ -120,8 +122,14 @@ const FAQ: Faq[] = [
   },
   {
     group: "Аккаунт",
-    q: "Что происходит при смене пароля?",
-    a: "Все остальные сеансы завершаются, текущий остаётся. Минимум 12 символов.",
+    q: "Как войти в Birla?",
+    a: "Кнопка «Войти через Telegram» открывает бота Birla: подтвердите номер и нажмите «Войти». Сеансы — Настройки → Telegram.",
+    page: "settings",
+  },
+  {
+    group: "Аккаунт",
+    q: "Какие уведомления присылает бот?",
+    a: "Отчёты (почасовой, утренний, итоги дня и недели, план на день), заказы, склад, рынок и сбои синхронизации. Каждый тип включается отдельно в Настройки → Telegram или командой /settings в боте. «Ночью без звука» приглушает сообщения с 23:00 до 08:00.",
     page: "settings",
   },
 ];
@@ -136,7 +144,7 @@ export default function HelpPage() {
     const words = norm(q).split(/\s+/).filter(Boolean);
     return FAQ.map((f, i) => ({ ...f, i })).filter((f) => {
       const text = norm(`${f.group} ${f.q} ${f.a}`);
-      return words.every((w) => text.includes(w));
+      return (!f.page || isPageEnabled(f.page)) && words.every((w) => text.includes(w));
     });
   }, [q]);
   const groups = [...new Set(found.map((f) => f.group))];
@@ -146,21 +154,21 @@ export default function HelpPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Помощь</Heading>
-            <p>Как считаются показатели и где их найти</p>
+            <Heading level={1}>{translate("Помощь")}</Heading>
+            <p>{translate("Как считаются показатели и где их найти")}</p>
           </div>
         </div>
       </Card>
 
       <Card as="section" className="help-section">
         <div className="help-head">
-          <Heading level={2}>Вопросы и ответы</Heading>
+          <Heading level={2}>{translate("Вопросы и ответы")}</Heading>
           <div className="help-search">
             <Search aria-hidden="true" />
             <Input
               type="search"
-              aria-label="Поиск по вопросам"
-              placeholder="Выплаты, выкуп, выручка…"
+              aria-label={translate("Поиск по вопросам")}
+              placeholder={translate("Выплаты, выкуп, выручка…")}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -169,10 +177,10 @@ export default function HelpPage() {
             />
           </div>
         </div>
-        {found.length === 0 && <p className="help-empty">Ничего не найдено</p>}
+        {found.length === 0 && <p className="help-empty">{translate("Ничего не найдено")}</p>}
         {groups.map((g) => (
           <div key={g} className="help-group">
-            <Heading level={3}>{g}</Heading>
+            <Heading level={3}>{translate(g)}</Heading>
             <ul className="help-faq">
               {found
                 .filter((f) => f.group === g)
@@ -187,14 +195,14 @@ export default function HelpPage() {
                         aria-controls={`faq-${f.i}`}
                         onClick={() => setOpen(open === f.i ? null : f.i)}
                       >
-                        {f.q}
+                        {translate(f.q)}
                       </Button>
                       {expanded && (
                         <div id={`faq-${f.i}`} className="help-answer">
-                          <p>{f.a}</p>
+                          <p>{translate(f.a)}</p>
                           {f.page && (
                             <Button variant="outline" size="sm" onClick={() => goTo(f.page!)}>
-                              {titleOf(f.page)}
+                              {translate(titleOf(f.page))}
                               <ArrowUpRight />
                             </Button>
                           )}
@@ -211,22 +219,20 @@ export default function HelpPage() {
       <div className="ui-card-grid help-grid">
         <Card as="section" className="help-section">
           <div className="help-head">
-            <Heading level={2}>Быстрый переход</Heading>
+            <Heading level={2}>{translate("Быстрый переход")}</Heading>
           </div>
           <ul className="help-shortcuts">
             {SHORTCUT_PAGES.map((r, i) => (
               <li key={r.page}>
-                <span className="help-kbd" aria-label={`Alt плюс ${keyOf(i)}`}>
+                <span className="help-kbd" aria-label={translate(formatMessage("Alt плюс {0}", keyOf(i)))}>
                   <kbd>Alt</kbd>
-                  <kbd>{keyOf(i)}</kbd>
+                  <kbd>{translate(keyOf(i))}</kbd>
                 </span>
                 <span className="help-route">
-                  <strong>{r.title}</strong>
-                  <code>{r.path}</code>
+                  <span>{translate(r.title)}</span>
+                  <code>{translate(r.path)}</code>
                 </span>
-                <Button variant="outline" size="sm" onClick={() => goTo(r.page)}>
-                  Открыть
-                </Button>
+                <Button variant="outline" size="sm" onClick={() => goTo(r.page)}>{translate("Открыть")}</Button>
               </li>
             ))}
           </ul>
@@ -253,15 +259,15 @@ function AppInfo() {
   const rows: [string, ReactNode][] = [
     ["Приложение", "Birla"],
     ["Версия", version],
-    ["Режим", session.mode === "demo" ? <Badge tone="warning">Демо</Badge> : <Badge tone="success">Рабочий</Badge>],
+    ["Режим", session.mode === "demo" ? <Badge tone="warning">{translate("Демо")}</Badge> : <Badge tone="success">{translate("Рабочий")}</Badge>],
     [
       "Сервер",
       health === "checking" ? (
-        <Badge>Проверка</Badge>
+        <Badge>{translate("Проверка")}</Badge>
       ) : health === "ok" ? (
-        <Badge tone="success">Доступен</Badge>
+        <Badge tone="success">{translate("Доступен")}</Badge>
       ) : (
-        <Badge tone="danger">Недоступен</Badge>
+        <Badge tone="danger">{translate("Недоступен")}</Badge>
       ),
     ],
     ["Пользователь", session.user?.email ?? "—"],
@@ -269,13 +275,13 @@ function AppInfo() {
   return (
     <Card as="section" className="help-section">
       <div className="help-head">
-        <Heading level={2}>О приложении</Heading>
+        <Heading level={2}>{translate("О приложении")}</Heading>
       </div>
       <dl className="help-info">
         {rows.map(([k, v]) => (
           <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
+            <dt>{translate(k)}</dt>
+            <dd>{translate(v)}</dd>
           </div>
         ))}
       </dl>

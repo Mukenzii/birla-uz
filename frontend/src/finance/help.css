@@ -117,7 +117,7 @@
   background: var(--color-surface);
   font-family: var(--font-ui);
   font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-medium);
   color: var(--color-ink);
 }
 .help-route {
@@ -129,6 +129,9 @@
 .help-route code {
   font-size: var(--text-caption);
   color: var(--color-muted);
+}
+.help-route > span {
+  font-weight: var(--weight-medium);
 }
 .help-info {
   display: grid;

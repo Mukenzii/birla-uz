@@ -1,0 +1,45 @@
+.tool-page { min-width: 0; }
+.tool-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12); margin-block: var(--space-16); }
+.tool-toolbar > .ui-input { flex: 1 1 260px; min-width: 0; max-width: 420px; }
+.tool-muted { color: var(--color-muted); font-size: var(--text-label); line-height: 1.5; }
+.tool-scroll { overflow-x: auto; max-width: 100%; }
+.tool-table { width: 100%; min-width: 760px; border-collapse: collapse; }
+.tool-table th, .tool-table td { text-align: start; padding: var(--space-12); border-bottom: var(--stroke) solid var(--color-border); vertical-align: middle; font-variant-numeric: tabular-nums; }
+.tool-table td { white-space: normal; }
+.tool-table td strong { display: block; max-width: 380px; font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.tool-table td small { display: block; margin-top: var(--space-4); color: var(--color-muted); overflow-wrap: anywhere; }
+.tool-pager { display: flex; flex-wrap: wrap; justify-content: end; align-items: center; gap: var(--space-12); margin-top: var(--space-16); }
+.tool-form { display: grid; gap: var(--space-16); margin-top: var(--space-16); }
+.tool-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-16); align-items: end; }
+.tool-field { display: grid; gap: var(--space-8); min-width: 0; margin-block: var(--space-16); }
+.tool-field textarea { box-sizing: border-box; width: 100%; min-height: 110px; padding: var(--space-12); border: var(--stroke) solid var(--color-border); border-radius: var(--radius-12); background: var(--color-surface,white); color: var(--color-ink); font: inherit; line-height: 1.5; resize: vertical; }
+.tool-field textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+.tool-preview { padding: var(--space-16); border: var(--stroke) solid var(--color-border); border-radius: var(--radius-12); margin-block: var(--space-16); overflow-wrap: anywhere; }
+.tool-preview p { white-space: pre-wrap; }
+.tool-check { display: flex; }
+.tool-page summary { cursor: pointer; font-weight: var(--weight-medium); }
+.tool-page details p { line-height: 1.6; }
+.tool-empty { padding-block: var(--space-24); color: var(--color-muted); }
+@media(max-width: 560px) { .tool-fields { grid-template-columns: minmax(0,1fr); } .tool-toolbar > * { max-width: 100%; } .tool-toolbar .ui-segments { flex-wrap: wrap; } .tool-page .heading-row { flex-wrap: wrap; } .tool-toolbar .ui-button { white-space: normal; height: auto; min-height: 44px; } }
+
+/* The card or form owns vertical spacing between its direct children. */
+.tool-page > .card:not(.page-heading, .ui-page-filters) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-16);
+}
+.tool-page > .card > .ui-button { justify-self: start; }
+.tool-page > .card > h2 + p {
+  margin-top: calc(var(--space-6) - var(--space-16));
+  color: var(--color-muted);
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+}
+.tool-page > .card:not(.ui-page-filters) > :is(.tool-toolbar, .tool-field, .tool-form, .tool-pager, .work-metrics),
+.tool-form > :is(.tool-field, .tool-toolbar, .tool-preview, .work-metrics),
+.tool-fields > .tool-field {
+  margin-block: 0;
+}
+.tool-page .tool-fields > *, .tool-page .tool-form > * { min-width: 0; }
+.tool-page .tool-toolbar:has(.work-month) { align-items: end; }
+.tool-page details[open] > summary + p { margin-top: var(--space-12); }

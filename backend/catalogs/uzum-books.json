@@ -1,0 +1,2032 @@
+{
+  "captured_at": "2026-12-14",
+  "category_ids": [
+    12421,
+    14204
+  ],
+  "schema": {
+    "id": 186,
+    "code": "books",
+    "name": "Книги",
+    "hasSizeGrid": false,
+    "attributes": [
+      {
+        "tags": [],
+        "attributeCode": "isbn",
+        "attributeName": {
+          "uz": "ISBN",
+          "ru": "ISBN"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "string",
+        "definedCharacteristicId": null,
+        "ordering": 28,
+        "required": true,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "string",
+          "localizable": false,
+          "unique": null,
+          "multiline": false,
+          "maxValues": 1,
+          "minLength": null,
+          "maxLength": null,
+          "validations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "filter_3266",
+        "attributeName": {
+          "uz": "Til",
+          "ru": "Язык"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": null,
+        "ordering": 33,
+        "required": false,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "filter_3267",
+        "attributeName": {
+          "uz": "Muqova turi",
+          "ru": "Тип обложки"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": null,
+        "ordering": 32,
+        "required": true,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "filter_3269",
+        "attributeName": {
+          "uz": "Janr",
+          "ru": "Жанр"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnumArray",
+        "definedCharacteristicId": null,
+        "ordering": 34,
+        "required": false,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 5,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "book_type",
+        "attributeName": {
+          "uz": "Kitob formati",
+          "ru": "Формат книги"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": null,
+        "ordering": 29,
+        "required": true,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "author",
+        "attributeName": {
+          "uz": "Muallif",
+          "ru": "Автор"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableStringArray",
+        "definedCharacteristicId": null,
+        "ordering": 30,
+        "required": true,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "string",
+          "localizable": true,
+          "unique": null,
+          "multiline": false,
+          "maxValues": 10,
+          "minLength": null,
+          "maxLength": null,
+          "validations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "defined_characteristic_1",
+        "attributeName": {
+          "uz": "Rang",
+          "ru": "Цвет"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": -1,
+        "ordering": 27,
+        "required": false,
+        "variationAxisAllowed": true,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": true,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "number_of_pages1",
+        "attributeName": {
+          "uz": "Sahifalar soni",
+          "ru": "Количество страниц"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "numeric",
+        "definedCharacteristicId": null,
+        "ordering": 31,
+        "required": true,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "numeric",
+          "unit": {
+            "unitType": "count",
+            "availableUnits": [
+              "count_pieces"
+            ],
+            "primaryUnit": "count_pieces"
+          },
+          "decimal": false,
+          "minValue": 1,
+          "maxValue": 10000,
+          "defaultValue": null
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "filter_3110",
+        "attributeName": {
+          "uz": "Yosh chegarasi",
+          "ru": "Возрастное ограничение"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": null,
+        "ordering": 37,
+        "required": false,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "paper_density",
+        "attributeName": {
+          "uz": "Qog‘oz zichligi",
+          "ru": " Плотность бумаги"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "numeric",
+        "definedCharacteristicId": null,
+        "ordering": 36,
+        "required": false,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "numeric",
+          "unit": {
+            "unitType": "density",
+            "availableUnits": [
+              "density_gram_per_cubic_centimeter"
+            ],
+            "primaryUnit": "density_gram_per_cubic_centimeter"
+          },
+          "decimal": false,
+          "minValue": 10,
+          "maxValue": 200,
+          "defaultValue": null
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "filter_235",
+        "attributeName": {
+          "uz": "Qogʻoz turi",
+          "ru": "Тип бумаги"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": null,
+        "ordering": 35,
+        "required": false,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": false,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      },
+      {
+        "tags": [],
+        "attributeCode": "filter_924",
+        "attributeName": {
+          "uz": "Rang",
+          "ru": "Цвет"
+        },
+        "sellerHint": null,
+        "attributeType": "sku",
+        "valueType": "localizableEnum",
+        "definedCharacteristicId": null,
+        "ordering": 38,
+        "required": false,
+        "variationAxisAllowed": false,
+        "restrictSkuVariation": false,
+        "uniqueInSku": false,
+        "legacy": true,
+        "dataProperties": {
+          "dataType": "enum",
+          "maxValues": 1,
+          "localizable": true,
+          "customValuesAllowed": false,
+          "sortOrder": "asc",
+          "manualSortOrder": [],
+          "defaultValue": null,
+          "customValueValidations": []
+        },
+        "inheritedFromOldInfomodel": false
+      }
+    ]
+  },
+  "dictionaries": {
+    "book_type": {
+      "attributeEnums": [
+        {
+          "id": 383280,
+          "code": "book_type1",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Qog'oz",
+            "ru": "Бумажная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 383282,
+          "code": "book_type2",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Elektron",
+            "ru": "Электронная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 383283,
+          "code": "book_type3",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Audiokitob",
+            "ru": "Аудиокнига"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        }
+      ],
+      "metadata": {
+        "totalElements": 3,
+        "totalPages": 1,
+        "currentPage": 0,
+        "pageSize": 100
+      }
+    },
+    "filter_3267": {
+      "attributeEnums": [
+        {
+          "id": 209706,
+          "code": "filter_value_504549",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Yumshoq muqova",
+            "ru": "Мягкий переплет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 215557,
+          "code": "filter_value_504550",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Qattiq muqova",
+            "ru": "Твердый переплет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 1129354,
+          "code": "Integral_binding",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Integral muqova",
+            "ru": "Интегральный переплет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        }
+      ],
+      "metadata": {
+        "totalElements": 3,
+        "totalPages": 1,
+        "currentPage": 0,
+        "pageSize": 100
+      }
+    },
+    "filter_3266": {
+      "attributeEnums": [
+        {
+          "id": 246196,
+          "code": "filter_value_542792",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Turk",
+            "ru": "Турецкий"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 298154,
+          "code": "filter_value_606572",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Koreys",
+            "ru": "Корейский"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 349331,
+          "code": "filter_value_669875",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Arab",
+            "ru": "Арабский"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 209719,
+          "code": "filter_value_504534",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Rus",
+            "ru": "Русский"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 1
+        },
+        {
+          "id": 209783,
+          "code": "filter_value_504535",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "O'zbek",
+            "ru": "Узбекский"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 2
+        },
+        {
+          "id": 209721,
+          "code": "filter_value_504536",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ingliz",
+            "ru": "Английский"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 3
+        },
+        {
+          "id": 1137775,
+          "code": "German",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Nemis",
+            "ru": "Немецкий"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 1143518,
+          "code": "polish",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Polyak",
+            "ru": "Польский"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        }
+      ],
+      "metadata": {
+        "totalElements": 8,
+        "totalPages": 1,
+        "currentPage": 0,
+        "pageSize": 100
+      }
+    },
+    "filter_235": {
+      "attributeEnums": [
+        {
+          "id": 162672,
+          "code": "filter_value_165237",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Baxmalli",
+            "ru": "Бархатистая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 169439,
+          "code": "filter_value_165238",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Boʻrlangan",
+            "ru": "Мелованная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62691,
+          "code": "filter_value_17246",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Atlasli",
+            "ru": "Атласная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62621,
+          "code": "filter_value_17248",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Gazetali",
+            "ru": "Газетная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62692,
+          "code": "filter_value_17249",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Yaltiroqli",
+            "ru": "Глянцевая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62613,
+          "code": "filter_value_17250",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Dagʼalli",
+            "ru": "Матовая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62617,
+          "code": "filter_value_17251",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ofsetli",
+            "ru": "Офсетная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62718,
+          "code": "filter_value_17252",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Yarim silliqli",
+            "ru": "Полуглянцевая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62672,
+          "code": "filter_value_17253",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Yarim dagʼalli",
+            "ru": "Полуматовая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62836,
+          "code": "filter_value_17254",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Satinli",
+            "ru": "Сатиновая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62776,
+          "code": "filter_value_17255",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Super silliqli",
+            "ru": "Суперглянцевая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62772,
+          "code": "filter_value_17256",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Fakturali",
+            "ru": "Фактурная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62652,
+          "code": "filter_value_17257",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Paxtali mato",
+            "ru": "Хлопковый холст"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        },
+        {
+          "id": 62624,
+          "code": "filter_value_17258",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ipak-xira",
+            "ru": "Шелковисто-матовая"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 0
+        }
+      ],
+      "metadata": {
+        "totalElements": 14,
+        "totalPages": 1,
+        "currentPage": 0,
+        "pageSize": 100
+      }
+    },
+    "filter_3110": {
+      "attributeEnums": [
+        {
+          "id": 174802,
+          "code": "filter_value_200849",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "3+",
+            "ru": "3+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 1
+        },
+        {
+          "id": 174855,
+          "code": "filter_value_200850",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "4+",
+            "ru": "4+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 2
+        },
+        {
+          "id": 169689,
+          "code": "filter_value_200851",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "5+",
+            "ru": "5+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 3
+        },
+        {
+          "id": 169757,
+          "code": "filter_value_200852",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "6+",
+            "ru": "6+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 4
+        },
+        {
+          "id": 171743,
+          "code": "filter_value_200853",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "7+",
+            "ru": "7+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 5
+        },
+        {
+          "id": 174842,
+          "code": "filter_value_200854",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "8+",
+            "ru": "8+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 6
+        },
+        {
+          "id": 174826,
+          "code": "filter_value_200855",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "9+",
+            "ru": "9+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 7
+        },
+        {
+          "id": 174819,
+          "code": "filter_value_200842",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "10+",
+            "ru": "10+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 8
+        },
+        {
+          "id": 174828,
+          "code": "filter_value_200843",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "11+",
+            "ru": "11+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 9
+        },
+        {
+          "id": 169799,
+          "code": "filter_value_200844",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "12+",
+            "ru": "12+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 10
+        },
+        {
+          "id": 169733,
+          "code": "filter_value_200845",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "13+",
+            "ru": "13+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 11
+        },
+        {
+          "id": 169812,
+          "code": "filter_value_200846",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "14+",
+            "ru": "14+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 12
+        },
+        {
+          "id": 169815,
+          "code": "filter_value_200847",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "15+",
+            "ru": "15+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 13
+        },
+        {
+          "id": 171788,
+          "code": "filter_value_200848",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "16+",
+            "ru": "16+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": 14
+        },
+        {
+          "id": 383544,
+          "code": "filter_value_200856",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "17+",
+            "ru": "17+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 383545,
+          "code": "filter_value_200857",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "18+",
+            "ru": "18+"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        }
+      ],
+      "metadata": {
+        "totalElements": 16,
+        "totalPages": 1,
+        "currentPage": 0,
+        "pageSize": 100
+      }
+    },
+    "filter_3269": {
+      "attributeEnums": [
+        {
+          "id": 55166,
+          "code": "filter_value_504581",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Biznes taʼlimi",
+            "ru": "Бизнес образование"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55108,
+          "code": "filter_value_504582",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Biografiyalar va muvaffaqiyat tarixlari",
+            "ru": "Биографии и истории успеха"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55133,
+          "code": "filter_value_504583",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Investitsiyalar",
+            "ru": "Инвестиции"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55113,
+          "code": "filter_value_504584",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Biznes madaniyati",
+            "ru": "Культура бизнеса"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55162,
+          "code": "filter_value_504585",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Shaxsiy moliya",
+            "ru": "Личные финансы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55183,
+          "code": "filter_value_504586",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Marketing va sotish",
+            "ru": "Маркетинг и продажи"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55176,
+          "code": "filter_value_504587",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Menejment va boshqaruv",
+            "ru": "Менеджмент и управление"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55203,
+          "code": "filter_value_504588",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ko'nikmalar",
+            "ru": "Навыки"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55215,
+          "code": "filter_value_504589",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Karyerani rivojlantirish",
+            "ru": "Развитие карьеры"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55209,
+          "code": "filter_value_504590",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Xodimlarni boshqarish",
+            "ru": "Управление персоналом"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55119,
+          "code": "filter_value_504591",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Moliya",
+            "ru": "Финансы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55169,
+          "code": "filter_value_504592",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Iqtisodiyot",
+            "ru": "Экономика"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55174,
+          "code": "filter_value_504593",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sanoatlar",
+            "ru": "Индустрии"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55211,
+          "code": "filter_value_504594",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Bolalarga va ota-onalarga",
+            "ru": "Детям и родителям"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55180,
+          "code": "filter_value_504595",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Nobadiiy adabiyot",
+            "ru": "Нехудожественная литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55109,
+          "code": "filter_value_504596",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "O'quv adabiyoti",
+            "ru": "Учебная литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55172,
+          "code": "filter_value_504597",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Badiiy adabiyot",
+            "ru": "Художественная литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55200,
+          "code": "filter_value_504598",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Bolalarni tarbiyalash",
+            "ru": "Воспитание детей"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55129,
+          "code": "filter_value_504599",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Bolalar uchun bo'sh vaqtlarni foydali o'tkazish va ijod",
+            "ru": "Досуг и творчество детей"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55217,
+          "code": "filter_value_504600",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Komikslar",
+            "ru": "Комиксы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55121,
+          "code": "filter_value_504601",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "O'rgatuvchi adabiyotlar",
+            "ru": "Познавательная литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55178,
+          "code": "filter_value_504602",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Bolaning rivojlanishi",
+            "ru": "Развитие ребенка"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55127,
+          "code": "filter_value_504603",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "0 dan 1 yoshgacha",
+            "ru": "от 0 до 1 года"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55111,
+          "code": "filter_value_504604",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "1 dan 2 yoshgacha",
+            "ru": "от 1 до 2 лет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55126,
+          "code": "filter_value_504605",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "2 dan 3 yoshgacha",
+            "ru": "от 2 до 3 лет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55199,
+          "code": "filter_value_504606",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "3 dan 4 yoshgacha",
+            "ru": "от 3 до 4 лет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55197,
+          "code": "filter_value_504607",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "4 dan 5 yoshgacha",
+            "ru": "от 4 до 5 лет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55181,
+          "code": "filter_value_504608",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "5 dan 6 yoshgacha",
+            "ru": "от 5 до 6 лет"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55159,
+          "code": "filter_value_504609",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Maktabgacha",
+            "ru": "Дошкольная"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55123,
+          "code": "filter_value_504610",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "O'smirlar uchun kitoblar",
+            "ru": "Книги для подростков"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55177,
+          "code": "filter_value_504611",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Jurnallar, gazetalar",
+            "ru": "Журналы и газеты"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55196,
+          "code": "filter_value_504612",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ingliz tili",
+            "ru": "Английский язык"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55206,
+          "code": "filter_value_504613",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Nemis tili",
+            "ru": "Немецкий язык"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55165,
+          "code": "filter_value_504614",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Fransuz tili",
+            "ru": "Французский язык"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55212,
+          "code": "filter_value_504615",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Aforizmlar, iqtiboslar, maqollar",
+            "ru": "Афоризмы, цитаты, пословицы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55198,
+          "code": "filter_value_504616",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Dizayn",
+            "ru": "Дизайн"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55201,
+          "code": "filter_value_504617",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Uy va xobbi",
+            "ru": "Дом и хобби"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55161,
+          "code": "filter_value_504618",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sanʼat va madaniyat",
+            "ru": "Искусство и культура"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55120,
+          "code": "filter_value_504619",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Tarix",
+            "ru": "История"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55125,
+          "code": "filter_value_504620",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Kompyuter texnologiyalari",
+            "ru": "Компьютерные технологии"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55213,
+          "code": "filter_value_504621",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Go'zallik, salomatlik va sport",
+            "ru": "Красота, здоровье и спорт"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55179,
+          "code": "filter_value_504622",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Pazandachilik kitoblari",
+            "ru": "Кулинарные книги"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55163,
+          "code": "filter_value_504623",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Tibbiyot",
+            "ru": "Медицина"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55182,
+          "code": "filter_value_504624",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ilmiy adabiyotlar",
+            "ru": "Научная литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55112,
+          "code": "filter_value_504625",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ilmiy-ommabop adabiyot",
+            "ru": "Научно-популярная литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55204,
+          "code": "filter_value_504626",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Huquq",
+            "ru": "Право"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55170,
+          "code": "filter_value_504627",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Psixologiya",
+            "ru": "Психология"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55128,
+          "code": "filter_value_504628",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Publitsistika",
+            "ru": "Публицистика"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55207,
+          "code": "filter_value_504629",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sayohat, yo'lboshchilar",
+            "ru": "Путешествия, путеводители"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55173,
+          "code": "filter_value_504630",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Din",
+            "ru": "Религия"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55208,
+          "code": "filter_value_504631",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "O'z-o'zini rivojlantirish",
+            "ru": "Саморазвитие"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55205,
+          "code": "filter_value_504632",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ezoterika va spiritizm",
+            "ru": "Эзотерика и спиритизм"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55171,
+          "code": "filter_value_504633",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Ensiklopediyalar, maʼlumotnomalar",
+            "ru": "Энциклопедии, справочники"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55164,
+          "code": "filter_value_504634",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Hazil-mutoyiba",
+            "ru": "Юмор"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55124,
+          "code": "filter_value_504635",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sovg'a nashrlari",
+            "ru": "Подарочные издания"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55195,
+          "code": "filter_value_504636",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "1-sinf",
+            "ru": "1 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55134,
+          "code": "filter_value_504637",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "2-sinf",
+            "ru": "2 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55175,
+          "code": "filter_value_504638",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "3-sinf",
+            "ru": "3 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55115,
+          "code": "filter_value_504639",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "4-sinf",
+            "ru": "4 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55117,
+          "code": "filter_value_504640",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "5-sinf",
+            "ru": "5 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55131,
+          "code": "filter_value_504641",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "6-sinf",
+            "ru": "6 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55114,
+          "code": "filter_value_504642",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "7-sinf",
+            "ru": "7 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55202,
+          "code": "filter_value_504643",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "8-sinf",
+            "ru": "8 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55130,
+          "code": "filter_value_504644",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "9-sinf",
+            "ru": "9 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55160,
+          "code": "filter_value_504645",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "10-sinf",
+            "ru": "10 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55168,
+          "code": "filter_value_504646",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "11-sinf",
+            "ru": "11 класс"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55110,
+          "code": "filter_value_504647",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Abituriyentlar va talabalarga",
+            "ru": "Абитуриентам и студентам"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55167,
+          "code": "filter_value_504648",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Taʼlim dasturlari",
+            "ru": "Образовательные программы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55214,
+          "code": "filter_value_504649",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "O'quv-metodik adabiyoti",
+            "ru": "Учебно-методическая литература"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55122,
+          "code": "filter_value_504650",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Detektivlar",
+            "ru": "Детективы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55107,
+          "code": "filter_value_504651",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Klassik nasrlar",
+            "ru": "Классическая проза"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55216,
+          "code": "filter_value_504652",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sheʼriyat",
+            "ru": "Поэзия"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55105,
+          "code": "filter_value_504653",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sarguzashtlar",
+            "ru": "Приключения"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55118,
+          "code": "filter_value_504654",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Romanlar",
+            "ru": "Романы"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55106,
+          "code": "filter_value_504655",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Zamonaviy nasr",
+            "ru": "Современная проза"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55116,
+          "code": "filter_value_504656",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Qo'rqinchli, trillerlar",
+            "ru": "Ужасы, триллеры"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55210,
+          "code": "filter_value_504657",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Fantastika",
+            "ru": "Фантастика"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 55132,
+          "code": "filter_value_504658",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Fentezi",
+            "ru": "Фэнтези"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        },
+        {
+          "id": 1129353,
+          "code": "Sentimental_prose",
+          "localizable": true,
+          "value": null,
+          "localizedValue": {
+            "uz": "Sentimental proza",
+            "ru": "Сентиментальная проза"
+          },
+          "isCustom": false,
+          "displayMetadata": null,
+          "ordering": null
+        }
+      ],
+      "metadata": {
+        "totalElements": 79,
+        "totalPages": 1,
+        "currentPage": 0,
+        "pageSize": 100
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { t as translate } from "../i18n";
 import { Button } from "./primitives";
 export function Segments<T extends string>({
   label,
@@ -10,7 +11,7 @@ export function Segments<T extends string>({
 }: {
   label: string;
   value: T;
-  items: readonly (readonly [T, string])[];
+  items: readonly (readonly [T, React.ReactNode])[];
   onChange: (v: T) => void;
   tabs?: boolean;
   panelId?: string;
@@ -20,7 +21,7 @@ export function Segments<T extends string>({
     <div
       className={`ui-segments tabs ${className}`}
       role={tabs ? "tablist" : "group"}
-      aria-label={label}
+      aria-label={translate(label)}
     >
       {items.map(([v, title], index) => (
         <Button
@@ -50,7 +51,7 @@ export function Segments<T extends string>({
               [next]?.focus();
           }}
         >
-          {title}
+          {translate(title)}
         </Button>
       ))}
     </div>

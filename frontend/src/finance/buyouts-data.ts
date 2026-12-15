@@ -1,3 +1,4 @@
+import { getLocale } from "./locale";
 import { addDays, SHOPS, type Range } from "./data";
 
 // Demo mode: deliberately synthetic, reproducible data. Live mode: applyBuyouts() swaps in
@@ -378,10 +379,10 @@ export function chartBuckets(
 export const percent = (v: number | null) =>
   v === null
     ? "—"
-    : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(v) +
+    : new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(v) +
       "%";
 export const compact = (v: number) =>
-  new Intl.NumberFormat("ru-RU", {
+  new Intl.NumberFormat(getLocale(), {
     notation: "compact",
     maximumFractionDigits: 1,
   }).format(v);
@@ -399,10 +400,10 @@ export function delta(
   if (Math.abs(d) < 0.05) return "Без изменений";
   return (
     (d > 0 ? "+" : "−") +
-    new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(
+    new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(
       Math.abs(d),
     ) +
-    (points ? " п.п." : "%")
+    (points ? (getLocale() === "en-US" ? " pp" : " п.п.") : "%")
   );
 }
 export function exportCsv(rows: (string | number)[][], name: string) {

@@ -1,5 +1,10 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LogOut, ShieldCheck } from "@/icons";
+import { FEATURES } from "./features";
+import { NotificationControls, type TelegramChat, type NotificationPatch } from "./notification-controls";
+import { ThemePicker } from "./theme";
+import { formatMessage } from "./i18n";
+import { t as translate } from "./i18n";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { LogOut } from "@/icons";
 import { Badge, Button, Card, Field, Heading } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
@@ -17,7 +22,7 @@ export function readPrefs(): Prefs {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
     return {
-      landing: ROUTES.some((r) => r.page === v.landing) ? v.landing : DEFAULT_PREFS.landing,
+      landing: ROUTES.some((r) => r.page === v.landing && r.nav) ? v.landing : DEFAULT_PREFS.landing,
       density: v.density === "compact" ? "compact" : "regular",
       motion: v.motion === "off" ? "off" : "on",
     };
@@ -45,7 +50,7 @@ const COMPETITOR_KEY = "birla.competitors.shop";
 const ROLE_LABEL: Record<string, string> = { owner: "Владелец", editor: "Редактор", analyst: "Аналитик" };
 
 type Account = {
-  user: { id: string; email: string; name: string };
+  user: { id: string; email: string; name: string; phone: string | null };
   workspace: { id: string; name: string; created_at: string; role: string; members: number };
   workspaces: { id: string; name: string; role: string }[];
   sessions: number;
@@ -55,7 +60,7 @@ function Status({ value }: { value: { ok: boolean; text: string } | null }) {
   if (!value) return null;
   return (
     <span className={value.ok ? "acct-status ok" : "acct-status error"} role={value.ok ? "status" : "alert"}>
-      {value.text}
+      {translate(value.text)}
     </span>
   );
 }
@@ -63,10 +68,10 @@ function Section({ title, badge, children }: { title: string; badge?: ReactNode;
   return (
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
-        <Heading level={2}>{title}</Heading>
-        {badge}
+        <Heading level={2}>{translate(title)}</Heading>
+        {translate(badge)}
       </div>
-      {children}
+      {translate(children)}
     </Card>
   );
 }
@@ -95,35 +100,34 @@ export default function SettingsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>Настройки</Heading>
-            <p>{demo ? "Демо-режим" : account ? `${account.user.email} · ${account.workspace.name}` : "Аккаунт"}</p>
+            <Heading level={1}>{translate("Настройки")}</Heading>
+            <p>{translate(demo ? "Демо-режим" : account ? `${account.user.phone ?? account.user.email} · ${account.workspace.name}` : "Аккаунт")}</p>
           </div>
           {demo ? (
-            <Badge tone="warning">Только просмотр</Badge>
+            <Badge tone="warning">{translate("Только просмотр")}</Badge>
           ) : (
-            account && <Badge tone="success">{ROLE_LABEL[account.workspace.role] ?? account.workspace.role}</Badge>
+            account && <Badge tone="success">{translate(ROLE_LABEL[account.workspace.role] ?? account.workspace.role)}</Badge>
           )}
         </div>
       </Card>
 
       {demo && (
-        <Section title="Демо-режим" badge={<Badge tone="warning">Демо</Badge>}>
+        <Section title={translate("Демо-режим")} badge={<Badge tone="warning">{translate("Демо")}</Badge>}>
           <div className="acct-actions">
-            <Button variant="primary" onClick={() => session.logout()}>
-              Войти или зарегистрироваться
-            </Button>
+            <Button variant="primary" onClick={() => session.logout()}>{translate("Войти или зарегистрироваться")}</Button>
           </div>
         </Section>
       )}
-      {loadError && <Card className="acct-section acct-status error">{loadError}</Card>}
+      {loadError && <Card className="acct-section acct-status error">{translate(loadError)}</Card>}
       {account && !demo && (
         <>
           <ProfileForm account={account} onSaved={load} />
           <WorkspaceForm account={account} onSaved={load} />
-          <SecurityForm account={account} onSaved={load} onLogout={() => session.logout()} />
+          <TelegramSection />
+          <Section title={translate("Безопасность и сеансы")}><SessionsList onLogout={() => session.logout()} /></Section>
         </>
       )}
-      <CompetitorDefault />
+      {FEATURES.marketResearch && <CompetitorDefault />}
       <InterfacePrefs />
     </div>
   );
@@ -147,14 +151,12 @@ function ProfileForm({ account, onSaved }: { account: Account; onSaved: () => vo
     }
   }
   return (
-    <Section title="Профиль">
+    <Section title={translate("Профиль")}>
       <form className="acct-form" onSubmit={submit}>
-        <Field label="Имя" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
-        <Field label="Email" value={account.user.email} disabled readOnly />
+        <Field label={translate("Имя")} value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} />
+        <Field label={translate("Телефон")} value={account.user.phone ?? "—"} disabled readOnly />
         <div className="acct-actions">
-          <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.user.name}>
-            Сохранить
-          </Button>
+          <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.user.name}>{translate("Сохранить")}</Button>
           <Status value={status} />
         </div>
       </form>
@@ -189,10 +191,10 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
     }
   }
   return (
-    <Section title="Рабочее пространство" badge={<Badge>{`Участников: ${account.workspace.members}`}</Badge>}>
+    <Section title={translate("Рабочее пространство")} badge={<Badge>{translate(formatMessage("Участников: {0}", account.workspace.members))}</Badge>}>
       <form className="acct-form" onSubmit={submit}>
         <Field
-          label="Название"
+          label={translate("Название")}
           value={name}
           maxLength={100}
           required
@@ -202,27 +204,23 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
         />
         {owner && (
           <div className="acct-actions">
-            <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.workspace.name}>
-              Сохранить
-            </Button>
+            <Button variant="primary" type="submit" loading={busy} disabled={!name.trim() || name === account.workspace.name}>{translate("Сохранить")}</Button>
             <Status value={status} />
           </div>
         )}
       </form>
       {account.workspaces.length > 1 && (
-        <ul className="acct-list" aria-label="Мои пространства">
+        <ul className="acct-list" aria-label={translate("Мои пространства")}>
           {account.workspaces.map((w) => (
             <li key={w.id}>
               <div>
-                <strong>{w.name}</strong>
-                <span>{ROLE_LABEL[w.role] ?? w.role}</span>
+                <strong>{translate(w.name)}</strong>
+                <span>{translate(ROLE_LABEL[w.role] ?? w.role)}</span>
               </div>
               {w.id === account.workspace.id ? (
-                <Badge tone="success">Текущее</Badge>
+                <Badge tone="success">{translate("Текущее")}</Badge>
               ) : (
-                <Button variant="outline" onClick={() => switchTo(w.id)}>
-                  Перейти
-                </Button>
+                <Button variant="outline" onClick={() => switchTo(w.id)}>{translate("Перейти")}</Button>
               )}
             </li>
           ))}
@@ -233,92 +231,75 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
   );
 }
 
-function SecurityForm({ account, onSaved, onLogout }: { account: Account; onSaved: () => void; onLogout: () => void }) {
-  const [form, setForm] = useState({ current: "", next: "", repeat: "" });
+type SessionRow = { id: string; created: number | null; agent: string; current: boolean };
+const sessionTime = (t: number | null) =>
+  t ? new Date(t * 1000).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+
+function SessionsList({ onLogout }: { onLogout: () => void }) {
+  const [rows, setRows] = useState<SessionRow[] | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const mismatch = form.repeat.length > 0 && form.next !== form.repeat;
-  const short = form.next.length > 0 && form.next.length < 12;
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+  const [busy, setBusy] = useState("");
+  const load = () =>
+    api<{ sessions: SessionRow[] }>("/api/birla/account/sessions")
+      .then((r) => setRows(r.sessions))
+      .catch((e) => setStatus({ ok: false, text: message(e) }));
+  useEffect(() => {
+    load();
+  }, []);
+  async function end(id: string) {
+    setBusy(id);
     try {
-      const r = await api<{ ended_sessions: number }>("/api/birla/account/password", {
-        method: "POST",
-        body: { current: form.current, new: form.next },
-      });
-      setForm({ current: "", next: "", repeat: "" });
-      setStatus({ ok: true, text: `Пароль изменён · завершено сеансов: ${r.ended_sessions}` });
-      onSaved();
-    } catch (err) {
-      setStatus({ ok: false, text: message(err) });
+      await api(`/api/birla/account/sessions/${id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
-  async function revoke() {
+  async function endOthers() {
+    setBusy("others");
     try {
       const r = await api<{ ended_sessions: number }>("/api/birla/account/sessions/revoke-others", { method: "POST", body: {} });
-      setStatus({ ok: true, text: `Завершено сеансов: ${r.ended_sessions}` });
-      onSaved();
-    } catch (err) {
-      setStatus({ ok: false, text: message(err) });
+      setStatus({ ok: true, text: formatMessage("Завершено сеансов: {0}", r.ended_sessions) });
+      await load();
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
+    } finally {
+      setBusy("");
     }
   }
+  const others = rows?.filter((r) => !r.current).length ?? 0;
   return (
-    <Section title="Безопасность" badge={<Badge>{`Активных сеансов: ${account.sessions}`}</Badge>}>
-      <form className="acct-form" onSubmit={submit}>
-        <Field
-          label="Текущий пароль"
-          type="password"
-          autoComplete="current-password"
-          value={form.current}
-          required
-          onChange={(e) => setForm({ ...form, current: e.target.value })}
-        />
-        <Field
-          label="Новый пароль"
-          type="password"
-          autoComplete="new-password"
-          value={form.next}
-          minLength={12}
-          required
-          hint="Минимум 12 символов"
-          error={short ? "Минимум 12 символов" : undefined}
-          onChange={(e) => setForm({ ...form, next: e.target.value })}
-        />
-        <Field
-          label="Повторите пароль"
-          type="password"
-          autoComplete="new-password"
-          value={form.repeat}
-          required
-          error={mismatch ? "Пароли не совпадают" : undefined}
-          onChange={(e) => setForm({ ...form, repeat: e.target.value })}
-        />
-        <div className="acct-actions">
-          <Button
-            variant="primary"
-            type="submit"
-            loading={busy}
-            disabled={!form.current || form.next.length < 12 || form.next !== form.repeat}
-          >
-            <ShieldCheck />
-            Сменить пароль
-          </Button>
-          <Status value={status} />
-        </div>
-      </form>
-      <div className="acct-actions acct-divided">
-        <Button variant="outline" onClick={revoke} disabled={account.sessions < 2}>
-          Выйти на других устройствах
-        </Button>
+    <div className="acct-sessions acct-divided">
+      <Heading level={3}>{translate("Сеансы")}</Heading>
+      {rows && (
+        <ul className="acct-session-list">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <span>
+                <b>{translate(r.agent)}</b>
+                <small>{sessionTime(r.created)}</small>
+              </span>
+              {r.current ? (
+                <Badge tone="success">{translate("Этот сеанс")}</Badge>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => end(r.id)} loading={busy === r.id}>
+                  {translate("Завершить")}</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="acct-actions">
+        <Button variant="outline" onClick={endOthers} disabled={!others} loading={busy === "others"}>
+          {translate("Завершить другие")}</Button>
         <Button variant="danger" onClick={onLogout}>
           <LogOut />
-          Выйти
-        </Button>
+          {translate("Выйти")}</Button>
+        <Status value={status} />
       </div>
-    </Section>
+    </div>
   );
 }
 
@@ -336,22 +317,160 @@ function CompetitorDefault() {
     setStatus({ ok: true, text: slug ? "Сохранено" : "Очищено" });
   }
   return (
-    <Section title="Конкуренты">
+    <Section title={translate("Конкуренты")}>
       <form className="acct-form" onSubmit={save}>
         <Field
-          label="Мой магазин на Uzum"
-          placeholder="uzum.uz/uz/shop/… или адрес"
+          label={translate("Мой магазин на Uzum")}
+          placeholder={translate("uzum.uz/uz/shop/… или адрес")}
           value={shop}
           maxLength={200}
           onChange={(e) => setShop(e.target.value)}
         />
         <div className="acct-actions">
-          <Button variant="primary" type="submit">
-            Сохранить
-          </Button>
+          <Button variant="primary" type="submit">{translate("Сохранить")}</Button>
           <Status value={status} />
         </div>
       </form>
+    </Section>
+  );
+}
+
+type TelegramState = {
+  configured: boolean;
+  bot: string | null;
+  linked: boolean;
+  chats: TelegramChat[];
+  quiet_label: string;
+  kinds: { key: string; group: string; label: string }[];
+  groups: { key: string; label: string }[];
+};
+
+// One login may be shared: every person connects their own Telegram and keeps their own switches.
+function TelegramSection() {
+  const saving = useRef(false);
+  const [state, setState] = useState<TelegramState | null>(null);
+  const [link, setLink] = useState<{ url: string; before: number } | null>(null);
+  const [busy, setBusy] = useState("");
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function load() {
+    try {
+      const next = await api<TelegramState>("/api/birla/telegram");
+      setState(next);
+      setLink((l) => (l && next.chats.length > l.before ? null : l));
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+  // While a link is open, wait for the /start in Telegram (the code lives 10 minutes).
+  useEffect(() => {
+    if (!link) return;
+    const timer = setInterval(load, 3000);
+    const stop = setTimeout(() => setLink(null), 600_000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(stop);
+    };
+  }, [link]);
+
+  async function run(name: string, action: () => Promise<void>) {
+    if (busy || saving.current) return;
+    setBusy(name);
+    setStatus(null);
+    try {
+      await action();
+    } catch (e) {
+      setStatus({ ok: false, text: message(e) });
+    } finally {
+      setBusy("");
+    }
+  }
+  const connect = () =>
+    run("link", async () => {
+      const r = await api<{ url: string }>("/api/birla/telegram/link", { method: "POST", body: {} });
+      setLink({ url: r.url, before: state?.chats.length ?? 0 });
+      window.open(r.url, "_blank", "noopener");
+    });
+  const chatQuery = (id: string) => `?chat=${encodeURIComponent(id)}`;
+  const test = (id: string) =>
+    run("test:" + id, async () => {
+      await api("/api/birla/telegram/test" + chatQuery(id), { method: "POST", body: {} });
+      setStatus({ ok: true, text: "Отправлено" });
+    });
+  const disconnect = (id: string) =>
+    run("unlink:" + id, async () => {
+      setState(await api<TelegramState>("/api/birla/telegram" + chatQuery(id), { method: "DELETE" }));
+    });
+  async function save(id: string, body: NotificationPatch) {
+    if (!state || saving.current || busy) return;
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    saving.current = true;
+    setBusy("save:" + id);
+    const before = state;
+    const prefs = Object.fromEntries(Object.entries(body).filter(([key]) => state.kinds.some(k => k.key === key))) as Record<string, boolean>;
+    const delivery = Object.fromEntries(Object.entries(body).filter(([key]) => !state.kinds.some(k => k.key === key)));
+    setState({ ...state, chats: state.chats.map(c => c.id === id ? { ...c, ...delivery, schedules: { ...c.schedules, ...(body.schedules as TelegramChat["schedules"] || {}) }, prefs: { ...c.prefs, ...prefs } } : c) });
+    setStatus(null);
+    try {
+      setState(await api<TelegramState>("/api/birla/telegram/prefs" + chatQuery(id), { method: "PATCH", body }));
+      setStatus({ ok: true, text: "Сохранено" });
+    } catch (e) {
+      setState(before);
+      setStatus({ ok: false, text: message(e) });
+    } finally {
+      saving.current = false;
+      setBusy("");
+      requestAnimationFrame(() => {
+        if (focused?.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  const badge = !state ? null : !state.configured ? (
+    <Badge tone="warning">{translate("Бот не настроен")}</Badge>
+  ) : state.linked ? (
+    <Badge tone="success">{state.chats.length > 1 ? formatMessage("Подключено: {0}", state.chats.length) : translate("Подключён")}</Badge>
+  ) : (
+    <Badge>{translate("Не подключён")}</Badge>
+  );
+  return (
+    <Section title="Telegram" badge={badge}>
+      {state?.chats.map((chat) => (
+        <div className="acct-tg-chat" key={chat.id}>
+          <p className="acct-tg-name">
+            {chat.name}
+            {state.bot ? <span className="acct-muted">{` · @${state.bot}`}</span> : null}
+          </p>
+          <NotificationControls chat={chat} kinds={state.kinds} groups={state.groups} busy={!!busy}
+            save={patch => save(chat.id, patch)} />
+          <div className="acct-actions">
+            <Button variant="outline" onClick={() => test(chat.id)} disabled={!!busy} loading={busy === "test:" + chat.id}>
+              {translate("Тестовое сообщение")}</Button>
+            <Button variant="danger" onClick={() => disconnect(chat.id)} disabled={!!busy} loading={busy === "unlink:" + chat.id}>
+              {translate("Отвязать Telegram")}</Button>
+          </div>
+        </div>
+      ))}
+      {state?.configured ? (
+        <div className="acct-actions">
+          <Button variant={state.linked ? "outline" : "primary"} onClick={connect} disabled={!!busy} loading={busy === "link"}>
+            {translate(state.linked ? "Подключить ещё Telegram" : "Подключить Telegram")}</Button>
+          {link && (
+            <>
+              <span className="acct-status">{translate("Ожидаем подтверждение в Telegram…")}</span>
+              <a className="acct-link" href={link.url} target="_blank" rel="noopener noreferrer">
+                {translate("Открыть @")}{state.bot}
+              </a>
+            </>
+          )}
+          <Status value={status} />
+        </div>
+      ) : (
+        <Status value={status} />
+      )}
     </Section>
   );
 }
@@ -364,21 +483,25 @@ function InterfacePrefs() {
     savePrefs(value);
   }
   return (
-    <Section title="Интерфейс" badge={<Badge>Это устройство</Badge>}>
+    <Section title={translate("Интерфейс")} badge={<Badge>{translate("Это устройство")}</Badge>}>
       <div className="acct-prefs">
         <div className="acct-pref">
-          <span>Стартовая страница</span>
+          <span>{translate("Тема")}</span>
+          <ThemePicker />
+        </div>
+        <div className="acct-pref">
+          <span>{translate("Стартовая страница")}</span>
           <Select
-            label="Стартовая страница"
+            label={translate("Стартовая страница")}
             value={prefs.landing}
             options={ROUTES.filter((r) => r.nav).map((r) => ({ value: r.page, label: r.title }))}
             onChange={(v) => update({ landing: v as Page })}
           />
         </div>
         <div className="acct-pref">
-          <span>Плотность</span>
+          <span>{translate("Плотность")}</span>
           <Segments
-            label="Плотность"
+            label={translate("Плотность")}
             value={prefs.density}
             items={[
               ["regular", "Обычная"],
@@ -388,9 +511,9 @@ function InterfacePrefs() {
           />
         </div>
         <div className="acct-pref">
-          <span>Анимации</span>
+          <span>{translate("Анимации")}</span>
           <Segments
-            label="Анимации"
+            label={translate("Анимации")}
             value={prefs.motion}
             items={[
               ["on", "Включены"],

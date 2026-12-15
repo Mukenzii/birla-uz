@@ -8,18 +8,22 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .db import db, init, ROOT
-from .security import current, permit, digest, password_hash, verify, rate_limit, cipher
+from . import skus
+from .security import current, permit, digest, password_hash, verify, rate_limit, cipher, session_token, SESSION_COOKIE, LEGACY_SESSION_COOKIE
 from .analytics import period_range, summarize, market_report, stamp, today
 from .uzum import run_sync
 from .demo import sample
 from . import collector, public_market
-from . import birla_api
+from . import birla_api, features
 
 def uid():return str(uuid.uuid4())
 def log(c,u,action):c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",(u["tenant_id"],u["email"],action,stamp()))
 def records(tenant,kind,store=""):
     with db() as c:
-        return [json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind=? AND (?='' OR store_id=?)",(tenant,kind,store,store))]
+        rows=[json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind=? AND (?='' OR store_id=?)",(tenant,kind,store,store))]
+        if kind=="order":
+            skus.remap(rows,[json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE tenant_id=? AND kind='product' AND (?='' OR store_id=?)",(tenant,store,store))])
+        return rows
 def scheduler(stop):
     while not stop.wait(15):
         with db() as c:ids=[r[0] for r in c.execute("SELECT id FROM connections WHERE next_run<? AND state NOT IN ('running','disabled')",(time.time(),))]
@@ -34,11 +38,21 @@ async def lifespan(app):
         c.execute("UPDATE jobs SET state='error',message='Server qayta ishga tushdi. Qayta uriniladi.',finished_at=? WHERE state='running'",(stamp(),))
         c.execute("UPDATE connections SET state='error',next_run=0 WHERE state='running'")
     stop=threading.Event()
-    if os.getenv("FALAQ_SCHEDULER","1")=="1":threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
-    if os.getenv("FALAQ_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_SCHEDULER","1")=="1":
+        threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
+        threading.Thread(target=birla_listings.worker,args=(stop,),daemon=True).start()
+        threading.Thread(target=review_automation.worker,args=(stop,),daemon=True).start()
+        if features.enabled("forecast"):
+            threading.Thread(target=birla_forecast.history_worker,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_TELEGRAM","1")!="0" and os.getenv("BIRLA_TELEGRAM_REPORTS","1")!="0":
+        from . import telegram_reports
+        threading.Thread(target=telegram_reports.reporter,args=(stop,),daemon=True).start()
     yield
     stop.set()
-app=FastAPI(title="Falaq Analytics",lifespan=lifespan)
+APP_VERSION = json.loads((ROOT / "frontend" / "package.json").read_text())["version"]
+app=FastAPI(title="Birla",version=APP_VERSION,lifespan=lifespan)
 app.include_router(birla_api.router)
 from . import competitors_api
 app.include_router(competitors_api.router)
@@ -48,6 +62,29 @@ app.include_router(birla_catalog.router)
 app.include_router(birla_account.router)
 from . import birla_store
 app.include_router(birla_store.router)
+from . import telegram_bot
+app.include_router(telegram_bot.router)
+from . import birla_ops, birla_market
+app.include_router(birla_ops.router)
+from . import birla_tools
+app.include_router(birla_tools.router)
+from . import review_automation
+app.include_router(review_automation.router)
+from . import birla_growth
+app.include_router(birla_growth.router)
+from . import birla_listings
+app.include_router(birla_listings.router)
+from . import listing_media
+app.include_router(listing_media.router)
+from . import listing_translation
+app.include_router(listing_translation.router)
+app.include_router(birla_market.router)
+from . import telegram_auth
+app.include_router(telegram_auth.router)
+from . import admin_api
+app.include_router(admin_api.router)
+from . import birla_forecast
+app.include_router(birla_forecast.router)
 
 @app.middleware("http")
 async def guards(request,call_next):
@@ -55,60 +92,44 @@ async def guards(request,call_next):
         if int(request.headers.get("content-length","0"))>3_000_000:return JSONResponse({"detail":"Fayl juda katta."},413)
         if request.method not in ("GET","HEAD","OPTIONS"):
             origin=request.headers.get("origin")
-            default="http://127.0.0.1:8877" if os.getenv("FALAQ_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178"
-            allowed={o.strip() for o in os.getenv("FALAQ_ORIGIN",default).split(",") if o.strip()}
+            # Locally the app is opened as either 127.0.0.1 or localhost; both are the same machine.
+            default="http://127.0.0.1:8877" if os.getenv("BIRLA_ENV")=="production" else "http://127.0.0.1:8877,http://127.0.0.1:5178,http://localhost:8877,http://localhost:5178"
+            allowed={o.strip() for o in os.getenv("BIRLA_ORIGIN",default).split(",") if o.strip()}
             if origin and origin not in allowed:return JSONResponse({"detail":"Origin rad etildi."},403)
-            if request.headers.get("x-falaq-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)
-    response=await call_next(request)
+            if request.headers.get("x-birla-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)
+    if features.disabled_api(request.url.path):
+        response=JSONResponse({"detail":"Этот раздел временно отключён."},404)
+    else:
+        response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["X-Frame-Options"]="DENY"
     response.headers["Referrer-Policy"]="same-origin"
     if request.url.path.startswith("/api"):response.headers["Cache-Control"]="no-store"
     return response
 
-class Auth(BaseModel):
-    email:str=Field(min_length=5,max_length=254)
-    password:str=Field(min_length=12,max_length=128)
-    name:str=Field(default="Admin",min_length=1,max_length=100)
-    company:str=Field(default="Mening biznesim",min_length=1,max_length=100)
+class Lead(BaseModel):
+    contact:str=Field(min_length=3,max_length=100)
+    shop:str=Field(default="",max_length=300)
+    shops:Literal["","1","2-3","4+"]=""
+    platforms:list[str]=Field(default_factory=list,max_length=8)
 
 def email_valid(email):
     email=email.strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email):raise HTTPException(422,"Email noto‘g‘ri.")
     return email
 
-def session(response,user,tenant):
-    token=secrets.token_urlsafe(32)
-    with db() as c:c.execute("INSERT INTO sessions VALUES(?,?,?,?)",(digest(token),user,tenant,time.time()+86400*7))
-    response.set_cookie("falaq_session",token,httponly=True,secure=os.getenv("FALAQ_ENV")=="production",samesite="lax",max_age=86400*7,path="/")
-
-@app.post("/api/auth/register")
-def register(a:Auth,request:Request,response:Response):
-    rate_limit(request.client.host);email=email_valid(a.email);user=uid();tenant=uid()
-    try:
-        with db() as c:
-            c.execute("INSERT INTO users VALUES(?,?,?,?)",(user,email,password_hash(a.password),a.name.strip()))
-            c.execute("INSERT INTO tenants VALUES(?,?,?)",(tenant,a.company.strip(),stamp()))
-            c.execute("INSERT INTO members VALUES(?,?,'owner')",(tenant,user))
-    except sqlite3.IntegrityError:raise HTTPException(409,"Bu email bilan hisob mavjud.")
-    session(response,user,tenant);return {"ok":True}
-
-@app.post("/api/auth/login")
-def login(a:Auth,request:Request,response:Response):
+@app.post("/api/leads")
+def lead(a:Lead,request:Request):
+    """Landing «Подключим вместе» request; the team follows up by phone or Telegram."""
     rate_limit(request.client.host)
-    with db() as c:
-        user=c.execute("SELECT * FROM users WHERE email=?",(email_valid(a.email),)).fetchone()
-        # Always perform password work to reduce account enumeration timing.
-        stored=user["password"] if user else password_hash("unknown-account-password")
-        valid=verify(a.password,stored)
-        if not user or not valid:raise HTTPException(401,"Email yoki parol noto‘g‘ri.")
-        tenant=c.execute("SELECT tenant_id FROM members WHERE user_id=? ORDER BY rowid LIMIT 1",(user["id"],)).fetchone()[0]
-    session(response,user["id"],tenant);return {"ok":True}
+    platforms=",".join(p.strip()[:40] for p in a.platforms if p.strip())
+    with db() as c:c.execute("INSERT INTO leads VALUES(?,?,?,?,?,?)",(uid(),stamp(),a.contact.strip(),a.shop.strip(),a.shops,platforms))
+    return {"ok":True}
 
 @app.post("/api/auth/logout")
 def logout(request:Request,response:Response):
-    with db() as c:c.execute("DELETE FROM sessions WHERE token=?",(digest(request.cookies.get("falaq_session","")),))
-    response.delete_cookie("falaq_session");return {"ok":True}
+    with db() as c:c.execute("DELETE FROM sessions WHERE token=?",(digest(session_token(request)),))
+    response.delete_cookie(SESSION_COOKIE);response.delete_cookie(LEGACY_SESSION_COOKIE);return {"ok":True}
 
 @app.get("/api/me")
 def me(u=Depends(current)):
@@ -120,7 +141,7 @@ class Workspace(BaseModel):tenant_id:str
 def workspace(a:Workspace,request:Request,u=Depends(current)):
     with db() as c:
         if not c.execute("SELECT 1 FROM members WHERE tenant_id=? AND user_id=?",(a.tenant_id,u["user_id"])).fetchone():raise HTTPException(403,"Ruxsat yo‘q.")
-        c.execute("UPDATE sessions SET tenant_id=? WHERE token=?",(a.tenant_id,digest(request.cookies["falaq_session"])))
+        c.execute("UPDATE sessions SET tenant_id=? WHERE token=?",(a.tenant_id,digest(session_token(request))))
     return {"ok":True}
 
 @app.get("/api/report")
@@ -181,7 +202,7 @@ class Cost(BaseModel):
 def cost(a:Cost,u=Depends(current)):
     permit(u)
     with db() as c:
-        c.execute("INSERT OR REPLACE INTO costs VALUES(?,?,?)",(u["tenant_id"],a.sku,a.cost));log(c,u,"cost.updated")
+        c.execute("INSERT INTO costs VALUES(?,?,?) ON CONFLICT(tenant_id,sku) DO UPDATE SET cost=excluded.cost",(u["tenant_id"],a.sku,a.cost));log(c,u,"cost.updated")
     return {"ok":True}
 
 class Expense(BaseModel):
@@ -260,9 +281,9 @@ def watch(a:Watch,u=Depends(current)):
 
 # ---- Shared public-market dataset (public Uzum pages only; identical for every business)
 def platform_admin(u):
-    admins={e.strip().lower() for e in os.getenv("FALAQ_PLATFORM_ADMINS","").split(",") if e.strip()}
+    admins={e.strip().lower() for e in os.getenv("BIRLA_PLATFORM_ADMINS","").split(",") if e.strip()}
     if admins:return u["email"].lower() in admins
-    return os.getenv("FALAQ_ENV")!="production" and u["role"]=="owner"
+    return os.getenv("BIRLA_ENV")!="production" and u["role"]=="owner"
 def tenant_watches(tenant):
     with db() as c:return [r[0] for r in c.execute("SELECT product_id FROM watches WHERE tenant_id=?",(tenant,))]
 
@@ -325,12 +346,26 @@ def public_track(a:Track,u=Depends(current)):
 @app.get("/api/team")
 def team(u=Depends(current)):
     with db() as c:return [dict(r) for r in c.execute("SELECT u.email,u.name,m.role FROM members m JOIN users u ON u.id=m.user_id WHERE m.tenant_id=?",(u["tenant_id"],))]
-class Invite(BaseModel):email:str;role:Literal["editor","analyst"]="analyst"
+class Invite(BaseModel):
+    email: str | None = None  # Existing email invitations remain compatible.
+    telegram_phone: str | None = Field(default=None, max_length=32)
+    role: Literal["editor", "analyst"] = "analyst"
 @app.post("/api/invites")
 def invite(a:Invite,u=Depends(current)):
     permit(u,("owner",));token=secrets.token_urlsafe(32)
+    phone = None
+    if (a.telegram_phone is None) == (a.email is None):
+        raise HTTPException(422, "Укажите номер Telegram.")
+    if a.telegram_phone is not None:
+        from .telegram_auth import phone_of
+        if not re.fullmatch(r"[+0-9 ()-]+", a.telegram_phone.strip()):
+            raise HTTPException(422, "Введите номер Telegram с кодом страны, например +998901234567.")
+        phone = phone_of(a.telegram_phone)
+        if not phone:
+            raise HTTPException(422, "Введите номер Telegram с кодом страны, например +998901234567.")
     with db() as c:
-        c.execute("INSERT INTO invites VALUES(?,?,?,?,?,0)",(digest(token),u["tenant_id"],email_valid(a.email),a.role,time.time()+86400*3))
+        c.execute("INSERT INTO invites(token,tenant_id,email,role,expires,used,telegram_phone) VALUES(?,?,?,?,?,0,?)",
+                  (digest(token),u["tenant_id"],email_valid(a.email) if a.email is not None else "",a.role,time.time()+86400*3,phone))
         log(c,u,"team.invited")
     return {"token":token,"expires_hours":72}
 class Accept(BaseModel):token:str=Field(max_length=200)
@@ -338,10 +373,18 @@ class Accept(BaseModel):token:str=Field(max_length=200)
 def accept(a:Accept,u=Depends(current)):
     with db() as c:
         r=c.execute("SELECT * FROM invites WHERE token=? AND expires>? AND used=0",(digest(a.token),time.time())).fetchone()
-        if not r or r["email"]!=u["email"]:raise HTTPException(403,"Taklif yaroqsiz yoki boshqa email uchun.")
+        if not r:
+            raise HTTPException(403, "Приглашение недействительно или срок действия истёк.")
+        if r["telegram_phone"]:
+            verified = c.execute("""SELECT 1 FROM users u JOIN telegram_accounts a ON a.phone=u.phone
+                                    WHERE u.id=? AND a.phone=?""", (u["user_id"], r["telegram_phone"])).fetchone()
+            if not verified:
+                raise HTTPException(403, "Войдите через Telegram с номером, на который создано приглашение.")
+        elif r["email"] != u["email"]:
+            raise HTTPException(403, "Приглашение предназначено для другого аккаунта.")
         c.execute("INSERT OR IGNORE INTO members VALUES(?,?,?)",(r["tenant_id"],u["user_id"],r["role"]))
         c.execute("UPDATE invites SET used=1 WHERE token=?",(digest(a.token),))
-    return {"ok":True}
+    return {"ok":True,"tenant_id":r["tenant_id"]}
 @app.get("/api/audit")
 def audit(u=Depends(current)):
     permit(u,("owner",))
@@ -368,7 +411,7 @@ def draft(rid:str,a:Draft,u=Depends(current)):
         log(c,u,"review.draft.saved")
     return {"ok":True}
 @app.get("/api/health")
-def health():return {"status":"ok","service":"falaq-analytics"}
+def health():return {"status":"ok","service":"birla-uz","version":APP_VERSION}
 DIST=ROOT/"frontend/dist"
 if DIST.exists():
     app.mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets")

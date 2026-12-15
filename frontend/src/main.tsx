@@ -301,7 +301,7 @@ function Auth({ onSuccess, onDemo }: any) {
     <div className="auth-layout">
       <div className="auth-story">
         <img src="/brand/falaq-logo.png" alt="Falaq Nashr" />
-        <Badge variant="secondary">FALAQ ANALYTICS</Badge>
+        <Badge variant="secondary">BIRLA</Badge>
         <h1>
           Biznesingiz.
           <br />
@@ -338,7 +338,7 @@ function Auth({ onSuccess, onDemo }: any) {
             <CardDescription>
               {register
                 ? "O‘z biznesingiz va do‘konlaringiz uchun."
-                : "Falaq Analytics hisobingizga kiring."}
+                : "Birla hisobingizga kiring."}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -772,7 +772,7 @@ function App() {
           >
             <Menu />
           </Button>
-          <strong>Falaq Analytics</strong>
+          <strong>Birla</strong>
         </div>
         <div className="top-context">
           <span>
@@ -802,7 +802,7 @@ function App() {
             </Button>
             <Button
               disabled={!exportRows.length}
-              onClick={() => exportCSV(exportRows, "falaq-" + page)}
+              onClick={() => exportCSV(exportRows, "birla-" + page)}
             >
               <Download data-icon="inline-start" />
               Eksport
@@ -958,7 +958,7 @@ function App() {
                 <div className="chart-layout">
                   <Panel
                     title="Savdo dinamikasi"
-                    description="Tanlangan davr bo‘yicha tushum · UZS"
+                    description="Tanlangan davr bo‘yicha tushum · sum"
                     action={
                       <Badge variant="secondary">
                         {demo ? "Namuna" : "Sotuvchi ma’lumoti"}
@@ -1107,7 +1107,7 @@ function App() {
                           <Input name="sku" id="sku" required />
                         </Field>
                         <Field>
-                          <FieldLabel htmlFor="cost">Tannarx, UZS</FieldLabel>
+                          <FieldLabel htmlFor="cost">Tannarx, sum</FieldLabel>
                           <Input
                             name="cost"
                             id="cost"
@@ -1253,7 +1253,7 @@ function App() {
                         <Input id="eday" name="day" type="date" required />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="amount">Summa, UZS</FieldLabel>
+                        <FieldLabel htmlFor="amount">Summa, sum</FieldLabel>
                         <Input
                           id="amount"
                           name="amount"
@@ -1294,12 +1294,12 @@ function App() {
                 >
                   <FieldGroup>
                     {Object.entries({
-                      price: "Sotuv narxi, UZS",
-                      cost: "Tannarx, UZS",
+                      price: "Sotuv narxi, sum",
+                      cost: "Tannarx, sum",
                       commission: "Komissiya, %",
                       tax: "Soliq, %",
-                      logistics: "Logistika, UZS",
-                      other: "Boshqa xarajat, UZS",
+                      logistics: "Logistika, sum",
+                      other: "Boshqa xarajat, sum",
                     }).map(([k, l]) => (
                       <Field key={k}>
                         <FieldLabel htmlFor={"calc-" + k}>{l}</FieldLabel>
@@ -1747,7 +1747,7 @@ function App() {
                     </Field>
                   </FieldGroup>
                   <p>
-                    Hisobot vaqti: Asia/Tashkent · Valyuta: UZS · UI: O‘zbekcha
+                    Hisobot vaqti: Asia/Tashkent · Valyuta: sum · UI: O‘zbekcha
                   </p>
                 </Panel>
                 <Panel
@@ -1778,7 +1778,7 @@ function App() {
           </>
         )}
         <footer className="workspace-footer">
-          <span>Falaq Analytics · Mustaqil loyiha</span>
+          <span>Birla · Mustaqil loyiha</span>
           <span>{data?.coverage || "Uzum bilan boshlang"}</span>
         </footer>
       </main>

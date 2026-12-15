@@ -129,3 +129,76 @@
     align-items: flex-start;
   }
 }
+.acct-link {
+  font-size: var(--text-label);
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+
+/* Сеансы (inside the Telegram section) */
+.acct-sessions {
+  display: grid;
+  gap: var(--space-12);
+}
+.acct-session-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-8);
+}
+.acct-session-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border-radius: var(--radius-12);
+  background: var(--color-surface-subtle);
+}
+.acct-session-list span {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.acct-session-list b {
+  font-weight: var(--weight-medium);
+  font-size: var(--text-label);
+}
+.acct-session-list small {
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+}
+.acct-tg-chat { display: grid; gap: var(--space-24); margin-bottom: var(--space-24); }
+.acct-tg-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.notify-settings, .notify-options { display: grid; gap: var(--space-24); min-width: 0; }
+.notify-master { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); }
+.notify-master > div { display: grid; gap: var(--space-4); min-width: 0; }
+.notify-options { border: 0; padding: 0; margin: 0; }
+.notify-block, .notify-quiet { display: grid; gap: var(--space-16); min-width: 0; }
+.notify-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); align-items: start; }
+.notify-group { background: var(--color-surface-subtle); border-radius: var(--radius-16); min-width: 0; }
+.notify-group summary { cursor: pointer; padding: var(--space-16); font-weight: var(--weight-medium); }
+.notify-count { color: var(--color-muted); font-size: var(--text-label); margin-inline-start: var(--space-12); }
+.notify-group-content { display: grid; gap: var(--space-12); padding: 0 var(--space-16) var(--space-16); }
+.notify-group-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); }
+.notify-group .custom-checkbox { margin: 0; height: auto; text-align: start; white-space: normal; }
+.notify-time-fields { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--space-12); }
+.notify-time-fields .ui-field { flex: 1 1 130px; min-width: 0; max-width: 220px; }
+.notify-settings .acct-actions .ui-button { white-space: normal; }
+@media (max-width: 760px) { .notify-groups { grid-template-columns: minmax(0, 1fr); } }
+
+.notify-report-row { display: grid; gap: var(--space-8); }
+.report-schedule { display: grid; gap: var(--space-12); min-width: 0; }
+.report-days { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.report-days .ui-button[aria-pressed="true"] { background: var(--color-brand); color: var(--color-on-brand); }
+
+.notify-report-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }
+.notify-scheduled-card { display: grid; align-content: start; gap: var(--space-16); padding: var(--space-20); background: var(--color-surface-subtle); border-radius: var(--radius-16); min-width: 0; }
+.notify-scheduled-card .ui-field { max-width: 240px; }
+@media (max-width: 760px) { .notify-report-cards { grid-template-columns: minmax(0, 1fr); } }
+
+.report-custom-time { display: flex; align-items: flex-end; gap: var(--space-12); }
+.report-custom-time > div { display: grid; gap: var(--space-4); min-width: 0; flex: 1; }
+.report-custom-time .store-trigger, .report-custom-time .store-trigger > span { min-width: 0; }
+.report-custom-time .store-trigger { width: 100%; }

@@ -1,4 +1,6 @@
-# Falaq Analytics
+# Birla
+
+Current release: **0.1.0**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
 
 Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plus a public-market collector that observes Uzum shop and product pages over time. FastAPI + SQLite backend, React + shadcn/Radix + Recharts frontend, Uzbek UI. Separate from FalaqSync: its own code, database and accounts.
 
@@ -13,16 +15,14 @@ Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plu
 ### First run
 
 ```sh
-git clone https://github.com/Mukenzii/marketplace-sync.git
-cd marketplace-sync
+git clone --branch feat/birla-buyouts-prototype https://github.com/Mukenzii/birla-uz.git
+cd birla-uz
 sh run.sh
 ```
 
 `run.sh` creates `.venv`, installs `requirements.txt`, installs and builds the frontend (`frontend/dist`), then starts the server on http://127.0.0.1:8877.
 
-Open http://127.0.0.1:8877 and either:
-- click **Demo ko‘rish** to look around with clearly marked synthetic data, or
-- click **Yangi biznes uchun hisob ochish** to register. Each registration creates a separate business workspace and makes you its owner. There is no default administrator account.
+Open http://127.0.0.1:8877 and sign in through Telegram. Workspaces, connected stores and permissions are kept separate. Demo mode, when selected, is explicitly labelled and does not use live seller data.
 
 ### Later starts
 
@@ -53,32 +53,32 @@ Open **Ish maydoni → Do‘konlarni ulash**, enter a name and your Uzum Seller 
 
 ### Configuration
 
-Settings come from environment variables (no `.env` file is loaded automatically; see `.env.example`):
+Settings come from environment variables and the local `.env` file (existing environment variables take precedence; see `.env.example`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FALAQ_ENV` | `development` | `production` enables secure cookies and requires `FALAQ_ENCRYPTION_KEY` |
-| `FALAQ_ORIGIN` | `http://127.0.0.1:8877` | Exact browser origin allowed to send changes |
-| `FALAQ_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored API keys |
-| `FALAQ_DATA_DIR` | `./data` | SQLite database and local key location |
-| `FALAQ_SCHEDULER` | `1` | Own-store import scheduler on/off |
-| `FALAQ_COLLECTOR` | `1` | Public collector worker on/off (it still waits for **Ishga tushirish**) |
-| `FALAQ_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
-| `FALAQ_SHOP_REVISIT_HOURS` / `FALAQ_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
-| `FALAQ_SHOP_SHARE` | `3` | Shop pages fetched per product page |
-| `FALAQ_PLATFORM_ADMINS` | empty | Comma-separated emails allowed to start/pause the collector; empty = any owner in development, nobody in production |
+| `BIRLA_ENV` | `development` | `production` enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
+| `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Exact browser origin allowed to send changes |
+| `BIRLA_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored API keys |
+| `BIRLA_DATA_DIR` | `./data` | SQLite database and local key location |
+| `BIRLA_SCHEDULER` | `1` | Own-store import scheduler on/off |
+| `BIRLA_COLLECTOR` | `1` | Public collector worker on/off (it still waits for **Ishga tushirish**) |
+| `BIRLA_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
+| `BIRLA_SHOP_REVISIT_HOURS` / `BIRLA_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
+| `BIRLA_SHOP_SHARE` | `3` | Shop pages fetched per product page |
+| `BIRLA_PLATFORM_ADMINS` | empty | Comma-separated emails allowed to start/pause the collector; empty = any owner in development, nobody in production |
 
 Example:
 
 ```sh
-FALAQ_COLLECT_INTERVAL=3 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8877 --workers 1
+BIRLA_COLLECT_INTERVAL=3 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8877 --workers 1
 ```
 
 `data/` holds the database and encryption key. It is gitignored; back it up privately and never commit it.
 
 ### Fonts
 
-The Falaq design uses the commercial Modern Era typeface, which is not included in this repository. If you hold a license, place `modern-era-regular.ttf`, `modern-era-medium.ttf` and `modern-era-bold.ttf` in `frontend/public/brand/` and rebuild. Without them the UI falls back to Segoe UI / the system sans-serif font.
+Birla uses the shared UI kit with bundled Onest fonts. Telegram images use a bundled Onest font under the SIL Open Font License; see `backend/assets/reports/OFL.txt`.
 
 ### Frontend development
 
@@ -86,7 +86,7 @@ The Falaq design uses the commercial Modern Era typeface, which is not included 
 cd frontend && npm run dev
 ```
 
-Run the backend with `FALAQ_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
+Run the backend with `BIRLA_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
 
 ### Tests
 
@@ -97,23 +97,23 @@ cd frontend && npm run build
 
 ## Working now
 
-- Business registration/login, hashed passwords, expiring cookie sessions, tenant-scoped queries, owner/editor/analyst roles and email-bound expiring invitation codes.
+- Telegram sign-in, expiring cookie sessions, tenant-scoped queries and owner/editor/analyst roles. Existing members retain access while the Team management page is deferred.
 - Uzum read-only connector: discover authorized shops, SKU catalog, finance orders and expenses. Queued in-process import every two hours while the server runs. API keys encrypted at rest; not returned to the browser.
 - Dashboard and SKU drilldown, daily/weekly/monthly/custom filters, equal elapsed-weekday comparison, sales, returns/cancellations, stock cover, replenishment suggestion, ABC and inactive inventory.
 - Expense entry, current SKU costs, contribution calculation, unit economics calculator.
 - Atomic CSV imports, CSV exports, import status and audit history.
 - Public Uzum market collector (shared dataset, see below): sitemap discovery, shop and product page observations, history, shop orders-counter growth and labelled revenue estimates, product radar, categories, rising shops/products, shop comparison, watchlist, manual URL queue.
 - CSV external-market observation import (kept separate from live collector data).
-- Review entry and saved reply drafts (manual workflow).
-- Uzbek UI, responsive sidebar, visible active filters, local fonts, loading/error/empty states.
+- Connected Uzum reviews, configurable automatic reply templates, Telegram receipts including customer names, and confirmed manual replacements through the bot.
+- Localized UI, responsive sidebar, visible active filters, bundled Onest fonts, loading/error/empty states.
 
 ## Deliberate limits
 
-This is a runnable first version, not full Sellerman parity or a public SaaS launch.
-- Public market coverage grows with collection time. At the default pace (1 request / 2 s, one worker) a full pass over ~35.7k shops takes ~20 h and ~1.6M products (49 sitemap shards, ~32k unique products each) takes weeks. There is no purchased historical dataset or Sellerman data access; history starts when collection starts. Estimates are not verified revenue or profit.
-- Own-store Uzum adapter is implemented against the public schema and tested with mocked responses. It has not been verified with a real API key in this separate project. No original credentials were copied.
-- Only Uzum is implemented. Ozon and Wildberries are future adapters.
-- Reviews cannot yet be fetched or posted through Uzum here. Drafts do not post anything.
+This is a runnable first version, not a complete product or a public SaaS launch.
+- Public market coverage grows with collection time. At the default pace (1 request / 2 s, one worker) a full pass over ~35.7k shops takes ~20 h and ~1.6M products (49 sitemap shards, ~32k unique products each) takes weeks. There is no purchased historical dataset or third-party data access; history starts when collection starts. Estimates are not verified revenue or profit.
+- Own-store Uzum reporting is used with connected seller accounts. Automated tests use isolated databases and mocked marketplace transports; those checks are not proof that every external marketplace operation succeeds in production.
+- Uzum card creation prepares drafts and exports for the seller cabinet; it does not claim direct public-API publication. WB/Ozon listing adapters require marketplace credentials and validation; real publication remains subject to account permissions and moderation. See [marketplace scope](docs/marketplace-products.md).
+- Review replies require a connected Uzum Seller account with the necessary permissions. Automatic replies check every ten minutes and use saved templates; ambiguous writes are not automatically repeated.
 - SEO is phrase-presence checking, not search rank/volume. Seasonality and storage pricing explicitly show missing-data limitations.
 - No subscriptions/payment processing, email delivery, email verification, password reset, MFA, tenant deletion workflow or production recovery console yet.
 - SQLite and an in-process single-worker scheduler suit local evaluation. Before public SaaS launch, use durable job scheduling, production migrations/backups, monitored HTTPS deployment and a security review.
@@ -135,8 +135,8 @@ How it works (`backend/collector.py`, `backend/public_state.py`, `backend/public
 - robots.txt is read and applied (`*` group, wildcards, longest match). Only `https://uzum.uz/uz/shop/<slug>` and `/uz/product/<slug>-<id>` pages are fetched. Redirects may only pass through `uzum.uz` / `id.uzum.uz` (anonymous cookie hop), max 6; page bodies are capped at 3 MB, sitemaps at 15 MB.
 - Page state is read with a restricted AST reader (esprima). No eval, no JS VM. Product pages fall back to JSON-LD when the state is unreadable. A page must match the requested shop/product.
 - 401/403 or a final page off `uzum.uz` pauses the collector with a reason. 429/503 holds work for Retry-After (60 s–6 h). Ten consecutive shape failures pause it as a schema change. Failed targets back off exponentially; the last good snapshot is never erased.
-- Shops revisit every 24 h, products every 72 h (`FALAQ_SHOP_REVISIT_HOURS`, `FALAQ_PRODUCT_REVISIT_HOURS`). Pace `FALAQ_COLLECT_INTERVAL` seconds (default 2). `FALAQ_COLLECTOR=0` disables the worker thread. The worker does nothing until started from **Bozor holati**.
-- Who may start/pause: emails in `FALAQ_PLATFORM_ADMINS`; if unset, any owner in development and nobody in production. Owners/editors can queue a single shop/product URL (200/day per business); it is also added to that business's watchlist.
+- Shops revisit every 24 h, products every 72 h (`BIRLA_SHOP_REVISIT_HOURS`, `BIRLA_PRODUCT_REVISIT_HOURS`). Pace `BIRLA_COLLECT_INTERVAL` seconds (default 2). `BIRLA_COLLECTOR=0` disables the worker thread. The worker does nothing until started from **Bozor holati**.
+- Who may start/pause: emails in `BIRLA_PLATFORM_ADMINS`; if unset, any owner in development and nobody in production. Owners/editors can queue a single shop/product URL (200/day per business); it is also added to that business's watchlist.
 
 What a shop page gives: id, title, rating, review count, public orders counter, total products, official/brand flags, registration date, top-level category counts and the first 24 listed products (sell/full price, rating, reviews, FBO/FBS). Seller legal/account details on the page are not stored.
 What a product page gives: category path, rating, reviews, rounded public orders counter (`1000` shown as `1000+`), public available amount (marketplace availability, **not** FBS stock), SKU sell/card/full prices. The public `purchasePrice` field is not stored and is not a seller cost.
@@ -184,4 +184,4 @@ Tests cover the public-state parser (malicious input, size/complexity limits), s
 
 ## Production preparation
 
-Keep this separate from FalaqSync's service, database, domains and environment. FALAQ_ENV=production requires FALAQ_ENCRYPTION_KEY (Fernet). Persist/back up both the database and encryption key privately. Losing the key prevents decrypting connections. Set FALAQ_ORIGIN to the exact HTTPS origin. Run one worker only until the scheduler is moved to a durable worker. Expose through an HTTPS proxy; do not expose the development port publicly. See the limits above before a multi-business public launch.
+Keep this separate from FalaqSync's service, database, domains and environment. BIRLA_ENV=production requires BIRLA_ENCRYPTION_KEY (Fernet). Persist/back up both the database and encryption key privately. Losing the key prevents decrypting connections. Set BIRLA_ORIGIN to the exact HTTPS origin. Run one worker only until the scheduler is moved to a durable worker. Expose through an HTTPS proxy; do not expose the development port publicly. See the limits above before a multi-business public launch.
