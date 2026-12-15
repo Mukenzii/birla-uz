@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 — 2026-12-16
+
+- Use Birla UI kit canvas and surface colors for loading placeholders in light and dark themes.
+
 ## 0.1.8 — 2026-12-16
 
 - Added responsive skeletons for startup, navigation and data loading with reduced motion support. Refreshes of the same workspace query retain previous results.

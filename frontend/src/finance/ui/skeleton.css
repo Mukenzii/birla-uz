@@ -8,7 +8,11 @@
   width: 100%;
   max-width: 100%;
   pointer-events: none;
-  --sk-fill: color-mix(in srgb, var(--color-muted) 12%, var(--color-surface));
+  --sk-fill: var(--color-canvas);
+}
+:root[data-theme="dark"] .birla-sk,
+.sk-sidebar, .sk-bar {
+  --sk-fill: var(--color-surface-hover);
 }
 .birla-sk i {
   display: block;
