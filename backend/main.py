@@ -51,7 +51,8 @@ async def lifespan(app):
         threading.Thread(target=telegram_reports.reporter,args=(stop,),daemon=True).start()
     yield
     stop.set()
-app=FastAPI(title="Birla",lifespan=lifespan)
+APP_VERSION = json.loads((ROOT / "frontend" / "package.json").read_text())["version"]
+app=FastAPI(title="Birla",version=APP_VERSION,lifespan=lifespan)
 app.include_router(birla_api.router)
 from . import competitors_api
 app.include_router(competitors_api.router)
@@ -410,7 +411,7 @@ def draft(rid:str,a:Draft,u=Depends(current)):
         log(c,u,"review.draft.saved")
     return {"ok":True}
 @app.get("/api/health")
-def health():return {"status":"ok","service":"birla-uz"}
+def health():return {"status":"ok","service":"birla-uz","version":APP_VERSION}
 DIST=ROOT/"frontend/dist"
 if DIST.exists():
     app.mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets")

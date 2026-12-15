@@ -1,5 +1,7 @@
 # Birla
 
+Current release: **0.1.0**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
+
 Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plus a public-market collector that observes Uzum shop and product pages over time. FastAPI + SQLite backend, React + shadcn/Radix + Recharts frontend, Uzbek UI. Separate from FalaqSync: its own code, database and accounts.
 
 ## How to run
@@ -13,16 +15,14 @@ Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plu
 ### First run
 
 ```sh
-git clone https://github.com/Mukenzii/marketplace-sync.git
-cd marketplace-sync
+git clone --branch feat/birla-buyouts-prototype https://github.com/Mukenzii/birla-uz.git
+cd birla-uz
 sh run.sh
 ```
 
 `run.sh` creates `.venv`, installs `requirements.txt`, installs and builds the frontend (`frontend/dist`), then starts the server on http://127.0.0.1:8877.
 
-Open http://127.0.0.1:8877 and either:
-- click **Demo ko‘rish** to look around with clearly marked synthetic data, or
-- click **Yangi biznes uchun hisob ochish** to register. Each registration creates a separate business workspace and makes you its owner. There is no default administrator account.
+Open http://127.0.0.1:8877 and sign in through Telegram. Workspaces, connected stores and permissions are kept separate. Demo mode, when selected, is explicitly labelled and does not use live seller data.
 
 ### Later starts
 
@@ -53,7 +53,7 @@ Open **Ish maydoni → Do‘konlarni ulash**, enter a name and your Uzum Seller 
 
 ### Configuration
 
-Settings come from environment variables (no `.env` file is loaded automatically; see `.env.example`):
+Settings come from environment variables and the local `.env` file (existing environment variables take precedence; see `.env.example`):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ BIRLA_COLLECT_INTERVAL=3 .venv/bin/python -m uvicorn backend.main:app --host 127
 
 ### Fonts
 
-The Falaq design uses the commercial Modern Era typeface, which is not included in this repository. If you hold a license, place `modern-era-regular.ttf`, `modern-era-medium.ttf` and `modern-era-bold.ttf` in `frontend/public/brand/` and rebuild. Without them the UI falls back to Segoe UI / the system sans-serif font.
+Birla uses the shared UI kit with bundled Onest fonts. Telegram images use a bundled Onest font under the SIL Open Font License; see `backend/assets/reports/OFL.txt`.
 
 ### Frontend development
 
@@ -97,23 +97,23 @@ cd frontend && npm run build
 
 ## Working now
 
-- Business registration/login, hashed passwords, expiring cookie sessions, tenant-scoped queries, owner/editor/analyst roles and email-bound expiring invitation codes.
+- Telegram sign-in, expiring cookie sessions, tenant-scoped queries and owner/editor/analyst roles. Existing members retain access while the Team management page is deferred.
 - Uzum read-only connector: discover authorized shops, SKU catalog, finance orders and expenses. Queued in-process import every two hours while the server runs. API keys encrypted at rest; not returned to the browser.
 - Dashboard and SKU drilldown, daily/weekly/monthly/custom filters, equal elapsed-weekday comparison, sales, returns/cancellations, stock cover, replenishment suggestion, ABC and inactive inventory.
 - Expense entry, current SKU costs, contribution calculation, unit economics calculator.
 - Atomic CSV imports, CSV exports, import status and audit history.
 - Public Uzum market collector (shared dataset, see below): sitemap discovery, shop and product page observations, history, shop orders-counter growth and labelled revenue estimates, product radar, categories, rising shops/products, shop comparison, watchlist, manual URL queue.
 - CSV external-market observation import (kept separate from live collector data).
-- Review entry and saved reply drafts (manual workflow).
-- Uzbek UI, responsive sidebar, visible active filters, local fonts, loading/error/empty states.
+- Connected Uzum reviews, configurable automatic reply templates, Telegram receipts including customer names, and confirmed manual replacements through the bot.
+- Localized UI, responsive sidebar, visible active filters, bundled Onest fonts, loading/error/empty states.
 
 ## Deliberate limits
 
 This is a runnable first version, not a complete product or a public SaaS launch.
 - Public market coverage grows with collection time. At the default pace (1 request / 2 s, one worker) a full pass over ~35.7k shops takes ~20 h and ~1.6M products (49 sitemap shards, ~32k unique products each) takes weeks. There is no purchased historical dataset or third-party data access; history starts when collection starts. Estimates are not verified revenue or profit.
-- Own-store Uzum adapter is implemented against the public schema and tested with mocked responses. It has not been verified with a real API key in this separate project. No original credentials were copied.
-- Only Uzum is implemented. Ozon and Wildberries are future adapters.
-- Reviews cannot yet be fetched or posted through Uzum here. Drafts do not post anything.
+- Own-store Uzum reporting is used with connected seller accounts. Automated tests use isolated databases and mocked marketplace transports; those checks are not proof that every external marketplace operation succeeds in production.
+- Uzum card creation prepares drafts and exports for the seller cabinet; it does not claim direct public-API publication. WB/Ozon listing adapters require marketplace credentials and validation; real publication remains subject to account permissions and moderation. See [marketplace scope](docs/marketplace-products.md).
+- Review replies require a connected Uzum Seller account with the necessary permissions. Automatic replies check every ten minutes and use saved templates; ambiguous writes are not automatically repeated.
 - SEO is phrase-presence checking, not search rank/volume. Seasonality and storage pricing explicitly show missing-data limitations.
 - No subscriptions/payment processing, email delivery, email verification, password reset, MFA, tenant deletion workflow or production recovery console yet.
 - SQLite and an in-process single-worker scheduler suit local evaluation. Before public SaaS launch, use durable job scheduling, production migrations/backups, monitored HTTPS deployment and a security review.
