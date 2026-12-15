@@ -58,17 +58,17 @@ test('ABC boundaries, no sales and a dominant product classify correctly', () =>
   assert.equal(abcGroups([{sku:'none',revenue_30:0}]).get('none'),'C');
   assert.equal(rows[0].sku, 'top');
 });
-test('MVP keeps requested tools and groups related pages with the restored market sections', () => {
-  assert.equal(routes.ROUTES.filter(r => r.nav).map(r => r.page).join(','), 'overview,analytics,buyouts,products,reviews,calculator,planner,supply,fbs,research,market,market-shops,competitors,compare,settings');
-  for (const page of ['research','market','market-shops','competitors','compare','planner','product-create','supply','fbs','calculator','stores','analytics','finance','returns','reviews']) assert.equal(routes.isPageEnabled(page),true);
-  for (const page of ['abc','forecast','growth','dead-stock','losses','warehouse','team']) assert.equal(routes.isPageEnabled(page),false);
+test('MVP keeps requested tools and groups related pages with restored market, forecast and team sections', () => {
+  assert.equal(routes.ROUTES.filter(r => r.nav).map(r => r.page).join(','), 'overview,analytics,buyouts,products,reviews,calculator,planner,forecast,supply,fbs,research,market,market-shops,competitors,compare,team,settings');
+  for (const page of ['forecast','team','research','market','market-shops','competitors','compare','planner','product-create','supply','fbs','calculator','stores','analytics','finance','returns','reviews']) assert.equal(routes.isPageEnabled(page),true);
+  for (const page of ['abc','growth','dead-stock','losses','warehouse']) assert.equal(routes.isPageEnabled(page),false);
   assert.equal(routes.navPage('finance'),'buyouts');
   assert.equal(routes.navPage('analytics'),'analytics');
   assert.equal(routes.navPage('stores'),'settings');
   assert.equal(routes.navPage('product-create'),'products');
 });
 test('deferred routes can be restored without deleting or rewriting their components', () => {
-  features.forecast = true;
-  try { assert.equal(routes.isPageEnabled('forecast'),true); }
-  finally { features.forecast = false; }
+  features.advancedAbc = true;
+  try { assert.equal(routes.isPageEnabled('abc'),true); }
+  finally { features.advancedAbc = false; }
 });

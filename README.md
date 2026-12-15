@@ -1,6 +1,6 @@
 # Birla
 
-Current release: **0.1.0**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
+Current release: **0.2.0**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
 
 Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plus a public-market collector that observes Uzum shop and product pages over time. FastAPI + SQLite backend, React + shadcn/Radix + Recharts frontend, Uzbek UI. Separate from FalaqSync: its own code, database and accounts.
 
@@ -97,7 +97,7 @@ cd frontend && npm run build
 
 ## Working now
 
-- Telegram sign-in, expiring cookie sessions, tenant-scoped queries and owner/editor/analyst roles. Existing members retain access while the Team management page is deferred.
+- Telegram sign-in, expiring cookie sessions, tenant-scoped queries and owner/editor/analyst roles. Team management and Telegram invitations are enabled.
 - Uzum read-only connector: discover authorized shops, SKU catalog, finance orders and expenses. Queued in-process import every two hours while the server runs. API keys encrypted at rest; not returned to the browser.
 - Dashboard and SKU drilldown, daily/weekly/monthly/custom filters, equal elapsed-weekday comparison, sales, returns/cancellations, stock cover, replenishment suggestion, ABC and inactive inventory.
 - Expense entry, current SKU costs, contribution calculation, unit economics calculator.

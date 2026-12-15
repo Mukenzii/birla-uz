@@ -10,20 +10,21 @@ def mvp(monkeypatch):
     monkeypatch.setattr(features, "FEATURES", config)
 
 def test_deferred_endpoints_are_disabled_but_preserved(client, mvp):
-    for path in ("/api/birla/forecast", "/api/birla/growth/own/audit",
-                 "/api/birla/tools/dead-stock", "/api/birla/tools/losses", "/api/birla/ops/warehouse", "/api/birla/account/team"):
+    for path in ("/api/birla/growth/own/audit",
+                 "/api/birla/tools/dead-stock", "/api/birla/tools/losses", "/api/birla/ops/warehouse"):
         response = client.get(path)
         assert response.status_code == 404, path
         assert "отключён" in response.json()["detail"]
         assert response.headers["Cache-Control"] == "no-store"
-    features.FEATURES["forecast"] = True
-    assert client.get("/api/birla/forecast").status_code == 401
+    features.FEATURES["warehouse"] = True
+    assert client.get("/api/birla/ops/warehouse").status_code == 401
 
 def test_core_and_retained_endpoints_remain_available(client, mvp):
     register(client, "mvp@example.test")
     for path in ("/api/birla/catalog/products", "/api/birla/ops/fbs", "/api/birla/ops/returns",
                  "/api/birla/ops/actions", "/api/birla/growth/own/supply", "/api/birla/growth/cost-history",
-                 "/api/birla/growth/entries/supply", "/api/birla/account"):
+                 "/api/birla/growth/entries/supply", "/api/birla/account",
+                 "/api/birla/account/team", "/api/birla/forecast"):
         assert client.get(path).status_code == 200, path
     supply = client.post("/api/birla/growth/entries", json={"kind":"supply", "title":"Retained purchase plan"})
     assert supply.status_code == 200
@@ -82,3 +83,29 @@ def test_restored_market_sections_and_saved_comparisons(client, mvp):
         assert client.delete("/api/birla/growth/entries/" + identity).status_code == 200
     features.FEATURES["marketResearch"] = False
     assert client.get("/api/birla/market/categories").status_code == 404
+
+
+def test_restored_telegram_invitations_under_shipping_config(client, mvp):
+    from backend.db import db
+    from test_birla_account import second_client
+    register(client, "team-restored@example.test")
+    created = client.post("/api/invites", json={"telegram_phone": "+998901234567", "role": "analyst"})
+    assert created.status_code == 200
+    token = created.json()["token"]
+    assert client.get("/api/birla/account/team").json()["invites"][0]["telegram_phone"] == "+998901234567"
+    recipient = second_client()
+    register(recipient, "restored-recipient@example.test")
+    assert recipient.post("/api/invites/accept", json={"token": token}).status_code == 403
+    with db() as c:
+        c.execute("UPDATE users SET phone=? WHERE email=?", ("+998901234567", "restored-recipient@example.test"))
+        c.execute("INSERT INTO telegram_accounts VALUES(?,?,?,?,?)", ("+998901234567", 123456, 123456, "Recipient", "2026-12-16"))
+    assert recipient.post("/api/invites/accept", json={"token": token}).status_code == 200
+    tenant = client.get("/api/me").json()["tenant_id"]
+    assert recipient.post("/api/workspace", json={"tenant_id": tenant}).status_code == 200
+    assert recipient.get("/api/me").json()["role"] == "analyst"
+
+
+def test_restored_forecast_comparison_under_shipping_config(client, mvp, monkeypatch):
+    from test_forecast_history import test_forecast_endpoint_saves_only_real_future_predictions
+    owner = register(client, "forecast-restored@example.test")
+    test_forecast_endpoint_saves_only_real_future_predictions(client, owner, monkeypatch)

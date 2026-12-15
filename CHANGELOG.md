@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-12-16
+
+- Restored Team in the sidebar, including Telegram invitations, member roles and access management.
+- Restored AI Forecast in the sidebar and its forecast/advice APIs, including saved expected-versus-actual revenue comparisons and differences.
+- Resumed background forecast history capture. Existing invitations, members, forecasts and UI-kit pages are preserved; no migration is required.
+- Generated AI advice still requires a configured provider key and sufficient sales history.
+- Updated the shared platform version to `0.2.0`.
+
 ## 0.1.0 — 2026-12-16
 
 First versioned MVP release, collecting the work previously shipped under `0.0.1`.
