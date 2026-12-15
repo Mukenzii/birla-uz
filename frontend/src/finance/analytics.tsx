@@ -1,3 +1,4 @@
+import { getLocale } from "./locale";
 import { WeekdayChart } from "./ui/weekday-chart";
 import { analyticsReport } from "./analytics-report";
 import { downloadXlsx, tableSheet } from "./xlsx";
@@ -33,7 +34,7 @@ import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, typ
 import { goTo } from "./routes";
 import { addDays, money, shortDate, type Range } from "./data";
 import {
-  AS_OF,
+  AS_OF, LIVE,
   VARIANTS,
   compact,
   daysBetween,
@@ -156,7 +157,7 @@ export function buckets(rows: Order[], range: Range, g: Granularity): Bucket[] {
   return [...out.values()];
 }
 export const variantName = (v: Variant | undefined, sku: string) =>
-  v ? (v.variant ? `${v.title} · ${v.variant}` : v.title) : sku;
+  v ? (v.variant ? `${v.title} · ${LIVE ? v.variant : translate(v.variant)}` : v.title) : sku;
 export function periodLabel(r: Range) {
   return `${shortDate(r.from)} — ${shortDate(r.to)} ${r.to.slice(0, 4)}`;
 }
@@ -350,14 +351,14 @@ export default function AnalyticsPage() {
       analyticsReport({
         period: periodLabel(range),
         shop: shop === "all" ? translate("Все магазины") : shop,
-        generated: new Date().toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }),
+        generated: new Date().toLocaleString(getLocale(), { dateStyle: "short", timeStyle: "short" }),
         granularity: effectiveGran,
         totals: data.t,
         previous: data.p,
         trend: data.trend,
         products: filtered.map((r) => {
           const v = bySku.get(r.sku);
-          return { ...r, group: v?.bookId ?? r.sku, title: v?.title ?? r.name, variant: v?.variant ?? "" };
+          return { ...r, group: v?.bookId ?? r.sku, title: v?.title ?? r.name, variant: LIVE ? v?.variant ?? "" : translate(v?.variant ?? "") };
         }),
         categories: data.cats,
         filtered: filtered.length !== data.products.length,

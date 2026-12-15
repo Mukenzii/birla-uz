@@ -1,3 +1,4 @@
+import { getLanguage, t } from "./i18n";
 export type Kind =
   | "task"
   | "campaign"
@@ -199,6 +200,36 @@ export function downloadText(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function proposal(e: Entry) {
+  if (getLanguage() === "en") return `Partnership proposal
+
+${e.title}
+Partner: ${e.fields.partner || "—"}
+Quantity: ${e.fields.units || 0}
+Selling price per unit: ${e.fields.unit_price || 0} UZS
+Purchase cost per unit: ${e.fields.unit_cost || 0} UZS
+Delivery: ${e.fields.shipping || 0} UZS
+Partner’s share of margin: ${e.fields.share_percent || 0}%
+
+${Object.entries(metrics(e)).map(([k,v]) => `${t(k)}: ${v == null ? "—" : Math.round(v)}`).join("\n")}
+
+${e.note}
+
+This is a preliminary estimate. Payment terms, deadlines and responsibilities are agreed separately.`;
+  if (getLanguage() === "uz") return `Hamkorlik taklifi
+
+${e.title}
+Hamkor: ${e.fields.partner || "—"}
+Miqdor: ${e.fields.units || 0}
+Bir dona sotuv narxi: ${e.fields.unit_price || 0} so‘m
+Bir dona xarid narxi: ${e.fields.unit_cost || 0} so‘m
+Yetkazish: ${e.fields.shipping || 0} so‘m
+Hamkorning marjadagi ulushi: ${e.fields.share_percent || 0}%
+
+${Object.entries(metrics(e)).map(([k,v]) => `${t(k)}: ${v == null ? "—" : Math.round(v)}`).join("\n")}
+
+${e.note}
+
+Hisob dastlabki. To‘lov shartlari, muddatlar va javobgarlik alohida kelishiladi.`;
   return `Предложение о сотрудничестве\n\n${e.title}\nПартнёр: ${e.fields.partner || "—"}\nКоличество: ${e.fields.units || 0}\nЦена продажи за единицу: ${e.fields.unit_price || 0} сум\nЗакупка за единицу: ${e.fields.unit_cost || 0} сум\nДоставка: ${e.fields.shipping || 0} сум\nДоля партнёра от маржи: ${e.fields.share_percent || 0}%\n\n${Object.entries(
     metrics(e),
   )

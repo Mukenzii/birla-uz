@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 — 2026-12-16
+
+- Completed English and Uzbek interface translations for purchasing, delivery plans, market research, product cards and seller tools. Added checks for missing keys, placeholders and unexpected Cyrillic text.
+- Localized generated stock recommendations, validation messages and the text of downloadable partnership proposals and claims. Seller content, reply templates and marketplace values retain their original language when no localized data is available.
+- Verified locally with demo and test store data. No marketplace publication or outbound notification delivery was tested.
+
 ## 0.1.0 — 2026-12-16
 
 First versioned MVP release, collecting the work previously shipped under `0.0.1`.

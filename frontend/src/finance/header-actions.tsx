@@ -11,7 +11,7 @@ import "./header-actions.css";
 export function LanguageSelect() {
   const language = useLanguage();
   return <Select className="header-island language-select" label={translate("Язык интерфейса")} caption={translate("Язык интерфейса")}
-    value={language} displayValue={language.toUpperCase()} options={[{value:"ru",label:"Русский"},{value:"en",label:"English"}]}
+    value={language} displayValue={language.toUpperCase()} options={[{value:"ru",label:"Русский"},{value:"uz",label:"O‘zbekcha"},{value:"en",label:"English"}]}
     onChange={value => setLanguage(value as Language)} />;
 }
 

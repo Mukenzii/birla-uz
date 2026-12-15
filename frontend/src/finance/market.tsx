@@ -1,3 +1,4 @@
+import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { Fragment, useEffect, useState } from "react";
@@ -37,12 +38,12 @@ type Detail = {
 };
 
 const SEP = " / ";
-const nf = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+const nf = (value: number) => value.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
 const num = (v: number | null | undefined) => (v == null ? "—" : money(v));
-const dec = (v: number | null | undefined) => (v == null ? "—" : nf.format(v));
-const pct = (v: number | null | undefined) => (v == null ? "—" : `${nf.format(v)}%`);
+const dec = (v: number | null | undefined) => (v == null ? "—" : nf(v));
+const pct = (v: number | null | undefined) => (v == null ? "—" : `${nf(v)}%`);
 const sum = (v: number | null | undefined) => (v == null ? "—" : formatMessage("{0} сум", money(v)));
-const date = (v: string | null) => (v ? new Date(v).toLocaleDateString("ru-RU") : "—");
+const date = (v: string | null) => (v ? new Date(v).toLocaleDateString(getLocale()) : "—");
 
 const FORMULA: [string, (s: Side) => string][] = [
   ["Цена", (s) => sum(s.median_price)],
