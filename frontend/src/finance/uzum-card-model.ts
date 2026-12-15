@@ -1,4 +1,4 @@
-import { formatMessage as localizedMessage } from "./i18n";
+import { t as localizedText, formatMessage as localizedMessage } from "./i18n";
 import type { Product } from "./listing-model";
 export type Bilingual = { ru: string; uz: string };
 export type CardProperty = { name: string; value: string };
@@ -131,9 +131,9 @@ export function uzumExportRows(p: Product): (string | number)[][] {
     ["Скидка, сум", c.discount],
     ["Видео", c.video],
     ["Фото 360", c.photo360],
-    ["Страна производства", c.no_country ? "Не указана" : c.country],
-    ["Бренд отсутствует", c.no_brand ? "Да" : "Нет"],
-    ["Модель", c.no_model ? "Отсутствует модель" : c.model],
+    ["Страна производства", c.no_country ? localizedText("Не указана") : c.country],
+    ["Бренд отсутствует", localizedText(c.no_brand ? "Да" : "Нет")],
+    ["Модель", c.no_model ? localizedText("Отсутствует модель") : c.model],
     ["Гарантия, месяцев", c.warranty],
   ];
   for (const [key, label] of [
@@ -142,7 +142,7 @@ export function uzumExportRows(p: Product): (string | number)[][] {
     ["care", "Уход и эксплуатация"],
     ["size_grid", "Размерная сетка"],
   ] as const) {
-    rows.push([`${label} · RU`, c[key].ru], [`${label} · UZ`, c[key].uz]);
+    rows.push([`${localizedText(label)} · RU`, c[key].ru], [`${localizedText(label)} · UZ`, c[key].uz]);
   }
   c.certificates.forEach((url, i) => rows.push([localizedMessage("Сертификат {0}", i + 1), url]));
   c.groups.forEach((g) =>
@@ -173,7 +173,7 @@ export function uzumExportRows(p: Product): (string | number)[][] {
       "weight",
     ] as const)
       rows.push([
-        `${v.name} · ${{ sku: "SKU", barcode: "Штрихкод", ikpu: "ИКПУ", price: "Цена, сум", discount: "Скидка, сум", length: "Длина, мм", width: "Ширина, мм", height: "Высота, мм", weight: "Вес, г" }[key]}`,
+        `${v.name} · ${localizedText({ sku: "SKU", barcode: "Штрихкод", ikpu: "ИКПУ", price: "Цена, сум", discount: "Скидка, сум", length: "Длина, мм", width: "Ширина, мм", height: "Высота, мм", weight: "Вес, г" }[key])}`,
         v[key],
       ]);
     v.images.forEach((url, i) => rows.push([localizedMessage("{0} · Фото {1}", v.name, i + 1), url]));
@@ -187,5 +187,5 @@ export function uzumExportRows(p: Product): (string | number)[][] {
       ]),
     );
   });
-  return rows;
+  return rows.map(([label, ...values]) => [localizedText(label), ...values]);
 }

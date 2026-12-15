@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { t as uiText } from "./i18n";
 import { useState } from 'react';
 import { api } from './api';
@@ -58,7 +59,7 @@ Izoh: ${note}
     <form onSubmit={save} className="tool-form"><div className="tool-fields"><Field label={uiText("Запрашиваемая сумма, сум")} type="number" min="0" max="10000000000000" step="1" required value={requested} onChange={e=>setRequested(e.target.value)}/><Field label={uiText("Подтверждённая выплата, сум")} type="number" min="0" max={requested} step="1" required value={paid} onChange={e=>setPaid(e.target.value)}/><Field label={uiText("Номер обращения")} maxLength={200} value={reference} onChange={e=>setReference(e.target.value)}/><Select label={uiText("Статус")} value={status} options={Object.entries(STATUSES).map(([value,label])=>({value,label}))} onChange={setStatus}/></div>
       <label className="tool-field">{t('Примечание')}<textarea maxLength={2000} value={note} onChange={e=>setNote(e.target.value)}/></label>
       <p className="tool-muted">{t('Сумму и статус вносите по ответу Uzum. Birla не отправляет обращения и не подтверждает выплаты автоматически.')}</p>
-      {error && <p role="alert">{t(error)}</p>}<div className="tool-toolbar"><Button type="submit" variant="primary" loading={busy}>{t('Сохранить')}</Button><Button onClick={requestFile}>{t('Скачать текст запроса')}</Button><Button onClick={onClose}>{t('Закрыть')}</Button></div>
+      {error && <p role="alert">{diagnosticText(error)}</p>}<div className="tool-toolbar"><Button type="submit" variant="primary" loading={busy}>{t('Сохранить')}</Button><Button onClick={requestFile}>{t('Скачать текст запроса')}</Button><Button onClick={onClose}>{t('Закрыть')}</Button></div>
     </form>
   </Card>;
 }

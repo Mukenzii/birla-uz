@@ -45,7 +45,7 @@ const colors = [
 const spacing = [4, 8, 12, 16, 20, 24, 32, 40, 48];
 export default function UICatalog() {
   const [notifications, setNotifications] = useState(false);
-  const [richText, setRichText] = useState("<p>Описание товара</p>");
+  const [richText, setRichText] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   const [shop, setShop] = useState("all"),
     [date, setDate] = useState("2026-12-07"),
@@ -78,7 +78,7 @@ export default function UICatalog() {
       <Card className="ui-kit-header">
         <div>
           <Text size="label" tone="muted">
-            BIRLA · DESIGN SYSTEM
+            {translate("Birla · Дизайн-система")}
           </Text>
           <Heading level={1}>{translate("UI-кит")}</Heading>
           <Text tone="muted">{translate("Одни токены и компоненты для всех страниц прототипа.")}</Text>

@@ -172,12 +172,12 @@ def test_settings_buttons_in_the_bot(client, owner, bot):
     tg.handle({"update_id": 7, "message": {"chat": {"id": 555, "type": "private"}, "text": "/settings"}})
     markup = [p for m, p in bot if m == "sendMessage"][-1]["reply_markup"]["inline_keyboard"]
     assert markup[0][0]["callback_data"] == "pref:enabled"
-    assert markup[1][0]["callback_data"] == "pref:hourly" and markup[1][0]["text"].startswith("✅")
+    assert markup[1][0]["callback_data"] == "pref:hourly" and markup[1][0]["text"].startswith("Включено ·")
     tg.handle({"update_id": 8, "callback_query": {"id": "q", "data": "pref:hourly",
                                                   "message": {"message_id": 3, "chat": {"id": 555}}}})
     assert client.get("/api/birla/telegram").json()["prefs"]["hourly"] is False
     edit = [p for m, p in bot if m == "editMessageReplyMarkup"][-1]
-    assert edit["reply_markup"]["inline_keyboard"][1][0]["text"].startswith("▫️")
+    assert edit["reply_markup"]["inline_keyboard"][1][0]["text"].startswith("Выключено ·")
     # Another chat cannot flip someone else's switches.
     tg.handle({"update_id": 9, "callback_query": {"id": "q2", "data": "pref:hourly", "message": {"message_id": 3, "chat": {"id": 999}}}})
     assert client.get("/api/birla/telegram").json()["prefs"]["hourly"] is False

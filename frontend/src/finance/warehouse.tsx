@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
@@ -111,7 +112,7 @@ export default function WarehousePage() {
       {error && (
         <Card className="wh-state">
           <AlertCircle aria-hidden="true" />
-          <span>{translate(error)}</span>
+          <span>{diagnosticText(error)}</span>
           <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
         </Card>
       )}

@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Select } from "./ui/select";
 import { useEffect, useRef, useState } from "react";
@@ -203,7 +204,7 @@ export default function WorkspaceEditor({
               ))}
             </div>
           )}
-          {error && <p role="alert">{t(error)}</p>}
+          {error && <p role="alert">{diagnosticText(error)}</p>}
           <div className="tool-toolbar">
             <Button
               variant="primary"

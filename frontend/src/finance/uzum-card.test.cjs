@@ -5,7 +5,7 @@ function loadModel() {
  const source = ts.transpileModule(fs.readFileSync(path.join(__dirname,'uzum-card-model.ts'),'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  // Business-rule assertions use the Russian source locale; catalog behavior has
  // its own three-language tests. Resolve imports as the Vite build does.
- vm.runInNewContext(source,{module,exports:module.exports,require:name => name==='./i18n' ? {formatMessage:(key,...values)=>key.replace(/\{(\d+)\}/g,(_,i)=>String(values[Number(i)]))} : require(name)});
+ vm.runInNewContext(source,{module,exports:module.exports,require:name => name==='./i18n' ? {t: value => value, formatMessage:(key,...values)=>key.replace(/\{(\d+)\}/g,(_,i)=>String(values[Number(i)]))} : require(name)});
  return module.exports;
 }
 (async()=>{

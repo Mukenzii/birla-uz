@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { MarketEmpty } from "./store-empty";
 import { getLocale } from "./locale";
@@ -143,7 +144,7 @@ export default function MarketPage() {
         </div>
       </Card>
 
-      {error && <Card className="mk-error" role="alert">{translate(error)}</Card>}
+      {error && <Card className="mk-error" role="alert">{diagnosticText(error)}</Card>}
       {!data && !error && <Skeleton shape="report" />}
 
       {data && !data.categories.length && !error && <Card><MarketEmpty /></Card>}
@@ -201,7 +202,7 @@ export default function MarketPage() {
               </Fragment>
             ))}
           </nav>
-          {detailError && <p className="mk-error-text" role="alert">{translate(detailError)}</p>}
+          {detailError && <p className="mk-error-text" role="alert">{diagnosticText(detailError)}</p>}
           {!detail && !detailError && <Skeleton shape="chart" />}
         </Card>
       )}

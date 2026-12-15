@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 // Public Uzum data for the seller's own store (no API key). Shared by every page.
@@ -110,5 +111,5 @@ export function PublicStoreStatus({ state }: { state: ReturnType<typeof usePubli
   if (state.kind === "ok" || state.kind === "none") return null;
   if (state.kind === "loading") return <Skeleton shape="line" />;
   if (state.kind === "pending") return <Badge tone="warning">{translate("Магазин ")}{translate(state.slug)}{translate(" в очереди на изучение")}</Badge>;
-  return <Badge tone="danger">{translate(state.message)}</Badge>;
+  return <Badge tone="danger">{diagnosticText(state.message)}</Badge>;
 }

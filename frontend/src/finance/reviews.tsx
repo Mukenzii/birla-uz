@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { t as uiText } from "./i18n";
 import { ReviewAutomation } from "./review-automation";
 import { Rating } from "./ui/rating";
@@ -42,7 +43,7 @@ export default function ReviewsPage(){
     <Card className="ui-page-filters">
       <div className="tool-toolbar"><Segments label={uiText("Раздел")} value={tab} items={ [['automation','Автоответы'],['templates','Шаблоны'],['drafts','Ручные черновики']] } onChange={setTab}/></div>
     </Card>
-    <ToolState {...settingsState}/>{error&&<p role="alert">{t(error)}</p>}{message&&<p role="status">{message}</p>}
+    <ToolState {...settingsState}/>{error&&<p role="alert">{diagnosticText(error)}</p>}{message&&<p role="status">{message}</p>}
     {settings && <>{!canEdit&&<p>{t('Изменения доступны владельцу и редактору.')}</p>}
       {tab==='automation'?<ReviewAutomation owner={session.user?.role==='owner'} canEdit={canEdit}/>:tab==='templates'?<Card><div className="heading-row"><Heading level={2}>{t('Ответы по оценке')}</Heading><Segments label={uiText("Язык ответа")} value={settings.language} items={ [['ru','Русский'],['uz',"O‘zbekcha"]] } onChange={v=>setSettings({...settings,language:v})}/></div><div className="tool-toolbar"><Segments label={uiText("Оценка")} value={rating} items={RATINGS} onChange={setRating}/></div>
         <TextareaField label={uiText("Текст шаблона")} rows={5} maxLength={3000} readOnly={!canEdit} value={settings.templates[settings.language][rating]} onChange={e=>setSettings({...settings,templates:{...settings.templates,[settings.language]:{...settings.templates[settings.language],[rating]:e.target.value}}})}/>

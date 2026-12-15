@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Select } from "./ui/select";
 import { formatMessage as uiMessage } from "./i18n";
 import { t as uiText } from "./i18n";
@@ -125,6 +126,7 @@ export default function GrowthReport({
           kind,
           state.data.columns.map((c) => c.label),
           rows.map((r) => state.data!.columns.map((c) => r[c.key] ?? null)),
+          t(labels[kind]),
         );
     } catch (e) {
       setError((e as Error).message);
@@ -241,7 +243,7 @@ export default function GrowthReport({
           {t(notice)}
         </p>
       )}
-      {error && <p role="alert">{t(error)}</p>}
+      {error && <p role="alert">{diagnosticText(error)}</p>}
       {edit && (
         <WorkspaceEditor
           key={edit.title + edit.kind}

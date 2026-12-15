@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /* Minimal .xlsx writer for report downloads: no dependencies, runs in the browser.
    A workbook is a ZIP (stored, no compression) of a few XML parts. Strings are written inline,
    so there is no shared-strings table. The palette mirrors ui/tokens.css; Excel needs literal colors. */
@@ -368,6 +369,9 @@ export function tableSheet(opts: {
   percent?: number[];
   totals?: Value[];
 }): Sheet {
+  // Translate report metadata and headers, never seller/customer row values.
+  opts = { ...opts, name: t(opts.name), title: t(opts.title), head: opts.head.map(t),
+    meta: opts.meta?.map(([label, value]) => [t(label), value]) };
   const money = new Set(opts.money ?? []), percent = new Set(opts.percent ?? []);
   const style = (i: number, v: Value, kind: "" | "total"): Cell => {
     if (typeof v !== "number") return { v: v ?? "", s: kind === "total" ? "total" : i === 0 ? "textBold" : "text" };

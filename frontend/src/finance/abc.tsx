@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { t as uiText } from "./i18n";
 import { useState } from "react";
@@ -238,7 +239,7 @@ export default function ABCPage() {
           {t("Укажите корректный период: начало не позже окончания.")}
         </Text>
       )}
-      {error && <Text role="alert">{error}</Text>}
+      {error && <Text role="alert">{diagnosticText(error)}</Text>}
       {session.mode === "live" && !session.hasData ? (
         <Card>
           <Heading level={2}>{t("Подключите магазин для ABC-анализа")}</Heading>

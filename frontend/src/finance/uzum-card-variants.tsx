@@ -1,3 +1,4 @@
+import { formatMessage as localeMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { formatMessage as uiMessage } from "./i18n";
 import { t as uiText } from "./i18n";
@@ -258,7 +259,7 @@ export function VariantFields({
           open={card.variants.length === 1 || undefined}
         >
           <summary>
-            {uiText(v.name || `Вариант ${i + 1}`)} · {v.sku}
+            {uiText(v.name || localeMessage("Вариант {0}", i + 1))} · {v.sku}
           </summary>
           <div className="listing-stack">
             <div className="listing-fields">

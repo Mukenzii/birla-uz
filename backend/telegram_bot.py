@@ -103,12 +103,13 @@ def token():
         return ""
 
 
-def call(method, wait=15, files=None, **params):
+def call(method, wait=15, files=None, _localized=False, **params):
     """POST a Bot API method. Returns (ok, result_or_description). Errors never include the URL (it holds the token)."""
-    if method in ("answerCallbackQuery", "editMessageReplyMarkup"):
+    if method in ("sendMessage", "sendPhoto", "editMessageText", "editMessageCaption", "answerCallbackQuery", "editMessageReplyMarkup"):
         lang = (chat_prefs(params.get("chat_id")) or {}).get("language", nl.language.get()) if params.get("chat_id") else nl.language.get()
-        if "text" in params:
-            params["text"] = nl.message(params["text"], lang)
+        for field in ("text", "caption"):
+            if field in params:
+                params[field] = nl.plain(params[field]) if _localized else nl.presentation(params[field], lang)
         if "reply_markup" in params:
             params["reply_markup"] = nl.markup(params["reply_markup"], lang)
     secret = token()
@@ -150,14 +151,14 @@ def bot_username():
 
 def send(chat_id, text, keyboard=False, silent=False, markup=None, localize=True):
     lang = (chat_prefs(chat_id) or {}).get("language", "ru")
-    params = {"chat_id": chat_id, "text": nl.message(text, lang) if localize else text, "parse_mode": "HTML", "disable_web_page_preview": True}
+    params = {"chat_id": chat_id, "text": nl.presentation(text, lang) if localize else nl.plain(text), "parse_mode": "HTML", "disable_web_page_preview": True}
     if keyboard:
         params["reply_markup"] = nl.markup(KEYBOARD, lang)
     if markup:
         params["reply_markup"] = nl.markup(markup, lang)
     if silent:
         params["disable_notification"] = True
-    ok, result = call("sendMessage", **params)
+    ok, result = call("sendMessage", _localized=True, **params)
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):
         with db() as c:  # the user left the bot: stop sending there
             c.execute("DELETE FROM telegram_links WHERE chat_id=?", (chat_id,))
@@ -166,8 +167,8 @@ def send(chat_id, text, keyboard=False, silent=False, markup=None, localize=True
 
 def send_photo(chat_id, image, silent=False, caption=""):
     """Upload an in-memory report; no public URL or local temporary image is exposed."""
-    ok, result = call("sendPhoto", wait=30, chat_id=chat_id,
-                      caption=nl.message(caption, (chat_prefs(chat_id) or {}).get("language", "ru")), parse_mode="HTML",
+    ok, result = call("sendPhoto", wait=30, chat_id=chat_id, _localized=True,
+                      caption=nl.presentation(caption, (chat_prefs(chat_id) or {}).get("language", "ru")), parse_mode="HTML",
                       disable_notification=bool(silent),
                       files={"photo": ("birla-report.png", image, "image/png")})
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):
@@ -587,18 +588,23 @@ def link_chat(chat, sender, code):
 
 def settings_markup(prefs):
     rows = []
+    lang = prefs.get("language", "ru")
     weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
     for k, _, label in KINDS:
         if not notification_enabled(k): continue
         if k in REPORT_DEFAULTS:
             schedule = prefs["schedules"][k]
-            days = "ежедневно" if len(schedule["days"]) == 7 else ", ".join(weekdays[d] for d in sorted(schedule["days"]))
-            label = f"{REPORT_LABELS.get(k, label.split(' · ')[0])} · {days} {schedule['time']}"
-        rows.append([{"text": ("✅ " if prefs[k] else "▫️ ") + label, "callback_data": f"pref:{k}"}])
+            days = nl.message("ежедневно", lang) if len(schedule["days"]) == 7 else ", ".join(nl.message(weekdays[d], lang) for d in sorted(schedule["days"]))
+            label = f"{nl.message(REPORT_LABELS.get(k, label.split(' · ')[0]), lang)} · {days} {schedule['time']}"
+        else:
+            label = nl.message(label, lang)
+        state = nl.message("Включено" if prefs[k] else "Выключено", lang)
+        rows.append([{"text": f"{state} · {label}", "callback_data": f"pref:{k}"}])
     master = [{"text": "🔔 Уведомления включены" if prefs["enabled"] else "⏸ Уведомления выключены", "callback_data": "pref:enabled"}]
     rows = [master] + rows if prefs["enabled"] else [master]
     if prefs["enabled"]:
-        rows.append([{"text": ("🌙 " if prefs["quiet"] else "🔔 ") + f"Без звука · {prefs['quiet_start']}–{prefs['quiet_end']}", "callback_data": "pref:quiet"}])
+        state = nl.message("Включено" if prefs["quiet"] else "Выключено", lang)
+        rows.append([{"text": f"{state} · {nl.message('Без звука', lang)} · {prefs['quiet_start']}–{prefs['quiet_end']}", "callback_data": "pref:quiet"}])
     return nl.markup({"inline_keyboard": rows}, prefs.get("language", "ru"))
 
 
@@ -664,7 +670,7 @@ def _handle(update):
     if telegram_auth.bot_text(chat, message.get("from") or {}, text):
         return
     for button in (BUTTON_TODAY, BUTTON_STOCK, BUTTON_PLAN, BUTTON_SETTINGS):
-        if text in (nl.message(button, "en"), nl.message(button, "uz")):
+        if text in {variant for lang in ('ru', 'en', 'uz') for variant in (nl.message(button, lang), nl.presentation(button, lang))}:
             text = button
             break
     command, _, arg = text.partition(" ")

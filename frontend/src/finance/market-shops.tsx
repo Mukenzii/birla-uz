@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { MarketEmpty } from "./store-empty";
 import { t as translate } from "./i18n";
@@ -106,7 +107,7 @@ export default function MarketShopsPage() {
           <Select label={translate("Сортировка")} value={sort} options={SORTS} icon={<SlidersHorizontal />} onChange={(v) => { setSort(v as Sort); setPage(0); }} />
         </div>}
 
-        {error && <p className="ms-error" role="alert">{error}</p>}
+        {error && <p className="ms-error" role="alert">{diagnosticText(error)}</p>}
         {!data?.rows.length && loading && <Skeleton />}
 
         {data && !data.rows.length && !loading && !error && <MarketEmpty reset={filtered ? resetFilters : undefined} />}

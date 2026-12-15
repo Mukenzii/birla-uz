@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
@@ -27,12 +28,13 @@ export function useToolData<T>(path: string, keepPrevious = false) {
   return { data, error, loading, reload: () => setTick(v => v + 1), demo: mode === 'demo' };
 }
 export function ToolState({ loading, data, error, demo, reload }: { data?: unknown; loading: boolean; error: string; demo: boolean; reload: () => void }) {
-  return loading ? (data == null ? <Skeleton card /> : null) : error ? <Card><p role="alert">{t(error)}</p><Button onClick={reload}>{t('Повторить')}</Button></Card> : demo ? <Card><Heading level={2}>{t('Подключите магазин')}</Heading><p>{t('Этот раздел работает с данными вашего магазина после входа.')}</p></Card> : null;
+  return loading ? (data == null ? <Skeleton card /> : null) : error ? <Card><p role="alert">{diagnosticText(error)}</p><Button onClick={reload}>{t('Повторить')}</Button></Card> : demo ? <Card><Heading level={2}>{t('Подключите магазин')}</Heading><p>{t('Этот раздел работает с данными вашего магазина после входа.')}</p></Card> : null;
 }
 export const number = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat(getLocale(), {maximumFractionDigits: 0}).format(value);
 export const cash = (value: number | null | undefined) => value == null ? '—' : `${number(value)} ${t('сум')}`;
-export function exportTable(name: string, head: string[], rows: (string | number | null)[][]) {
-  downloadXlsx([tableSheet({name: 'Report', title: name, head: head.map(t), rows})], `birla-${name}.xlsx`);
+export function exportTable(name: string, head: string[], rows: (string | number | null)[][], title?: string) {
+  const titles: Record<string, string> = {'review-drafts':'Ручные черновики', losses:'Потери', compensation:'Компенсации', 'cargo-volume':'Объём груза', 'dead-stock':'Неликвиды'};
+  downloadXlsx([tableSheet({name: 'Отчёт', title: title || titles[name] || 'Отчёт', head: head.map(t), rows})], `birla-${name}.xlsx`);
 }
 export function Pager({page, total, onChange}: {page: number; total: number; onChange: (page: number) => void}) {
   const pages = Math.max(1, Math.ceil(total / 20));

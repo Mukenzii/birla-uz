@@ -1,3 +1,5 @@
+import { serverMessage as diagnosticText } from "./i18n";
+import { formatMessage as localeMessage } from "./i18n";
 import { t as uiText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
@@ -16,7 +18,7 @@ export function AttributeField({
   value: AttributeValue[];
   onChange: (v: AttributeValue[]) => void;
 }) {
-  const label = `${a.name}${a.unit ? `, ${a.unit}` : ""}${a.required ? " *" : ""}`;
+  const label = `${uiText(a.name)}${a.unit ? `, ${uiText(a.unit)}` : ""}${a.required ? " *" : ""}`;
   if (a.unsupported)
     return (
       <Text tone="muted">
@@ -66,9 +68,10 @@ export function AttributeField({
           a.multiple && !a.numeric
             ? "Несколько значений — через точку с запятой"
             : "",
-          a.max_count ? `Не больше ${a.max_count} значений` : "",
+          a.max_count ? localeMessage("Не больше {0} значений", a.max_count) : "",
         ]
           .filter(Boolean)
+          .map(uiText)
           .join(". ") || undefined
       }
       onChange={(e) =>
@@ -134,7 +137,7 @@ function DictionaryField({
     <div className="listing-stack listing-dictionary">
       <div className="listing-search">
         <Field
-          label={`${a.name}${a.required ? " *" : ""}`}
+          label={`${uiText(a.name)}${a.required ? " *" : ""}`}
           value={query}
           hint={
             a.description || "Выберите значение из справочника маркетплейса"
@@ -149,7 +152,7 @@ function DictionaryField({
         <Button
           variant="secondary"
           loading={busy}
-          aria-label={`Найти: ${a.name}`}
+          aria-label={localeMessage("Найти: {0}", a.name)}
           onClick={() => search()}
         >
           {uiText("Найти")}
@@ -178,7 +181,7 @@ function DictionaryField({
                 !value.some((x) => x.value === v.value)
               ) {
                 setError(
-                  `Не больше ${a.max_count} значений. Уберите лишнее значение.`,
+                  localeMessage("Не больше {0} значений. Уберите лишнее значение.", a.max_count),
                 );
                 return;
               }
@@ -214,7 +217,7 @@ function DictionaryField({
       )}
       {error && (
         <p role="alert" className="listing-error">
-          {error}
+          {diagnosticText(error)}
         </p>
       )}
     </div>

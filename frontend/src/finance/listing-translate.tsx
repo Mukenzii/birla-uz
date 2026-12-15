@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Globe } from "@/icons";
 import { api } from "./api";
@@ -51,7 +52,7 @@ export function ListingTranslate(props: {
     aria-label={name} title={name}><Globe />{t("Перевести")}</Button>;
   return <div className="listing-translation">
     {props.children ? props.children(action) : action}
-    {error && <Text size="caption" role="alert">{error}</Text>}
+    {error && <Text size="caption" role="alert">{diagnosticText(error)}</Text>}
     {notice && <Text size="caption" role="status">{notice}</Text>}
     {undo && <Button size="sm" variant="text" disabled={busy || destination(undo.target) !== undo.text}
       aria-label={formatMessage("Отменить перевод: {0}", props.label)} onClick={() => {

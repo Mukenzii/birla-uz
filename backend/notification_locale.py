@@ -8,6 +8,20 @@ from pathlib import Path
 language = ContextVar('notification_language', default='ru')
 ROOT = Path(__file__).resolve().parents[1] / 'frontend/src/finance/i18n'
 
+# Presentation only: keep punctuation, Uzbek letters, amounts and HTML intact.
+# Variation selectors / joiners belong to the emoji, not the neighbouring text.
+EMOJI = re.compile('[\U0001f000-\U0001faff\u2600-\u27bf\u2300-\u23ff\u2b00-\u2bff\ufe0e\ufe0f\u200d\u20e3]')
+
+def plain(value):
+    if not isinstance(value, str):
+        return value
+    # Do not modify link destinations or HTML attributes.
+    return ''.join(part if part.startswith('<') else EMOJI.sub('', part)
+                   for part in re.split(r'(<[^>]+>)', value)).strip()
+
+def presentation(value, lang=None):
+    return '\n'.join(line.strip() for line in plain(message(value, lang)).split('\n'))
+
 @lru_cache(maxsize=2)
 def dictionary(lang):
     return json.loads((ROOT / f'{lang}.json').read_text()) if lang in ('en', 'uz') else {}
@@ -33,13 +47,34 @@ def message(value, lang=None):
     table = dictionary(lang)
     if value in table:
         return table[value]
+    # Never let a placeholder swallow the remaining lines of a report.
+    if '\n' in value:
+        return '\n'.join(message(line, lang) for line in value.split('\n'))
+    stripped = value.strip()
+    if stripped != value:
+        return value[:len(value) - len(value.lstrip())] + message(stripped, lang) + value[len(value.rstrip()):]
+    if value.endswith(':') and value[:-1] in table:
+        return table[value[:-1]] + ':'
+    # Generated task rows contain two independently translated system fields.
+    action = re.fullmatch(r'(\d+\. )(.*?)(<b>)(.*?)(</b> — )(.*)', value)
+    if action:
+        a, marker, opening, title, closing, detail = action.groups()
+        return a + message(marker, lang) + opening + message(title, lang) + closing + message(detail, lang)
+    action = re.fullmatch(r'(\d+\. )([^<]+) — (.*)', value)
+    if action and action[2] in table:
+        return action[1] + message(action[2], lang) + ' — ' + message(action[3], lang)
+    numbers = []
+    def capture_number(match):
+        numbers.append(match[0])
+        return '{' + str(len(numbers) - 1) + '}'
+    numeric_key = re.sub(r'\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?', capture_number, value)
+    if numbers and numeric_key in table:
+        return re.sub(r'\{(\d+)\}', lambda m: numbers[int(m[1])], table[numeric_key])
     for _, pattern, fields, translated in patterns(lang):
         found = pattern.fullmatch(value)
         if found:
             captures = dict(zip(fields, found.groups()))
             return re.sub(r'\{\d+\}', lambda m: captures.get(m[0], m[0]), translated)
-    if '\n' in value:
-        return '\n'.join(message(line, lang) for line in value.split('\n'))
     # Translate presentation labels inside HTML without changing tags/URLs.
     if '<' in value:
         return ''.join(part if part.startswith('<') else table.get(part, part)
@@ -50,5 +85,5 @@ def markup(value, lang):
     if isinstance(value, list):
         return [markup(v, lang) for v in value]
     if isinstance(value, dict):
-        return {k: message(v, lang) if k in ('text', 'input_field_placeholder') else markup(v, lang) for k, v in value.items()}
+        return {k: presentation(v, lang) if k in ('text', 'input_field_placeholder') else markup(v, lang) for k, v in value.items()}
     return value

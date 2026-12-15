@@ -1,0 +1,22 @@
+{
+  "Hisobga kiring.": "Войдите в аккаунт.",
+  "Bu amal uchun ruxsat yo‘q.": "Нет разрешения на это действие.",
+  "Bugungi navbat limiti tugadi.": "Дневной лимит очереди исчерпан.",
+  "Do‘kon hali kuzatilmagan.": "Данные магазина ещё не собраны.",
+  "Email noto‘g‘ri.": "Некорректный email.",
+  "Faqat platforma administratori.": "Доступно только администратору платформы.",
+  "Faqat uzum.uz do‘kon yoki mahsulot havolasi.": "Укажите ссылку на магазин или товар на uzum.uz.",
+  "Import davom etmoqda.": "Импорт ещё выполняется.",
+  "Juda ko‘p urinish. 15 daqiqadan so‘ng qaytaring.": "Слишком много попыток. Повторите через 15 минут.",
+  "Mahsulot hali kuzatilmagan.": "Данные товара ещё не собраны.",
+  "Not found": "Не найдено",
+  "Ruxsat yo‘q.": "Нет доступа.",
+  "Sana noto‘g‘ri.": "Некорректная дата.",
+  "Sana oralig‘i noto‘g‘ri.": "Некорректный период.",
+  "Sharh topilmadi.": "Отзыв не найден.",
+  "Ulanish o'chirilgan.": "Подключение отключено.",
+  "Ulanish topilmadi.": "Подключение не найдено.",
+  "Failed to fetch": "Сервер недоступен",
+  "Network Error": "Сервер недоступен",
+  "Load failed": "Сервер недоступен"
+}

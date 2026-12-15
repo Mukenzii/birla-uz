@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { Skeleton } from "./ui/skeleton";
 import { formatMessage } from "./i18n";
@@ -88,7 +89,7 @@ export default function TeamPage() {
       )}
       {!demo && <AcceptInvite />}
       {!demo && !team && !error && <Skeleton card />}
-      {error && <Card className="acct-section acct-status error">{translate(error)}</Card>}
+      {error && <Card className="acct-section acct-status error">{diagnosticText(error)}</Card>}
       {team && (
         <>
           <Members team={team} onChange={load} onLeft={() => window.location.reload()} />
@@ -181,7 +182,7 @@ function Members({ team, onChange, onLeft }: { team: Team; onChange: () => void;
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
         <Heading level={2}>{translate("Участники")}</Heading>
-        {error && <span className="acct-status error" role="alert">{translate(error)}</span>}
+        {error && <span className="acct-status error" role="alert">{diagnosticText(error)}</span>}
       </div>
       <div className="acct-table-wrap">
         <table className="acct-table">
@@ -313,7 +314,7 @@ function Invites({ invites, onChange }: { invites: Invite[]; onChange: () => voi
     <Card as="section" className="acct-section">
       <div className="acct-section-head">
         <Heading level={2}>{translate("Ожидают ответа")}</Heading>
-        {error && <span className="acct-status error">{translate(error)}</span>}
+        {error && <span className="acct-status error">{diagnosticText(error)}</span>}
       </div>
       <ul className="acct-list">
         {invites.map((i) => (
@@ -362,7 +363,7 @@ function ActivityLog() {
           <Input aria-label={translate("Поиск в журнале")} placeholder={translate("Поиск")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
-      {error && <span className="acct-status error">{translate(error)}</span>}
+      {error && <span className="acct-status error">{diagnosticText(error)}</span>}
       {data && data.rows.length === 0 && <p className="acct-muted">{translate("Нет записей")}</p>}
       {data && data.rows.length > 0 && (
         <>

@@ -85,7 +85,7 @@ test('interface text in the pages is wrapped for translation and has translation
     const visit = (n) => {
       if (ts.isJsxText(n) && cyr.test(n.text)) problems.push(`${where(n)} raw JSX text «${norm(n.text)}»`);
       if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && cyr.test(n.initializer.text)) problems.push(`${where(n)} raw attribute «${n.initializer.text}»`);
-      if (ts.isCallExpression(n) && /^(t|translate|formatMessage|uiText|uiMessage)$/.test(n.expression.getText(src))) {
+      if (ts.isCallExpression(n) && /^(t|translate|formatMessage|uiText|uiMessage|localeMessage)$/.test(n.expression.getText(src))) {
         const a = n.arguments[0];
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in uz)) problems.push(`${where(a)} no Uzbek for «${norm(a.text)}»`);
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in dictionary)) problems.push(`${where(a)} no English for «${norm(a.text)}»`);
@@ -95,6 +95,18 @@ test('interface text in the pages is wrapped for translation and has translation
     visit(src);
   }
   assert.deepEqual(problems, []);
+});
+
+test('legacy API errors and dynamic editor labels use the selected language', () => {
+  const {serverMessage} = load(path.join(__dirname, 'index.ts'));
+  for (const [lang, expected] of [['ru','Войдите в аккаунт.'], ['en','Sign in to your account.'], ['uz','Hisobga kiring.']]) {
+    locale.setLanguage(lang);
+    assert.equal(serverMessage('Hisobga kiring.'), expected);
+    assert.equal(serverMessage('Failed to fetch'), t('Сервер недоступен'));
+    const label = formatMessage('Стиль текста: {0}', t('Описание товара'));
+    if (lang !== 'ru') assert.doesNotMatch(label, /\p{Script=Cyrillic}/u);
+  }
+  locale.setLanguage('ru');
 });
 test('server text with counts matches its template entry; names with numbers stay as they are', () => {
   locale.setLanguage('en');

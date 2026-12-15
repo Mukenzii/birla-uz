@@ -1,3 +1,4 @@
+import { formatMessage as localeMessage } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { ListingGallery } from "./listing-gallery";
@@ -40,7 +41,7 @@ export function ListingMedia({
   async function upload(files: File[]) {
     if (!files.length) return;
     if (files.length + value.length > limit) {
-      onError(`Можно добавить до ${limit} файлов.`);
+      onError(localeMessage("Можно добавить до {0} файлов.", limit));
       return;
     }
     setLoading(true);
@@ -59,7 +60,7 @@ export function ListingMedia({
           1024;
         if (file.size > maximum)
           throw new Error(
-            `Файл должен быть не больше ${maximum / 1024 / 1024} МБ.`,
+            localeMessage("Файл должен быть не больше {0} МБ.", maximum / 1024 / 1024),
           );
         const mime =
           kind === "photo360"
@@ -180,7 +181,7 @@ export function ListingMedia({
           <summary>{uiText("Добавить по ссылке")}</summary>
           <div className="listing-search">
             <Field
-              label={`HTTPS-ссылка: ${label}`}
+              label={localeMessage("HTTPS-ссылка: {0}", label)}
               value={link}
               onChange={(e) => setLink(e.target.value)}
             />

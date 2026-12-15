@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 2026-12-16
+
+- Audited the 28 seller routes in Russian, English and Uzbek, including page content, empty states and disabled-section notices. Fixed dynamic product-field hints, rich-text controls, API authentication/permission errors, and product-card export labels.
+- Fixed multiline Telegram translation: placeholders no longer consume other report lines. Daily, morning, hourly, evening and weekly report text, task details, anonymous-buyer labels, image footers and grouped-product rows follow each chat's language.
+- Removed decorative emoji from Telegram text, captions and buttons. Settings show explicit enabled/disabled states, task priority uses words, and review ratings use numbers out of five. Existing emoji keyboard buttons remain supported.
+- Kept report photos and captions together and preserved financial calculations. Added regressions for complete report translation, clean keyboards, legacy errors, review ratings and export headings.
+- Preserved the administrator preview when changing interface language. No marketplace replies or invitations are sent by the audit.
+
 ## 0.3.0 — 2026-12-16
 
 - Merged GitHub v0.2.3, retaining its seller interface, store-aware empty states and UI-kit loading skeletons.

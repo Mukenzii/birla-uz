@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { useState } from "react";
 import { Button, Card, Field, Heading } from "./ui/primitives";
 import { exportTable } from "./tools-shared";
@@ -84,7 +85,7 @@ export default function CargoVolume() {
       >
         {t("Скачать Excel")}
       </Button>
-      {error && <p role="alert">{t(error)}</p>}
+      {error && <p role="alert">{diagnosticText(error)}</p>}
     </Card>
   );
 }

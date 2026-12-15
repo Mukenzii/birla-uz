@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { BirlaChart, Tooltip } from "./ui/charts";
 import { formatMessage } from "./i18n";
@@ -366,7 +367,7 @@ export default function CompetitorsPage() {
             ))}
           </div>
         )}
-        {error && <p className="cmp-error">{translate(error)}</p>}
+        {error && <p className="cmp-error">{diagnosticText(error)}</p>}
       </Card>
 
       {loading && !data && <Skeleton shape="report" />}

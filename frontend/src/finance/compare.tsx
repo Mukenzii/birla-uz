@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
@@ -96,7 +97,7 @@ function Picker({ title, value, onPick, rows, query, onQuery, placeholder, error
         <Search />
         <Input type="search" aria-label={placeholder} placeholder={placeholder} value={query} onChange={(e) => onQuery(e.target.value)} />
       </label>
-      {error && <p className="cp-error" role="alert">{error}</p>}
+      {error && <p className="cp-error" role="alert">{diagnosticText(error)}</p>}
       <div className="cp-list">
         {rows.filter((p) => p.id !== value?.id).map((p) => <Option key={p.id} p={p} onPick={() => onPick(p)} />)}
         {!rows.length && !error && (empty === null ? <Skeleton shape="list" /> : <p className="cp-muted">{empty}</p>)}
@@ -213,7 +214,7 @@ export default function ComparePage() {
         />
       </div>
 
-      {error && <Card className="cp-error" role="alert">{error}</Card>}
+      {error && <Card className="cp-error" role="alert">{diagnosticText(error)}</Card>}
       {mine && rival && !data && !error && <Skeleton shape="report" />}
 
       {data && (

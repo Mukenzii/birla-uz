@@ -44,7 +44,7 @@ def model(tenant, kind, day, hour=None):
     rows.sort(key=lambda row: -row['totals']['revenue'])
     if len(rows) > 8:
         rest = [o for items in sorted(groups.values(), key=lambda xs: -reports.totals(xs, cost_of)['revenue'])[8:] for o in items]
-        rows = rows[:8] + [{'title': f'Остальные товары · {len(rows) - 8} SKU', 'store': '', 'totals': reports.totals(rest, cost_of)}]
+        rows = rows[:8] + [{'title': f'Остальные товары · {len(rows) - 8} SKU', 'store': '', 'system_title': True, 'totals': reports.totals(rest, cost_of)}]
     titles = {'hourly':'Почасовой отчёт', 'morning':'Утренний отчёт', 'daily':'Итоги дня',
               'evening':'Итоги дня', 'weekly':'Итоги недели'}
     period = day.strftime('%d.%m.%Y')
@@ -85,7 +85,7 @@ def figures(t):
 
 
 def percent(value):
-    return '—' if value is None else f'{value:.1f}%'.replace('.', ',')
+    return '—' if value is None else (f'{value:.1f}%'.replace('.', ',') if nl.language.get() == 'ru' else f'{value:.1f}%')
 
 
 def render(report):
@@ -119,7 +119,7 @@ def render(report):
     image.paste(logo, (56, 52), logo)
     text(64, 143, report['workspace'], 24, width=650, user_content=True)
     text(1376, 68, report['title'], 32, 600, right=True)
-    text(1376, 122, report['period'] + ' · Ташкент', 23, color='muted', right=True)
+    text(1376, 122, report['period'] + ' · ' + nl.message('Ташкент'), 23, color='muted', right=True)
     d.rounded_rectangle((32, 32, 40, 196), radius=4, fill=c['brand-fill'])
     profit, margin, roi = figures(t)
     metrics = [('Товаров в заказах', amount(t['units']), 'units'), ('Выручка', amount(t['revenue']), 'revenue'),
@@ -128,7 +128,7 @@ def render(report):
     for i, (label, value, key) in enumerate(metrics):
         x = 32 + i * 232
         card((x, 216, x + 216, 362))
-        text(x + 20, 238, label, 20, color='muted')
+        text(x + 20, 238, label, 20, color='muted', width=176, shrink=True)
         color = 'danger' if key in ('profit', 'margin', 'roi') and profit is not None and profit < 0 else 'ink'
         text(x + 20, 278, value, 34, 550, color, width=176, shrink=True)
         if key in ('revenue', 'payout', 'profit'):
@@ -151,7 +151,7 @@ def render(report):
             card((44, y, 1396, y + 74), 'surface-subtle', 8)
         rt = row['totals']
         rp, rm, _ = figures(rt)
-        text(56, y + 6, row['title'], 23, width=554, user_content=True)
+        text(56, y + 6, row['title'], 23, width=554, user_content=not row.get('system_title', False))
         text(56, y + 38, row['store'], 19, color='muted', width=554, user_content=True)
         values = [amount(rt['units']), amount(rt['revenue']), amount(rt['payout']), amount(rp), percent(rm)]
         for x, value, width in zip(ends, values, [80, 176, 168, 170, 82]):

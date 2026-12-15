@@ -179,7 +179,7 @@ def plan_text(tenant):
     actions = actions_data(tenant)["actions"]
     if not actions:
         return "🗒 <b>План на день</b>\n\n✅ Срочных задач нет."
-    mark = {"danger": "🔴", "warning": "🟡", "neutral": "⚪️"}
+    mark = {"danger": "Срочно", "warning": "Важно", "neutral": ""}
     out = ["🗒 <b>План на день</b>", ""]
     for i, a in enumerate(actions, 1):
         out.append(f"{i}. {mark.get(a['tone'], '•')} <b>{esc(a['title'])}</b> — {esc(a.get('value') or '')}")

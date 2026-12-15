@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { getLocale } from "./locale";
 import { t as uiText } from "./i18n";
 import { useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ function SellerReview({review,canEdit,refresh}:{review:Review;canEdit:boolean;re
     {review.shop_name&&<p className="tool-muted">{review.shop_name} · {new Date(review.created*1000).toLocaleString(getLocale())}</p>}
     <Rating value={review.rating}/><p>{review.body||t('Покупатель оставил только оценку')}</p>
     {review.state==='pending'?<><TextareaField label={uiText("Ответ покупателю")} value={text} onChange={e=>setText(e.target.value)} readOnly={!canEdit} maxLength={3000}/><Button variant="primary" loading={busy} disabled={!canEdit||!text.trim()} onClick={send}>{t('Отправить ответ в Uzum')}</Button></>:review.answer&&<p>{review.answer}</p>}
-    {review.message&&<p role="status">{t(review.message)}</p>}{error&&<p role="alert">{t(error)}</p>}
+    {review.message&&<p role="status">{t(review.message)}</p>}{error&&<p role="alert">{diagnosticText(error)}</p>}
   </Card>;
 }
 
@@ -75,7 +76,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
       </form>}
       {!owner&&<p>{t('Подключение и автоответы настраивает владелец.')}</p>}
     </Card>
-    {error&&<p role="alert">{t(error)}</p>}{message&&<p role="status">{t(message)}</p>}
+    {error&&<p role="alert">{diagnosticText(error)}</p>}{message&&<p role="status">{t(message)}</p>}
     {saved?.connected&&<>
       <Card><div className="heading-row"><Heading level={2}>{t('Автоматические ответы')}</Heading><Switch label={t('Автоматические ответы')} checked={!!saved.enabled} disabled={!owner||busy||(!saved.enabled&&!ready)} onChange={enabled=>act(async()=>{try{if(enabled&&dirty)await saveRules();await api(`${endpoint}/enabled`,{method:'POST',body:{enabled}});setMessage(enabled?'Автоответы включены для новых отзывов.':'Автоответы приостановлены.');}finally{refresh();}})}/></div>
         {!saved.enabled&&<p role="status">{t(!selected.length?'Выберите хотя бы один магазин.':!ratings.length?'Выберите хотя бы одну оценку.':!ready?'Заполните ответы для выбранных оценок.':dirty?'При включении сохранятся выбранные магазины, оценки и тексты ответов.':'Всё готово. Включите автоответы переключателем выше.')}</p>}

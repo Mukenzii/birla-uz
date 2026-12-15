@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { t as translate, formatMessage, useLanguage } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -131,7 +132,7 @@ export default function ForecastPage() {
       {error && (
         <Card className="fc-state">
           <AlertCircle aria-hidden="true" />
-          <span>{translate(error)}</span>
+          <span>{diagnosticText(error)}</span>
           <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
         </Card>
       )}

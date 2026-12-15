@@ -1,3 +1,4 @@
+import { formatMessage as localeMessage } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { useLanguage, t as uiText } from "./i18n";
 import { TranslatePair } from "./listing-translate";
@@ -139,8 +140,8 @@ export function UzumProperties({
                       hint={
                         uiText(f.type === "numeric"
                           ? [
-                              f.min !== null && `От ${f.min}`,
-                              f.max !== null && `до ${f.max}`,
+                              f.min !== null && localeMessage("От {0}", f.min),
+                              f.max !== null && localeMessage("до {0}", f.max),
                               f.integer && "целое число",
                             ]
                               .filter(Boolean)

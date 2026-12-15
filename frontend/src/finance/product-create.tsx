@@ -1,3 +1,5 @@
+import { serverMessage as diagnosticText } from "./i18n";
+import { formatMessage as localeMessage } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { t } from "./i18n";
@@ -270,7 +272,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
         product.height * (product.market === "uzum" ? 10 : 1),
       ],
       ...(product.market === "uzum" ? uzumExportRows(product) : []),
-      ...product.images.map((x, i) => [`Фото ${i + 1}`, x]),
+      ...product.images.map((x, i) => [localeMessage("Фото {0}", i + 1), x]),
     ];
     downloadXlsx(
       [
@@ -279,11 +281,11 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
           title: "Данные товара для переноса в кабинет",
           head: ["Поле", "Значение"],
           rows: fields.map((row) =>
-            row.map((value) =>
+            row.map((value, index) =>
               typeof value === "string" &&
               value.startsWith("/api/birla/listing-media/")
                 ? new URL(value, window.location.origin).href
-                : value,
+                : index === 0 ? uiText(value) : value,
             ),
           ),
         }),
@@ -368,7 +370,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             <div className="listing-connection">
               <div>
                 <Heading level={3}>
-                  {uiText("Подключите")} {marketNames[product.market]}
+                  {localeMessage("Подключите {0}", marketNames[product.market])}
                 </Heading>
                 <Text tone="muted">
                   {uiText("После подключения появятся поля для добавления товара.")}
@@ -404,7 +406,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             role="alert"
             className="listing-error"
           >
-            {error}
+            {diagnosticText(error)}
           </p>
           <Button
             variant="text"
@@ -455,7 +457,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   <Text size="label">ID: {draft.external_id}</Text>
                 )}
               </div>
-              {draft.message && <Text role="status">{draft.message}</Text>}
+              {draft.message && <Text role="status">{diagnosticText(draft.message)}</Text>}
               {!editable(draft) && (
                 <div className="listing-inline">
                   {draft.state !== "created" && (
@@ -537,7 +539,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                       />
                     )}
                     <ListingNumberField
-                      label={`Цена, ${product.currency} *`}
+                      label={localeMessage("Цена, {0} *", product.currency)}
                       required
                       value={product.price}
                       hint={
@@ -864,7 +866,7 @@ function ConnectionDialog({
       onClose={() => {
         if (!busy) onClose();
       }}
-      title={`Подключить ${marketNames[market]}`}
+      title={localeMessage("Подключить {0}", marketNames[market])}
     >
       <form
         className="listing-stack"
@@ -912,7 +914,7 @@ function ConnectionDialog({
         </Text>
         {error && (
           <p role="alert" className="listing-error">
-            {error}
+            {diagnosticText(error)}
           </p>
         )}
         <Button type="submit" variant="primary" loading={busy}>

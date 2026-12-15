@@ -1,4 +1,4 @@
-import { t as uiText } from "../i18n";
+import { t as uiText, formatMessage } from "../i18n";
 import { useEffect, useId } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -59,7 +59,7 @@ export function RichTextField({
         <div
           className="ui-rich-text-toolbar"
           role="group"
-          aria-label={`Форматирование: ${label}`}
+          aria-label={formatMessage("Форматирование: {0}", label)}
         >
           <Button
             size="sm"
@@ -80,7 +80,7 @@ export function RichTextField({
             <em>{uiText("К")}</em>
           </Button>
           <Select
-            label={`Стиль текста: ${label}`}
+            label={formatMessage("Стиль текста: {0}", label)}
             value={
               editor?.isActive("heading", { level: 2 })
                 ? "h2"

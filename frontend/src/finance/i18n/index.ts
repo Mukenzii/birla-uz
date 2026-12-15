@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import uz from "./uz.json";
 import en from "./en.json";
+import serverAliases from "./server-aliases.json";
 
 import { subscribe, getLanguage, type Language } from "../locale";
 export { getLanguage, getLocale, setLanguage, type Language } from "../locale";
@@ -32,6 +33,16 @@ export function formatMessage(key: string, ...values: unknown[]): string {
 
 /** Only split structured API diagnostics, never arbitrary product names or reviews. */
 export function serverMessage(message: string): string {
+  const aliases: Record<string, string> = serverAliases;
+  message = Object.prototype.hasOwnProperty.call(aliases, message) ? aliases[message] : message;
+  // An error may already be displayed when the user changes language.
+  // Recover only known API diagnostics, never arbitrary seller data.
+  for (const source of Object.values(aliases)) {
+    if ((en as Record<string, string>)[source] === message || (uz as Record<string, string>)[source] === message) {
+      message = source;
+      break;
+    }
+  }
   if (getLanguage() === "ru") return t(message);
   const translated = t(message);
   if (translated !== message) return translated;

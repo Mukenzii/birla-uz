@@ -7,10 +7,11 @@ try {
     language = saved;
     localStorage.setItem(KEY, language);
   }
-  if (new URLSearchParams(location.search).has("demo")) sessionStorage.setItem("birla.mode","demo");
+  const adminPreview = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+  if (!adminPreview && new URLSearchParams(location.search).has("demo")) sessionStorage.setItem("birla.mode","demo");
   if (location.pathname.startsWith("/check") || new URLSearchParams(location.search).has("login")) sessionStorage.removeItem("birla.mode");
   const url = new URL(location.href);
-  for (const key of ["lang", "login", "demo"]) url.searchParams.delete(key);
+  for (const key of ["lang", "login", ...(adminPreview ? [] : ["demo"])]) url.searchParams.delete(key);
   if (url.href !== location.href) history.replaceState(history.state, "", url);
 } catch {}
 export const listeners = new Set<() => void>();

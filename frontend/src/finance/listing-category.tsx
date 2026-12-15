@@ -1,3 +1,5 @@
+import { serverMessage as diagnosticText } from "./i18n";
+import { formatMessage as localeMessage } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { useEffect, useState, useRef } from "react";
@@ -107,7 +109,7 @@ export function ListingCategory({
       <Text tone="muted" size="label">
         {product.market === "uzum"
           ? "Найдите категорию по названию на русском или узбекском. Каталог Uzum Seller от 14 декабря 2026."
-          : `Выберите категорию — обязательные поля загрузятся из ${product.market === "wb" ? "Wildberries" : "Ozon"}.`}
+          : localeMessage("Выберите категорию — обязательные поля загрузятся из {0}.", product.market === "wb" ? "Wildberries" : "Ozon")}
       </Text>
       <div className="listing-search">
         <Field
@@ -173,7 +175,7 @@ export function ListingCategory({
       {error && (
         <div>
           <p role="alert" className="listing-error">
-            {error}
+            {diagnosticText(error)}
           </p>
           {product.market !== "uzum" && product.category_id > 0 && !loaded && (
             <Button variant="secondary" onClick={() => setRetry((v) => v + 1)}>

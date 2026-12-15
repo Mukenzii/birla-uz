@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { Skeleton } from "./ui/skeleton";
 import { formatMessage } from "./i18n";
@@ -131,7 +132,7 @@ function Connections() {
           <Heading level={2}>{translate("API-подключения")}</Heading>
           <Badge>{translate(num(data?.connections.length ?? 0))}</Badge>
         </div>
-        {error && <p className="form-error">{translate(error)}</p>}
+        {error && <p className="form-error">{diagnosticText(error)}</p>}
         <ul className="sto-list">
           {data?.connections.map((c) => (
             <ConnectionRow
@@ -312,7 +313,7 @@ function ConnectionRow({
         </p>
       ) : c.error && (
         <p className="form-error" role="alert">
-          {translate(c.error)}
+          {diagnosticText(c.error)}
         </p>
       )}
       {!isWaiting && c.job?.message && c.job.message !== c.error && (
@@ -395,7 +396,7 @@ function AddConnection({ isOwner, onAdded }: { isOwner: boolean; onAdded: () => 
             <KeyRound />{translate("Подключить")}</Button>
           {error && (
             <p className="form-error" role="alert">
-              {translate(error)}
+              {diagnosticText(error)}
             </p>
           )}
         </form>
@@ -442,7 +443,7 @@ function RemoveDialog({ conn, onClose, onDone }: { conn: Conn; onClose: () => vo
       )}
       {error && (
         <p className="form-error" role="alert">
-          {translate(error)}
+          {diagnosticText(error)}
         </p>
       )}
       <div className="modal-actions">

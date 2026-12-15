@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { PageSkeleton } from "./ui/skeleton";
 import { ThemePicker } from "./theme";
@@ -480,7 +481,7 @@ export function ConnectPanel() {
         />
         {error && (
           <p className="form-error" role="alert">
-            {translate(error)}
+            {diagnosticText(error)}
           </p>
         )}
         <Button type="submit" variant="primary" className="primary" loading={busy}>{translate("Подключить")}</Button>

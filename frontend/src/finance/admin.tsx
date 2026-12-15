@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
@@ -437,7 +438,7 @@ export default function AdminApp() {
           </Card>
           {error && (
             <Card>
-              <Text role="alert">{t(error)}</Text>
+              <Text role="alert">{diagnosticText(error)}</Text>
               {access === 401 ? (
                 <AdminLogin onLogin={refresh} />
               ) : (
@@ -474,7 +475,7 @@ export default function AdminApp() {
                 </div>
                 {detailError ? (
                   <Card>
-                    <Text role="alert">{t(detailError)}</Text>
+                    <Text role="alert">{diagnosticText(detailError)}</Text>
                   </Card>
                 ) : !detail ? (
                   <Card>
@@ -508,7 +509,7 @@ export default function AdminApp() {
                                 {t("Последнее обновление")}:{" "}
                                 {date(c.last_success)}
                               </Text>
-                              {c.error && <Text size="label">{t(c.error)}</Text>}
+                              {c.error && <Text size="label">{diagnosticText(c.error)}</Text>}
                               {c.retry_until * 1000 > Date.now() && (
                                 <Text tone="muted" size="caption">
                                   {t("Следующая попытка после")}{" "}
@@ -647,7 +648,7 @@ export default function AdminApp() {
                             {issue.client}
                           </Button>
                           <Text tone="muted" size="label">
-                            {issue.error || t("Проверьте подключение")}
+                            {diagnosticText(issue.error || "Проверьте подключение")}
                           </Text>
                         </div>
                         <Status state={issue.state} />
@@ -878,7 +879,7 @@ function AdminLogin({ onLogin }: { onLogin: () => Promise<void> }) {
         autoComplete="current-password"
         required
       />
-      {error && <Text role="alert">{error}</Text>}
+      {error && <Text role="alert">{diagnosticText(error)}</Text>}
       <Button type="submit" variant="primary" loading={busy}>
         {t("Войти в админку")}
       </Button>

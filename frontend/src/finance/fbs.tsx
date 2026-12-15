@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
@@ -166,7 +167,7 @@ export default function FbsPage() {
       {error && (
         <Card className="fbs-state">
           <AlertCircle aria-hidden="true" />
-          <span>{translate(error)}</span>
+          <span>{diagnosticText(error)}</span>
         </Card>
       )}
       {!data && !error && <Skeleton shape="report" />}

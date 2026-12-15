@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
 import { abcGroups } from "./product-abc";
 import { Rating } from "./ui/rating";
@@ -374,7 +375,7 @@ function OwnProducts() {
         />
       </section>
       <Card as="section" className="prd-table">
-        {error && <p className="form-error">{translate(error)}</p>}
+        {error && <p className="form-error">{diagnosticText(error)}</p>}
         {totals.noCost > 0 && <Badge tone="warning">{translate("Без себестоимости: ")}{translate(num(totals.noCost))}</Badge>}
         <div className="table-scroll">
           <table>
@@ -524,7 +525,7 @@ function ProductModal({ row, live, onClose }: { row: ProductRow; live: boolean; 
   const series = d.daily.map((x) => ({ ...x, label: x.day.slice(8, 10) + "." + x.day.slice(5, 7) }));
   return (
     <Modal open onClose={onClose} title={translate(row.title)} className="prd-modal">
-      {error && <p className="form-error">{translate(error)}</p>}
+      {error && <p className="form-error">{diagnosticText(error)}</p>}
       <div className="prd-facts">
         {(
           [

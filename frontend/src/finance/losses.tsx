@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Checkbox } from "./ui/checkbox";
 import { useState } from 'react';
@@ -48,7 +49,7 @@ export default function LossesPage() {
     <Card className="ui-page-filters">
       <div className="tool-toolbar"><Segments label={uiText("Раздел")} value={tab} items={ [['losses','Потери'],['claims','Компенсации']] } onChange={v=>{setTab(v);setPage(0);setEditing(null);}}/><StoreSelect value={shop} onChange={v=>{setShop(v);setPage(0);setSelected([]);setEditing(null);}}/></div>
     </Card>
-    <ToolState {...state}/>{error && <p role="alert">{t(error)}</p>}{message && <p role="status">{message}</p>}
+    <ToolState {...state}/>{error && <p role="alert">{diagnosticText(error)}</p>}{message && <p role="status">{message}</p>}
     {state.data && <>
       <div className="ui-metric-grid ui-metric-grid--three">{tab==='losses' ? <><MetricCard name={uiText("Потеряно и брак")} value={number(items.reduce((s,r)=>s+r.missing+r.damaged,0))} unit={uiText("шт.")} note={`${items.length} SKU`}/><MetricCard name={uiText("Оценка по цене продажи")} value={number(items.reduce((s,r)=>s+r.estimate,0))} unit={uiText("сум")} note={uiText("Не гарантированная сумма компенсации")}/><MetricCard name={uiText("Без запроса")} value={number(items.filter(r=>!r.claim_id).length)} note={uiText("Выберите товары и подготовьте черновик")}/></> : <><MetricCard name={uiText("Запрошено")} value={number(active.reduce((s,r)=>s+r.requested,0))} unit={uiText("сум")} note={uiText("Без черновиков и отказов")}/><MetricCard name={uiText("Получено")} value={number(claims.reduce((s,r)=>s+r.paid,0))} unit={uiText("сум")} note={uiText("Выплаты, которые вы подтвердили")}/><MetricCard name={uiText("Ожидается")} value={number(active.reduce((s,r)=>s+r.requested-r.paid,0))} unit={uiText("сум")} note={uiText("По вашему реестру обращений")}/></>}</div>
       {claim && canEdit && <ClaimEditor key={claim.id} claim={claim} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);setMessage(t('Сохранено'));state.reload();}}/>}

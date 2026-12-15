@@ -1,3 +1,4 @@
+import { serverMessage as diagnosticText } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Select } from "./ui/select";
 import { useState } from "react";
@@ -70,15 +71,16 @@ export default function WorkspaceList({ kind }: { kind: Kind }) {
         ],
         rows.map((r) => [
           r.title,
-          statuses[r.status],
+          t(statuses[r.status]),
           r.start,
           r.end,
           ...config[kind].fields.map((f) => r.fields[f.key] ?? null),
           r.note,
           Object.entries(r.metrics || {})
-            .map(([k, v]) => `${k}: ${v ?? "—"}`)
+            .map(([k, v]) => `${t(k)}: ${v ?? "—"}`)
             .join("; "),
         ]),
+        t(config[kind].title),
       );
     } catch (e) {
       setError((e as Error).message);
@@ -150,7 +152,7 @@ export default function WorkspaceList({ kind }: { kind: Kind }) {
         <WorkspaceTotals rows={rows} />
       </Card>
       <ToolState {...state} />
-      {error && <p role="alert">{t(error)}</p>}
+      {error && <p role="alert">{diagnosticText(error)}</p>}
       {notice && <p role="status">{t(notice)}</p>}
       {detail && (
         <ResearchDetail
