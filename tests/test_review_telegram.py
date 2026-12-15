@@ -181,3 +181,22 @@ def test_long_receipt_keeps_complete_review_and_answer():
     visible=[html.unescape(re.sub('<[^>]+>', '', p)) for p in parts]
     assert all(len(p.encode('utf-16-le'))<=8192 for p in visible)
     assert payload['body'] in ''.join(visible) and payload['answer'] in ''.join(visible)
+
+
+def test_review_button_targets_exact_review(monkeypatch):
+    monkeypatch.setenv('BIRLA_PUBLIC_URL','https://birla.example/')
+    assert bridge.review_link_button('41020524')=={
+        'text':'Открыть этот отзыв в Birla','url':'https://birla.example/reviews?review=41020524'}
+    monkeypatch.delenv('BIRLA_PUBLIC_URL')
+    assert bridge.review_link_button('41020524')['text']=='Открыть список отзывов в Uzum'
+
+
+def test_real_uzum_product_title_and_exact_review_scope(client,owner,remote,connected):
+    tenant,calls=connected
+    review=item();review['product']={'productId':3196946,'productTitle':'Юсуфнинг қизи ва Фотиманинг боласи'}
+    auto.ingest(tenant,review,['1'])
+    data=client.get(URL+'/reviews/10').json()
+    assert data['product']==review['product']['productTitle'] and data['shop_name']=='Books'
+    from conftest import register
+    register(client,'other-review-viewer@example.test')
+    assert client.get(URL+'/reviews/10').status_code==404

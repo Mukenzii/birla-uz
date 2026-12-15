@@ -1,8 +1,10 @@
 """Review receipts and explicit, previewed Telegram edits. Never publish on text entry."""
 import hashlib
 import json
+import os
 import secrets
 import time
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import HTTPException
 from .db import db
@@ -10,6 +12,20 @@ from . import telegram_bot as tg
 
 SELLER_URL = 'https://seller.uzum.uz/seller/reviews'
 STATES = {'published': 'Опубликован', 'moderation': 'На модерации', 'rejected': 'Отклонён модерацией'}
+
+
+def review_url(review_id):
+    base = os.getenv('BIRLA_PUBLIC_URL', '').rstrip('/')
+    parsed = urlsplit(base)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc or parsed.username or parsed.password:
+        return None
+    return base+'/reviews?'+urlencode({'review':str(review_id)})
+
+
+def review_link_button(review_id):
+    exact = review_url(review_id)
+    return {'text': 'Открыть этот отзыв в Birla' if exact else 'Открыть список отзывов в Uzum',
+            'url': exact or SELLER_URL}
 
 
 def destinations(tenant):
@@ -47,7 +63,7 @@ def enqueue(c, tenant, item, answer, state, automatic):
 def message_text(payload):
     title = 'Автоответ на отзыв' if payload['automatic'] else 'Ответ обновлён'
     return (f"💬 <b>{title}</b>\n<b>{tg.esc(tg.short(payload['shop'], 80))}</b> · {'⭐' * payload['rating']}\n"
-            f"{tg.esc(tg.short(payload['product'], 140))}\n\n"
+            f"{tg.esc(payload['product'])}\n\n"
             f"<b>Отзыв покупателя</b>\n{tg.esc(payload['body'] or 'Покупатель оставил только оценку')}\n\n"
             f"<b>Ответ магазина</b>\n{tg.esc(payload['answer'])}\n\n"
             f"<b>Статус:</b> {STATES.get(payload['status'], payload['status'])}")
@@ -62,8 +78,8 @@ def receipt_parts(payload):
     combined = message_text(payload)
     if len(combined.encode('utf-16-le')) <= 7600:
         return [combined]
-    header = f"💬 <b>{tg.esc(tg.short(payload['shop'],80))}</b> · {payload['rating']} ⭐\n{tg.esc(tg.short(payload['product'],140))}"
-    return ([header, '<b>Отзыв покупателя</b>'] + text_parts(payload['body'] or 'Покупатель оставил только оценку')
+    header = f"💬 <b>{tg.esc(tg.short(payload['shop'],80))}</b> · {payload['rating']} ⭐"
+    return ([header] + text_parts(payload['product']) + ['<b>Отзыв покупателя</b>'] + text_parts(payload['body'] or 'Покупатель оставил только оценку')
             + ['<b>Ответ магазина</b>'] + text_parts(payload['answer'])
             + ['Статус: '+STATES.get(payload['status'], payload['status'])])
 
@@ -95,7 +111,7 @@ def deliver():
         if not claimed:
             continue
         markup = {'inline_keyboard': [[{'text': '✍️ Написать свой ответ', 'callback_data': 'rv:write:'+event['id']}],
-                                      [{'text': 'Открыть отзывы в Uzum', 'url': SELLER_URL}]]}
+                                      [review_link_button(event['review_id'])]]}
         ok = send_parts(event['chat_id'], receipt_parts(json.loads(event['payload'])),
                         silent=prefs['quiet'] and tg.quiet_at(prefs), markup=markup)
         with db() as c:
@@ -174,7 +190,10 @@ def callback(query):
                 c.execute("UPDATE review_telegram_drafts SET state='failed' WHERE id=? AND state='sending'", (token,))
             if isinstance(exc, auto.seller.SellerError):
                 auto.fail(event['tenant_id'], exc)
-        tg.send(chat_id, tg.esc(text), markup={'inline_keyboard': [[{'text': 'Проверить в Uzum', 'url': SELLER_URL}]]})
+        buttons = [[{'text': 'Проверить в Uzum', 'url': SELLER_URL}]]
+        if 'event' in locals():
+            buttons.insert(0, [review_link_button(event['review_id'])])
+        tg.send(chat_id, tg.esc(text), markup={'inline_keyboard': buttons})
 
 
 def handle_text(message):

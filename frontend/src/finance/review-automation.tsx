@@ -10,7 +10,7 @@ import { ToolState, useToolData } from './tools-shared';
 
 type Templates = Record<'ru'|'uz',Record<string,string>>;
 type Connection = {connected:boolean;login?:string;phone?:string;shops?:{id:string;name:string}[];selected?:string[];ratings?:number[];language?:'ru'|'uz';enabled?:boolean;error?:string;checked?:number;templates?:Templates;telegram_notify?:boolean;telegram_ready?:boolean};
-type Review = {id:string;shop:string;product:string;rating:number;body:string;state:string;answer:string;message:string;created:number};
+type Review = {id:string;shop:string;shop_name?:string;product:string;rating:number;body:string;state:string;answer:string;message:string;created:number};
 const endpoint='/api/birla/review-automation';
 const stateLabels:Record<string,string>={rejected:'Отклонён модерацией',pending:'Ожидает ответа',sending:'Проверяется отправка',uncertain:'Нужна проверка в Uzum',answered:'Ответ уже есть',published:'Опубликован',moderation:'На модерации'};
 
@@ -18,13 +18,24 @@ function SellerReview({review,canEdit,refresh}:{review:Review;canEdit:boolean;re
   const [text,setText]=useState(review.answer),[busy,setBusy]=useState(false),[error,setError]=useState('');
   async function send(){setBusy(true);setError('');try{await api(`${endpoint}/reviews/${review.id}/reply`,{method:'POST',body:{text}});refresh();}catch(e){setError(e instanceof Error?e.message:'Ошибка');refresh();}finally{setBusy(false);}}
   return <Card><div className="heading-row"><Heading level={3}>{review.product}</Heading><Badge tone={review.state==='uncertain'?'warning':undefined}>{t(stateLabels[review.state]||review.state)}</Badge></div>
+    {review.shop_name&&<p className="tool-muted">{review.shop_name} · {new Date(review.created*1000).toLocaleString()}</p>}
     <Rating value={review.rating}/><p>{review.body||t('Покупатель оставил только оценку')}</p>
     {review.state==='pending'?<><TextareaField label="Ответ покупателю" value={text} onChange={e=>setText(e.target.value)} readOnly={!canEdit} maxLength={3000}/><Button variant="primary" loading={busy} disabled={!canEdit||!text.trim()} onClick={send}>{t('Отправить ответ в Uzum')}</Button></>:review.answer&&<p>{review.answer}</p>}
     {review.message&&<p role="status">{t(review.message)}</p>}{error&&<p role="alert">{t(error)}</p>}
   </Card>;
 }
 
-export function ReviewAutomation({owner,canEdit}:{owner:boolean;canEdit:boolean}) {
+function FocusedReview({id,canEdit}:{id:string;canEdit:boolean}) {
+  const review=useToolData<Review>(`${endpoint}/reviews/${encodeURIComponent(id)}`);
+  return <><Card><div className="heading-row"><Heading level={2}>{t('Отзыв')} #{id}</Heading><a href="/reviews">{t('Все отзывы')}</a></div><Button onClick={review.reload}>{t('Обновить')}</Button></Card><ToolState {...review}/>{review.data&&<SellerReview key={`${review.data.id}:${review.data.state}:${review.data.answer}`} review={review.data} canEdit={canEdit} refresh={review.reload}/>}</>;
+}
+
+export function ReviewAutomation(props:{owner:boolean;canEdit:boolean}) {
+  const reviewId=new URLSearchParams(location.search).get('review');
+  return reviewId?<FocusedReview id={reviewId} canEdit={props.canEdit}/>:<ReviewAutomationSettings {...props}/>;
+}
+
+function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean}) {
   const connection=useToolData<Connection>(endpoint,true), inbox=useToolData<Review[]>(`${endpoint}/reviews`,true);
   const [login,setLogin]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
   const [selected,setSelected]=useState<string[]>([]),[ratings,setRatings]=useState<number[]>([4,5]),[language,setLanguage]=useState<'ru'|'uz'>('ru');

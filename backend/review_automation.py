@@ -208,7 +208,7 @@ def ingest(tenant, item, selected):
             VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tenant_id,id) DO UPDATE SET
             product=excluded.product,rating=excluded.rating,body=excluded.body,
             state=CASE WHEN ? THEN excluded.state ELSE uzum_review_queue.state END,updated=excluded.updated''',
-            (tenant, rid, shop, str((item.get('product') or {}).get('title') or (item.get('product') or {}).get('name') or 'Товар'),
+            (tenant, rid, shop, str((item.get('product') or {}).get('productTitle') or (item.get('product') or {}).get('title') or (item.get('product') or {}).get('name') or 'Товар'),
              rating, '\n'.join(str(item[x]) for x in ('content', 'pros', 'cons') if item.get(x)),
              created_at(item.get('dateCreated')), state, time.time(), replied))
     return rid
@@ -316,6 +316,17 @@ def sync_now(u=Depends(current)):
 def inbox(u=Depends(current)):
     with db() as c:
         return [dict(r) for r in c.execute('SELECT id,shop,product,rating,body,state,answer,message,created FROM uzum_review_queue WHERE tenant_id=? ORDER BY created DESC LIMIT 300', (u['tenant_id'],))]
+
+
+@router.get('/reviews/{rid}')
+def review_detail(rid: str, u=Depends(current)):
+    with db() as c:
+        row = c.execute('''SELECT q.id,q.shop,q.product,q.rating,q.body,q.state,q.answer,q.message,q.created,s.name AS shop_name
+            FROM uzum_review_queue q LEFT JOIN stores s ON s.tenant_id=q.tenant_id AND s.id=q.shop
+            WHERE q.tenant_id=? AND q.id=?''', (u['tenant_id'], rid)).fetchone()
+    if not row:
+        raise HTTPException(404, 'Отзыв не найден в текущем рабочем пространстве.')
+    return dict(row)
 
 
 class Answer(BaseModel):

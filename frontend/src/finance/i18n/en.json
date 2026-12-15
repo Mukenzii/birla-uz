@@ -1980,5 +1980,7 @@
   "Сначала сохраните ответы и правила, затем включите автоответы. Сохранение ставит автоответы на паузу. Другие оценки остаются для ручного ответа.": "Save your replies and rules, then turn on auto-replies. Saving pauses auto-replies. Other ratings stay available for manual replies.",
   "Сохранить ответы и правила": "Save replies and rules",
   "Ответы и правила сохранены. Можно включить автоответы.": "Replies and rules saved. You can now turn on auto-replies.",
-  "Заполните тексты ответов, до 3000 символов каждый.": "Enter each reply, up to 3000 characters."
+  "Заполните тексты ответов, до 3000 символов каждый.": "Enter each reply, up to 3000 characters.",
+  "Отзыв": "Review",
+  "Отзыв не найден в текущем рабочем пространстве.": "Review not found in the current workspace."
 }
