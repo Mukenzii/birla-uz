@@ -108,8 +108,25 @@ def day_label(d):
 
 
 # ------------------------------------------------------------------ reports
+def hourly_block(t):
+    """Short, scannable summary; unavailable margins never look like zero profit."""
+    out = [f"🛍 Товаров: <b>{money(t['units'])}</b>",
+           f"💵 Выручка: <b>{money(t['revenue'])} сум</b>",
+           f"💰 К выплате: <b>{money(t['payout'])} сум</b>"]
+    if t['no_cost']:
+        out += ["💎 Прибыль: <b>—</b>", "📈 Маржа: <b>—</b>",
+                f"Нет себестоимости у {len(t['no_cost'])} SKU."]
+    else:
+        out.append(f"💎 Оценка прибыли: <b>{money(t['profit'])} сум</b>")
+        margin = f"{t['profit'] / t['revenue'] * 100:.1f}%" if t['revenue'] else "—"
+        out.append(f"📈 Маржа: <b>{margin}</b>")
+    if t['cancelled']:
+        out.append(f"❌ Отменено: <b>{money(len(t['cancelled']))}</b> ({money(t['cancelled_sum'])} сум)")
+    return out
+
+
 def hourly_text(tenant, day, hour):
-    """The hour [hour, hour+1) of `day`, then the day so far. None when nothing happened in that hour."""
+    """The completed hour, then day-to-date. Silent when nothing happened."""
     lines = order_lines(tenant, day, day)
     cost_of = cost_lookup(tenant)
     hour_t = totals([o for o in lines if o.get("hour") == hour], cost_of)
@@ -117,9 +134,12 @@ def hourly_text(tenant, day, hour):
         return None
     day_t = totals([o for o in lines if isinstance(o.get("hour"), int) and o["hour"] <= hour], cost_of)
     end = f"{(hour + 1) % 24:02d}:00"
-    out = ["⚡️ <b>Почасовой отчёт</b>", f"🕐 {hour:02d}:00–{end}", ""] + block(hour_t)
-    out += ["", f"📅 <b>С начала дня</b> · 00:00–{end}"] + block(day_t)
-    out += top(hour_t, title="🔥 За час")
+    with db() as c:
+        shops = list(tg.store_names(c, tenant).values())
+    scope = shops[0] if len(shops) == 1 else "Все магазины"
+    out = ["⚡️ <b>ЧАСОВОЙ ОТЧЁТ</b>", f"🏬 {esc(scope)}", "",
+           f"🕐 <b>{hour:02d}:00–{end}</b>", ""] + hourly_block(hour_t)
+    out += ["", f"📅 <b>С начала дня</b> · 00:00–{end}", ""] + hourly_block(day_t)
     return "\n".join(out)
 
 

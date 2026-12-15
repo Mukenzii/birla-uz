@@ -122,12 +122,12 @@ def test_hourly_text_counts_payout_and_profit(client, owner):
     put(t, "order", "1:3", hour_order(3, 9, status="CANCELED", commission=0, logistics=0))
     text = rep.hourly_text(t, d, 9)
     assert "09:00–10:00" in text and "Товаров: <b>2</b>" in text and "200 000 сум" in text
-    assert "К выплате: 150 000 сум" in text and "укажите себестоимость" in text and "Отменено: 1 (100 000 сум)" in text
+    assert "К выплате: <b>150 000 сум</b>" in text and "Нет себестоимости" in text and "Отменено: <b>1</b> (100 000 сум)" in text
     assert "С начала дня</b> · 00:00–10:00" in text and "300 000 сум" in text
     with db() as c:
         c.execute("INSERT INTO costs VALUES(?,?,?)", (t, "1:1", 30000))
     text = rep.hourly_text(t, d, 9)
-    assert "Прибыль: <b>90 000 сум</b>" in text and "Маржа: 45.0%" in text
+    assert "Оценка прибыли: <b>90 000 сум</b>" in text and "Маржа: <b>45.0%</b>" in text
     assert rep.hourly_text(t, d, 3) is None  # a quiet hour sends nothing
 
 
@@ -153,12 +153,12 @@ def test_schedule_waits_for_a_sync_and_sends_once(client, owner, bot, monkeypatc
         {"tone": "danger", "title": "Пополните остатки", "value": "3 SKU", "items": ["Kitob"]}]})
     at = lambda h, m: datetime.combine(d, datetime.min.time(), TZ).replace(hour=h, minute=m)
     rep.tick(at(10, 6))
-    assert not any("Почасовой" in x for x in texts(bot))  # last sync finished before 10:00
+    assert not any("ЧАСОВОЙ ОТЧЁТ" in x for x in texts(bot))  # last sync finished before 10:00
     with db() as c:
         c.execute("UPDATE connections SET last_success=?", (at(10, 4).isoformat(),))
     rep.tick(at(10, 6))
     rep.tick(at(10, 7))
-    assert sum("Почасовой" in x for x in texts(bot)) == 1
+    assert sum("ЧАСОВОЙ ОТЧЁТ" in x for x in texts(bot)) == 1
     rep.tick(at(9, 1))
     assert any("План на день" in x and "Пополните остатки" in x for x in texts(bot))
     client.patch("/api/birla/telegram/prefs", json={"evening": False})
