@@ -58,7 +58,6 @@
 .start-sheet {
   background: var(--color-surface);
   border: 1px solid color-mix(in srgb, currentColor 18%, var(--color-surface));
-  box-shadow: 0 8px 20px rgb(30 90 178 / 12%);
   transform: rotate(6deg);
   display: flex;
   align-items: end;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 — 2026-12-16
+
+- Removed the drop shadow from shared empty-state illustrations.
+
 ## 0.1.6 — 2026-12-16
 
 - Keep the illustration, title, description and action centered together in empty workspace reports regardless of stylesheet load order.
