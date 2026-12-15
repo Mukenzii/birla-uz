@@ -56,6 +56,30 @@ def test_connection_encrypts_and_filters_shops(client,owner,remote):
     assert client.put(URL+'/settings',json={'selected':['2'],'ratings':[5]}).status_code==403
 
 
+def test_store_names_resolve_for_existing_connections_and_renames(client,owner,remote):
+    tenant=setup(client,owner)
+    with db() as c:
+        c.execute('UPDATE uzum_employee SET shops=? WHERE tenant_id=?',
+                  (json.dumps([{'id':'1','name':'1'}]),tenant))
+        c.execute("INSERT INTO tenants VALUES('other','Other','2026-12-15')")
+        c.execute("INSERT INTO stores VALUES('1','other',NULL,'Wrong tenant store')")
+    data=client.get(URL).json()
+    assert data['shops']==[{'id':'1','name':'Books'}]
+    assert data['selected']==['1']
+    with db() as c:
+        c.execute("UPDATE stores SET name='Renamed Books' WHERE tenant_id=?",(tenant,))
+    assert client.get(URL).json()['shops']==[{'id':'1','name':'Renamed Books'}]
+
+
+def test_connect_uses_catalog_names_when_seller_returns_ids(client,owner,remote,monkeypatch):
+    setup(client,owner)
+    monkeypatch.setattr(seller,'eligible_shops',lambda s,i:[{'id':'1','name':'1'},{'id':'2','name':'2'}])
+    data=client.post(URL+'/connect',json={'login':'owner@example.com','password':'private-password'}).json()
+    assert data['shops']==[{'id':'1','name':'Books'}]
+    with db() as c:
+        assert json.loads(c.execute('SELECT shops FROM uzum_employee').fetchone()[0])==data['shops']
+
+
 def test_auto_only_new_selected_ratings_once(client,owner,remote):
     tenant=setup(client,owner)
     assert client.post(URL+'/enabled',json={'enabled':True}).status_code==200

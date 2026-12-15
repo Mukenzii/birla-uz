@@ -61,11 +61,14 @@ def fail(tenant, error):
 def status(u=Depends(current)):
     with db() as c:
         r = c.execute('SELECT phone,shops,selected,enabled,since,ratings,language,error,checked FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
+        names = {s['id']: s['name'] for s in c.execute('SELECT id,name FROM stores WHERE tenant_id=?', (u['tenant_id'],))}
     if not r:
         return {'connected': False}
     out = dict(r)
     for key in ('shops', 'selected', 'ratings'):
         out[key] = json.loads(out[key])
+    # Resolve existing connections too; seller sessions may cache only numeric labels.
+    out['shops'] = [s | {'name': names.get(s['id']) or s['name']} for s in out['shops']]
     out['enabled'] = bool(out['enabled'])
     return out | {'connected': True, 'login': out['phone']}
 
@@ -97,8 +100,8 @@ def connect(a: Credentials, u=Depends(current)):
             info = seller.identity(session)
             shops = seller.eligible_shops(session, info)
             with db() as c:
-                own = {r[0] for r in c.execute('SELECT id FROM stores WHERE tenant_id=?', (u['tenant_id'],))}
-            shops = [s for s in shops if s['id'] in own]
+                own = {r['id']: r['name'] for r in c.execute('SELECT id,name FROM stores WHERE tenant_id=?', (u['tenant_id'],))}
+            shops = [s | {'name': own[s['id']] or s['name']} for s in shops if s['id'] in own]
             if not shops:
                 raise HTTPException(422, 'Нет общих магазинов с правами на отзывы. Подключите магазин в Birla и выдайте сотруднику права на чтение и ответы.')
             secret = cipher().encrypt(json.dumps(session).encode()).decode()
