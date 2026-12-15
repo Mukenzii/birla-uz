@@ -75,6 +75,12 @@ def check_scope(tenant, session, selected):
 
 def fail(tenant, error):
     with db() as c:
+        uncertain = c.execute("SELECT 1 FROM uzum_review_queue WHERE tenant_id=? AND state IN ('sending','uncertain') LIMIT 1", (tenant,)).fetchone()
+        if getattr(error, 'retryable', False) and not uncertain:
+            # A failed read must not turn off the user's enabled automation.
+            c.execute('UPDATE uzum_employee SET error=?,checked=? WHERE tenant_id=?',
+                      (str(error), time.time(), tenant))
+            return
         c.execute('UPDATE uzum_employee SET enabled=0,error=?,checked=? WHERE tenant_id=?', (str(error), time.time(), tenant))
 
 

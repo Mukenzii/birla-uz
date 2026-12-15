@@ -79,6 +79,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         {!saved.enabled&&<p role="status">{t(!selected.length?'Выберите хотя бы один магазин.':!ratings.length?'Выберите хотя бы одну оценку.':!ready?'Заполните ответы для выбранных оценок.':dirty?'При включении сохранятся выбранные магазины, оценки и тексты ответов.':'Всё готово. Включите автоответы переключателем выше.')}</p>}
         <p>{t('Birla проверяет отзывы каждые 10 минут и отвечает по вашим шаблонам. Автоматически обрабатываются только отзывы, оставленные после включения.')}</p>
         {saved.error&&<p role="alert">{t(saved.error)}</p>}
+        {saved.error&&saved.enabled&&<p role="status">{t('Автоответы включены. Следующая автоматическая проверка — через 10 минут.')}</p>}
         <div className="ui-card-grid">
           <div><Heading level={3}>{t('Магазины')}</Heading>{saved.shops?.map(shop=><label className="tool-check" key={shop.id}><Checkbox disabled={!owner||busy} checked={selected.includes(shop.id)} onChange={e=>setSelected(e.target.checked?[...selected,shop.id].sort():selected.filter(x=>x!==shop.id))}/><span>{shop.name}</span></label>)}</div>
           <div><Heading level={3}>{t('Оценки для автоответов')}</Heading>{[5,4,3,2,1].map(r=><label className="tool-check" key={r}><Checkbox disabled={!owner||busy} checked={ratings.includes(r)} onChange={e=>setRatings(e.target.checked?[...ratings,r].sort():ratings.filter(x=>x!==r))}/><Rating value={r}/></label>)}</div>

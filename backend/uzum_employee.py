@@ -10,9 +10,10 @@ BASE = 'https://api-seller.uzum.uz/api'
 CLIENT = base64.b64encode(b'b2b-front:clientSecret').decode()
 
 class SellerError(Exception):
-    def __init__(self, message, auth=False):
+    def __init__(self, message, auth=False, retryable=False):
         super().__init__(message)
         self.auth = auth
+        self.retryable = retryable
 
 
 def request(method, path, token=None, form=None, **kwargs):
@@ -22,7 +23,7 @@ def request(method, path, token=None, form=None, **kwargs):
         r = httpx.request(method, BASE + path, headers=headers, data=form,
                              timeout=httpx.Timeout(25, connect=10), follow_redirects=False, **kwargs)
     except httpx.RequestError:
-        raise SellerError('Uzum не ответил. Проверьте соединение и повторите проверку.') from None
+        raise SellerError('Uzum не ответил. Проверьте соединение и повторите проверку.', retryable=True) from None
     if r.status_code in (400, 401, 403) and form is not None:
         if form.get('grant_type') == 'password':
             raise SellerError('Не удалось войти. Проверьте email или номер и пароль аккаунта в кабинете Uzum.', auth=True)
@@ -30,7 +31,9 @@ def request(method, path, token=None, form=None, **kwargs):
     if r.status_code in (401, 403):
         raise SellerError('Сессия истекла или у сотрудника нет прав. Подключите аккаунт заново.', auth=True)
     if r.status_code == 429:
-        raise SellerError('Uzum ограничил запросы. Следующая проверка будет позже.')
+        raise SellerError('Uzum ограничил запросы. Следующая проверка будет позже.', retryable=True)
+    if r.status_code >= 500:
+        raise SellerError('Uzum временно недоступен. Повторите проверку позже.', retryable=True)
     if not 200 <= r.status_code < 300:
         raise SellerError('Uzum отклонил запрос. Проверьте результат в кабинете продавца.')
     if not r.content:

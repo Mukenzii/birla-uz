@@ -197,6 +197,30 @@ def test_persistent_auth_error_refreshes_once_and_pauses(client,owner,remote,mon
     assert calls==[1] and not client.get(URL).json()['enabled'] and not remote.sent
 
 
+def test_temporary_read_failure_keeps_enabled_until_next_check(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner)
+    client.post(URL+'/enabled',json={'enabled':True})
+    def timeout(*args,**kwargs):raise seller.SellerError('Temporary outage',retryable=True)
+    monkeypatch.setattr(seller,'reviews',timeout)
+    assert client.post(URL+'/sync').status_code==400
+    state=client.get(URL).json()
+    assert state['enabled'] and state['checked']>time.time()-10
+    assert not remote.sent
+    monkeypatch.setattr(seller,'reviews',lambda *a,**k:[])
+    auto.sync(tenant,automatic=True)
+    assert client.get(URL).json()['error']==''
+
+
+def test_temporary_write_failure_still_pauses(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner);client.post(URL+'/enabled',json={'enabled':True})
+    remote.items=[item()];auto.sync(tenant)
+    def timeout(*args):raise seller.SellerError('Write outcome unknown',retryable=True)
+    monkeypatch.setattr(seller,'reply',timeout)
+    assert client.post(URL+'/reviews/10/reply',json={'text':'Once'}).status_code==400
+    assert not client.get(URL).json()['enabled']
+    assert client.get(URL+'/reviews').json()[0]['state']=='uncertain'
+
+
 def test_unauthorized_post_is_never_retried(client,owner,remote,monkeypatch):
     tenant=setup(client,owner);remote.items=[item()];auto.sync(tenant)
     posts=[];refreshes=[]

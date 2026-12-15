@@ -58,3 +58,5 @@ If a read or permission check rejects the access token before its advertised exp
 - Frontend TypeScript/build passed. The changed reply screen uses existing UI-kit primitives; the full UI audit reports pre-existing violations in the product-editor/gallery files pulled from GitHub.
 - Browser tested the two Uzbek text fields, save, reload and persistence in an isolated workspace with a fake Uzum adapter. At 320px there was no horizontal overflow.
 - **No real buyer review was posted or edited during development. Live Uzum editing and real Telegram receipt delivery still need the user's first enabled review cycle.**
+
+Temporary timeouts, rate limits and server errors during reads preserve enabled automation and defer the next check by ten minutes. If a write is in flight or its outcome is uncertain, automation still pauses; marketplace submissions are never blindly retried.
