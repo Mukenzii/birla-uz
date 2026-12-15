@@ -1,3 +1,5 @@
+import { t as uiText } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
 import { ListingGallery } from "./listing-gallery";
 import { Upload } from "@/icons";
 import { useRef, useState } from "react";
@@ -100,15 +102,13 @@ export function ListingMedia({
         </Text>
       </div>
       {loading && (
-        <Text role="status" tone="muted">
-          Загрузка…
-        </Text>
+        <Skeleton shape="line" />
       )}
       {kind === "image" ? (
         <ListingGallery
           images={value}
           limit={limit}
-          hint="JPG, PNG или WebP · до 5 МБ · от 800 px по каждой стороне · 3:4"
+          hint={uiText("JPG, PNG или WebP · до 5 МБ · от 800 px по каждой стороне · 3:4")}
           add={upload}
           onChange={onChange}
           disabled={loading}
@@ -146,7 +146,7 @@ export function ListingMedia({
                 }}
               >
                 <Upload />
-                Выбрать {limit > 1 ? "файлы" : "файл"}
+                {uiText("Выбрать")} {limit > 1 ? "файлы" : "файл"}
                 <small>
                   {kind === "video"
                     ? "MP4 до 3 МБ, 1080 × 1440 px"
@@ -169,7 +169,7 @@ export function ListingMedia({
                 size="sm"
                 onClick={() => onChange(value.filter((_, n) => n !== i))}
               >
-                Убрать
+                {uiText("Убрать")}
               </Button>
             </div>
           ))}
@@ -177,7 +177,7 @@ export function ListingMedia({
       )}
       {value.length < limit && (
         <details className="media-toggle">
-          <summary>Добавить по ссылке</summary>
+          <summary>{uiText("Добавить по ссылке")}</summary>
           <div className="listing-search">
             <Field
               label={`HTTPS-ссылка: ${label}`}
@@ -198,7 +198,7 @@ export function ListingMedia({
                 }
               }}
             >
-              Добавить
+              {uiText("Добавить")}
             </Button>
           </div>
         </details>

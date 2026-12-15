@@ -1,3 +1,4 @@
+import { t as uiText } from "./i18n";
 import {
   ArrowDown,
   ArrowUp,
@@ -108,7 +109,7 @@ export default function ABCTable({
       </div>
       <div className="abc-results-controls">
         <Segments
-          label="Группа ABC"
+          label={uiText("Группа ABC")}
           value={group}
           items={[
             ["all", `${t("Все")} · ${number(totalRows)}`],

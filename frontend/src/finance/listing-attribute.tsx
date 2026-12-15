@@ -1,3 +1,4 @@
+import { t as uiText } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Button, Field, Text, TextareaField } from "./ui/primitives";
@@ -19,7 +20,7 @@ export function AttributeField({
   if (a.unsupported)
     return (
       <Text tone="muted">
-        {label}: заполните это поле в кабинете маркетплейса.
+        {label}: {uiText("Заполните это поле в кабинете маркетплейса.")}
       </Text>
     );
   if (a.field)
@@ -151,7 +152,7 @@ function DictionaryField({
           aria-label={`Найти: ${a.name}`}
           onClick={() => search()}
         >
-          Найти
+          {uiText("Найти")}
         </Button>
       </div>
       {items.length > 0 && (
@@ -198,7 +199,7 @@ function DictionaryField({
               size="sm"
               variant="ghost"
               key={v.dictionary_value_id || v.value}
-              title="Убрать значение"
+              title={uiText("Убрать значение")}
               onClick={() => onChange(value.filter((x) => x !== v))}
             >
               {v.value} ×
@@ -208,7 +209,7 @@ function DictionaryField({
       )}
       {hasMore && (
         <Button variant="text" loading={busy} onClick={() => search(true)}>
-          Ещё значения
+          {uiText("Ещё значения")}
         </Button>
       )}
       {error && (

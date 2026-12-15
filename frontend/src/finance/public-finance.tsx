@@ -9,7 +9,7 @@ import { Calculator, ExternalLink, Layers, ShoppingBag, Star, Wallet } from "@/i
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Card, ChartTooltip, Heading } from "./ui/primitives";
 import { ConnectPanel, SyncBanner } from "./session";
-import { PublicStoreStatus, StorePicker, usePublicStore, type PublicStore } from "./public-store";
+import { PublicStoreStatus, usePublicStore, type PublicStore } from "./public-store";
 import "./public-finance.css";
 
 const nf = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
@@ -28,15 +28,14 @@ export default function PublicFinance({ page }: { page: "finance" | "buyouts" })
         <div className="heading-row">
           <div>
             <Heading level={1}>{translate(title)}</Heading>
-            <p>{translate(store.state.kind === "ok" ? store.state.data.shop.title + " · публичные данные Uzum" : "Публичные данные Uzum")}</p>
+            {store.state.kind === "ok" && <p>{store.state.data.shop.title} · {translate("Публичные данные Uzum")}</p>}
           </div>
           <div className="pubfin-badges">
-            <Badge tone="warning">{translate("Оценка")}</Badge>
+            {store.state.kind === "ok" && <Badge tone="warning">{translate("Оценка")}</Badge>}
             <PublicStoreStatus state={store.state} />
           </div>
         </div>
         <SyncBanner />
-        {(store.state.kind === "none" || store.state.kind === "error") && <StorePicker onPick={store.setSlug} />}
       </Card>
       {store.state.kind === "ok" && <Report data={store.state.data} page={page} />}
       <Card as="section" className="pubfin-connect">

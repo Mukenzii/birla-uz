@@ -23,7 +23,7 @@
 @media(max-width: 560px) { .tool-fields { grid-template-columns: minmax(0,1fr); } .tool-toolbar > * { max-width: 100%; } .tool-toolbar .ui-segments { flex-wrap: wrap; } .tool-page .heading-row { flex-wrap: wrap; } .tool-toolbar .ui-button { white-space: normal; height: auto; min-height: 44px; } }
 
 /* The card or form owns vertical spacing between its direct children. */
-.tool-page > .card:not(.page-heading, .ui-page-filters) {
+.tool-page > .card:not(.page-heading, .ui-page-filters, .store-start) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-16);

@@ -215,14 +215,6 @@ button.prd-title.ui-button[data-variant="text"]:active {
 }
 
 /* Public showcase */
-.prd-picker {
-  display: grid;
-  gap: var(--space-16);
-  justify-items: start;
-}
-.prd-picker .pub-picker {
-  width: min(640px, 100%);
-}
 .prd-shop {
   display: flex;
   flex-wrap: wrap;

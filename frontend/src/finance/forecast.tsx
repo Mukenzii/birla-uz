@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t as translate, formatMessage, useLanguage } from "./i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, XAxis, YAxis } from "recharts";
@@ -134,7 +135,7 @@ export default function ForecastPage() {
           <Button variant="outline" size="sm" onClick={() => setTick((n) => n + 1)}>{translate("Повторить")}</Button>
         </Card>
       )}
-      {!data && !error && <Card className="fc-state" aria-busy="true">{translate("Загрузка…")}</Card>}
+      {!data && !error && <Skeleton shape="report" />}
       {data && !data.ready && <><Card className="fc-state">{translate("Прогноз появится после синхронизации")}</Card><ForecastComparison data={data.comparison} /></>}
 
       {data && data.ready && t && (

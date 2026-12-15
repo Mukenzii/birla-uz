@@ -1,3 +1,6 @@
+import { Skeleton } from "./ui/skeleton";
+import { t as uiText } from "./i18n";
+import {useLanguage} from "./i18n";
 import { CategoryIcon } from "./listing-category-icon";
 import { useEffect, useState, useMemo } from "react";
 import { ChevronRight, ChevronLeft } from "@/icons";
@@ -45,6 +48,9 @@ export function UzumCategoryPicker({
   product: Product;
   change: (v: Partial<Product>) => void;
 }) {
+  const lang = useLanguage();
+  const label = (node: Node) => lang === "uz" ? node.name.uz || uiText(node.name.ru) : uiText(node.name.ru);
+  const displayPath = (row: ReturnType<typeof catalog>[number]) => row.chain.map(label).join(" / ");
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
     [parent, setParent] = useState<Node | null>(null);
@@ -52,7 +58,7 @@ export function UzumCategoryPicker({
     [failed, setFailed] = useState(false);
   const [pending, setPending] = useState<(typeof rows)[number] | null>(null);
   useEffect(() => {
-    if (!open || rows.length) return;
+    if ((!open && !(lang !== "ru" && product.category_id)) || rows.length) return;
     const controller = new AbortController();
     setFailed(false);
     fetch(source, { signal: controller.signal })
@@ -62,17 +68,18 @@ export function UzumCategoryPicker({
         if (!controller.signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [open, rows.length]);
+  }, [open, rows.length, product.category_id, lang]);
+  const selected = rows.find(r => r.id === product.category_id);
   const results = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/);
     return rows.filter((r) =>
       query.trim()
-        ? r.leaf && words.every((w) => r.search.includes(w))
+        ? r.leaf && words.every((w) => r.search.includes(w) || (lang === "en" && displayPath(r).toLowerCase().includes(w)))
         : parent
           ? r.parentId === parent.id
           : r.parentId === 1,
     );
-  }, [parent, query, rows]);
+  }, [parent, query, rows, lang]);
   function choose(row: (typeof rows)[number]) {
     if (!row.leaf) {
       setParent(row);
@@ -94,7 +101,7 @@ export function UzumCategoryPicker({
   }
   return (
     <div className="listing-stack">
-      <Heading>Категория товара *</Heading>
+      <Heading>{uiText("Категория товара *")}</Heading>
       <button
         type="button"
         className="uc-pick"
@@ -106,35 +113,34 @@ export function UzumCategoryPicker({
           setPending(null);
         }}
       >
-        {product.category_name || "Выберите категорию"} <ChevronRight />
+        {selected ? displayPath(selected) : product.category_name || uiText("Выберите категорию")} <ChevronRight />
       </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Категория товара"
+        title={uiText("Категория товара")}
       >
         <div className="listing-stack">
           {pending ? (
             <>
-              <Text>{pending.path}</Text>
+              <Text>{displayPath(pending)}</Text>
               <Text tone="muted">
-                При смене категории удалятся характеристики, варианты SKU и
-                свойства этой карточки.
+                {uiText("При смене категории удалятся характеристики, варианты SKU и свойства этой карточки.")}
               </Text>
               <div className="listing-inline">
                 <Button variant="secondary" onClick={() => setPending(null)}>
-                  Отмена
+                  {uiText("Отмена")}
                 </Button>
                 <Button variant="primary" onClick={() => choose(pending)}>
-                  Сменить категорию
+                  {uiText("Сменить категорию")}
                 </Button>
               </div>
             </>
           ) : (
             <>
               <Field
-                label="Поиск по каталогу"
-                placeholder="Например, книги или kitoblar"
+                label={uiText("Поиск по каталогу")}
+                placeholder={uiText("Например, книги или kitoblar")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -149,7 +155,7 @@ export function UzumCategoryPicker({
                     }
                   >
                     <ChevronLeft />
-                    {parent.name.ru}
+                    {label(parent)}
                   </Button>
                 </div>
               )}
@@ -163,24 +169,23 @@ export function UzumCategoryPicker({
                   >
                     <CategoryIcon root={r.chain[0].name.ru} />
                     <span>
-                      {r.name.ru}
-                      {query.trim() && <small>{r.path}</small>}
+                      {label(r)}
+                      {query.trim() && <small>{displayPath(r)}</small>}
                     </span>
                     {!r.leaf && <ChevronRight />}
                   </button>
                 ))}
-                {!results.length && (
+                {!failed && !rows.length && <Skeleton shape="list" />}
+                {!results.length && (failed || rows.length > 0) && (
                   <Text tone="muted" role="status">
-                    {failed
+                    {uiText(failed
                       ? "Не удалось загрузить каталог. Откройте выбор ещё раз."
-                      : rows.length
-                        ? "Ничего не найдено"
-                        : "Загружаем каталог…"}
+                      : "Ничего не найдено")}
                   </Text>
                 )}
                 {query.trim() && results.length > 100 && (
                   <Text tone="muted">
-                    Показаны первые 100 категорий. Уточните запрос.
+                    {uiText("Показаны первые 100 категорий. Уточните запрос.")}
                   </Text>
                 )}
               </div>

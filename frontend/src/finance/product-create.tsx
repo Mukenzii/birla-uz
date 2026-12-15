@@ -1,3 +1,5 @@
+import { t as uiText } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
 import { t } from "./i18n";
 import { useImperativeHandle, type Ref, useCallback, useEffect, useRef, useState } from "react";
 import { Tooltip, TooltipProvider } from "./ui/tooltip";
@@ -320,7 +322,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 </Button>
               </Tooltip>
             </TooltipProvider>
-            <Heading level={1}>Создать карточку товара</Heading>
+            <Heading level={1}>{uiText("Создать карточку товара")}</Heading>
           </div>
           <Button
             variant="secondary"
@@ -328,12 +330,12 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             onClick={() => (dirty ? setPendingOpen("new") : openDraft("new"))}
           >
             <Plus />
-            Новая карточка
+            {uiText("Новая карточка")}
           </Button>
         </div>
         <div className="listing-inline uc-market">
           <Segments<Market>
-            label="Маркетплейс"
+            label={uiText("Маркетплейс")}
             value={product.market}
             onChange={selectMarket}
             items={[
@@ -343,13 +345,13 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             ]}
           />
           {loading ? (
-            <Text role="status">Проверяем подключения…</Text>
+            <Skeleton shape="line" />
           ) : connected ? (
             <div className="listing-inline">
-              <Badge tone="success">Подключено</Badge>
+              <Badge tone="success">{uiText("Подключено")}</Badge>
               {accounts.length > 1 ? (
                 <Select
-                  label="Магазин"
+                  label={uiText("Магазин")}
                   value={product.connection_id || accounts[0].id}
                   options={accounts.map((c) => ({
                     value: c.id,
@@ -366,10 +368,10 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             <div className="listing-connection">
               <div>
                 <Heading level={3}>
-                  Подключите {marketNames[product.market]}
+                  {uiText("Подключите")} {marketNames[product.market]}
                 </Heading>
                 <Text tone="muted">
-                  После подключения появятся поля для добавления товара.
+                  {uiText("После подключения появятся поля для добавления товара.")}
                 </Text>
               </div>
               <Button
@@ -377,17 +379,16 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 disabled={!owner || !live}
                 onClick={() => setConnectOpen(true)}
               >
-                Добавить API-ключ
+                {uiText("Добавить API-ключ")}
               </Button>
               {!live ? (
                 <Text tone="muted">
-                  Войдите в аккаунт, чтобы подключить магазин и сохранить
-                  товары.
+                  {uiText("Войдите в аккаунт, чтобы подключить магазин и сохранить товары.")}
                 </Text>
               ) : (
                 !owner && (
                   <Text tone="muted">
-                    API-ключ добавляет владелец аккаунта.
+                    {uiText("API-ключ добавляет владелец аккаунта.")}
                   </Text>
                 )
               )}
@@ -412,7 +413,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
               void refresh().catch((e) => setError(e.message));
             }}
           >
-            Обновить данные
+            {uiText("Обновить данные")}
           </Button>
         </Card>
       )}
@@ -424,7 +425,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
         )}
         {cardIssues && cardIssues.length > 0 && (
           <Card className="listing-stack">
-            <Heading>Что ещё заполнить</Heading>
+            <Heading>{uiText("Что ещё заполнить")}</Heading>
             <ul>
               {cardIssues.map((issue, i) => (
                 <li key={i}>{issue}</li>
@@ -459,7 +460,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 <div className="listing-inline">
                   {draft.state !== "created" && (
                     <Button variant="secondary" loading={busy} onClick={check}>
-                      Проверить статус
+                      {uiText("Проверить статус")}
                     </Button>
                   )}
                   <a
@@ -468,7 +469,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Открыть кабинет <ExternalLink />
+                    {uiText("Открыть кабинет")} <ExternalLink />
                   </a>
                 </div>
               )}
@@ -508,29 +509,28 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   />
                 </Card>
                 <Card className="listing-stack">
-                  <Heading>Основное</Heading>
+                  <Heading>{uiText("Основное")}</Heading>
                   <Text tone="muted" size="label">
-                    Поля со звёздочкой нужны для отправки из Birla.
-                    Незаполненную карточку можно сохранить как черновик.
+                    {uiText("Поля со звёздочкой нужны для отправки из Birla. Незаполненную карточку можно сохранить как черновик.")}
                   </Text>
                   <div className="listing-fields">
                     <Field
-                      label="Название товара *"
+                      label={uiText("Название товара *")}
                       value={product.title}
                       maxLength={product.market === "wb" ? 60 : 500}
-                      placeholder="Например, книга «История Самарканда»"
+                      placeholder={uiText("Например, книга «История Самарканда»")}
                       onChange={(e) => change({ title: e.target.value })}
                     />
                     <Field
                       label={`Артикул продавца *`}
                       value={product.offer_id}
                       maxLength={64}
-                      hint="Ваш уникальный код товара, например BOOK-001"
+                      hint={uiText("Ваш уникальный код товара, например BOOK-001")}
                       onChange={(e) => change({ offer_id: e.target.value })}
                     />
                     {product.market !== "ozon" && (
                       <Field
-                        label="Бренд"
+                        label={uiText("Бренд")}
                         value={product.brand}
                         maxLength={100}
                         onChange={(e) => change({ brand: e.target.value })}
@@ -550,7 +550,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   </div>
                   <div className="listing-inline">
                     <Select
-                      label="Валюта кабинета"
+                      label={uiText("Валюта кабинета")}
                       value={product.currency}
                       options={(product.market === "wb"
                         ? ["RUB", "UZS", "KZT", "BYN", "KGS", "AMD"]
@@ -561,8 +561,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                       onChange={(currency) => change({ currency })}
                     />
                     <Text tone="muted" size="label">
-                      Укажите валюту своего кабинета. Цена не конвертируется
-                      автоматически.
+                      {uiText("Укажите валюту своего кабинета. Цена не конвертируется автоматически.")}
                     </Text>
                   </div>
                   <TextareaField
@@ -575,10 +574,9 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                 </Card>
 
                 <Card className="listing-stack">
-                  <Heading>Фото</Heading>
+                  <Heading>{uiText("Фото")}</Heading>
                   <Text tone="muted" size="label">
-                    Прямые HTTPS-ссылки на изображения без пароля. Первое фото
-                    станет главным. До 10 фото.
+                    {uiText("Прямые HTTPS-ссылки на изображения без пароля. Первое фото станет главным. До 10 фото.")}
                   </Text>
                   <TextareaField
                     label={`Ссылки на фото — по одной в строке *`}
@@ -591,9 +589,9 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   />
                 </Card>
                 <Card className="listing-stack">
-                  <Heading>Упаковка и штрихкод</Heading>
+                  <Heading>{uiText("Упаковка и штрихкод")}</Heading>
                   <Text tone="muted" size="label">
-                    Размеры и вес товара вместе с упаковкой.
+                    {uiText("Размеры и вес товара вместе с упаковкой.")}
                   </Text>
                   <div className="listing-dimensions">
                     {(
@@ -614,7 +612,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     ))}
                   </div>
                   <Field
-                    label="Штрихкод"
+                    label={uiText("Штрихкод")}
                     value={product.barcode}
                     maxLength={100}
                     onChange={(e) => change({ barcode: e.target.value })}
@@ -626,20 +624,20 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   />
                   {product.market === "wb" && (
                     <details>
-                      <summary>Размер товара (для одежды и обуви)</summary>
+                      <summary>{uiText("Размер товара (для одежды и обуви)")}</summary>
                       <div className="listing-fields">
                         <Text tone="muted" size="label">
-                          Для товара без размера оставьте оба поля пустыми.
+                          {uiText("Для товара без размера оставьте оба поля пустыми.")}
                         </Text>
                         <Field
-                          label="Размер производителя"
+                          label={uiText("Размер производителя")}
                           value={product.tech_size}
                           onChange={(e) =>
                             change({ tech_size: e.target.value })
                           }
                         />
                         <Field
-                          label="Российский размер"
+                          label={uiText("Российский размер")}
                           value={product.wb_size}
                           onChange={(e) => change({ wb_size: e.target.value })}
                         />
@@ -648,10 +646,10 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   )}
                   {product.market === "ozon" && (
                     <Field
-                      label="Ставка НДС *"
+                      label={uiText("Ставка НДС *")}
                       value={product.vat}
-                      placeholder="Например, 0 или 0.1"
-                      hint="Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас."
+                      placeholder={uiText("Например, 0 или 0.1")}
+                      hint={uiText("Возьмите ставку из кабинета Ozon: 10% → 0.1, 0% → 0. Не выбираем ставку за вас.")}
                       onChange={(e) => change({ vat: e.target.value })}
                     />
                   )}
@@ -669,7 +667,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     disabled={!allowed}
                     onClick={() => saveClick()}
                   >
-                    Сохранить черновик
+                    {uiText("Сохранить черновик")}
                   </Button>
                   <Button
                     variant="primary"
@@ -677,7 +675,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     loading={busy}
                     onClick={() => saveClick(true)}
                   >
-                    Проверить и отправить
+                    {uiText("Проверить и отправить")}
                   </Button>
                 </>
               )}
@@ -688,7 +686,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     disabled={!product.title}
                     onClick={exportDraft}
                   >
-                    Скачать данные товара
+                    {uiText("Скачать данные товара")}
                   </Button>
                   <a
                     className="ui-button"
@@ -696,7 +694,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Открыть Uzum <ExternalLink />
+                    {uiText("Открыть Uzum")} <ExternalLink />
                   </a>
                 </>
               )}
@@ -708,17 +706,17 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
             </Text>
             {!allowed && (
               <Text tone="muted">
-                Добавлять товары могут владелец и редактор.
+                {uiText("Добавлять товары могут владелец и редактор.")}
               </Text>
             )}
           </Card>
         </>
       )}
       <Card className="listing-stack">
-        <Heading>Ваши карточки товаров</Heading>
+        <Heading>{uiText("Ваши карточки товаров")}</Heading>
         {!drafts.length ? (
           <Text tone="muted">
-            Сохранённые черновики и отправленные карточки появятся здесь.
+            {uiText("Сохранённые черновики и отправленные карточки появятся здесь.")}
           </Text>
         ) : (
           <div className="listing-drafts">
@@ -756,40 +754,38 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
         onClose={() => {
           if (!busy) setReview(false);
         }}
-        title="Отправить карточку товара?"
+        title={uiText("Отправить карточку товара?")}
       >
         <div className="listing-stack">
           <Text>
             {marketNames[product.market]} · {product.title}
           </Text>
-          <Text>Артикул: {product.offer_id || "не заполнен"}</Text>
+          <Text>{uiText("Артикул:")} {product.offer_id || "не заполнен"}</Text>
           <Text>
-            Цена: {product.price} {product.currency}
+            {uiText("Цена:")} {product.price} {product.currency}
           </Text>
           <Text tone="muted">
-            Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные
-            и может вернуть ошибки. Это ещё не означает, что товар появился в
-            продаже.
+            {uiText("Карточка будет отправлена в ваш магазин. Маркетплейс проверит данные и может вернуть ошибки. Это ещё не означает, что товар появился в продаже.")}
           </Text>
           <Button variant="primary" loading={busy} onClick={submit}>
-            Отправить в {marketNames[product.market]}
+            {uiText("Отправить в")} {marketNames[product.market]}
           </Button>
           <Button
             variant="ghost"
             disabled={busy}
             onClick={() => setReview(false)}
           >
-            Вернуться к редактированию
+            {uiText("Вернуться к редактированию")}
           </Button>
         </div>
       </Modal>
       <Modal
         open={!!pendingOpen}
         onClose={() => setPendingOpen(null)}
-        title="Сохранить текущий черновик?"
+        title={uiText("Сохранить текущий черновик?")}
       >
         <div className="listing-stack">
-          <Text>В форме есть несохранённые изменения.</Text>
+          <Text>{uiText("В форме есть несохранённые изменения.")}</Text>
           <Button
             variant="primary"
             loading={busy}
@@ -806,7 +802,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
               }
             }}
           >
-            Сохранить и продолжить
+            {uiText("Сохранить и продолжить")}
           </Button>
           <Button
             variant="ghost"
@@ -815,7 +811,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
               if (pendingOpen) openDraft(pendingOpen);
             }}
           >
-            Продолжить без сохранения
+            {uiText("Продолжить без сохранения")}
           </Button>
         </div>
       </Modal>
@@ -885,7 +881,7 @@ function ConnectionDialog({
               : "В кабинете продавца Uzum создайте ключ Seller API."}
         </Text>
         <Field
-          label="Название магазина"
+          label={uiText("Название магазина")}
           value={name}
           maxLength={100}
           onChange={(e) => setName(e.target.value)}
@@ -902,7 +898,7 @@ function ConnectionDialog({
           />
         )}
         <Field
-          label="API-ключ"
+          label={uiText("API-ключ")}
           type="password"
           required
           autoComplete="off"
@@ -912,8 +908,7 @@ function ConnectionDialog({
           onChange={(e) => setKey(e.target.value)}
         />
         <Text tone="muted" size="label">
-          Ключ проверяется перед сохранением и хранится на сервере в
-          зашифрованном виде.
+          {uiText("Ключ проверяется перед сохранением и хранится на сервере в зашифрованном виде.")}
         </Text>
         {error && (
           <p role="alert" className="listing-error">
@@ -921,7 +916,7 @@ function ConnectionDialog({
           </p>
         )}
         <Button type="submit" variant="primary" loading={busy}>
-          Проверить и подключить
+          {uiText("Проверить и подключить")}
         </Button>
       </form>
     </Modal>

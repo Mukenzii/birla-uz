@@ -1,3 +1,5 @@
+import { t as uiText } from "./i18n";
+import { Select } from "./ui/select";
 import { useState } from "react";
 import { api } from "./api";
 import { useSession } from "./session";
@@ -99,36 +101,33 @@ export default function WorkspaceList({ kind }: { kind: Kind }) {
             {t("Добавить запись")}
           </Button>
           <Input
-            aria-label="Найти запись"
-            placeholder="Найти запись"
+            aria-label={uiText("Найти запись")}
+            placeholder={uiText("Найти запись")}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
               setPage(0);
             }}
           />
-          <select
-            aria-label="Статус записи"
-            className="ui-input work-select"
+          <Select
+            label={t("Статус записи")}
+            className="work-select"
             value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
+            options={[
+              { value: "all", label: t("Все статусы") },
+              ...Object.entries(statuses).map(([value, label]) => ({ value, label: t(label) })),
+            ]}
+            onChange={(next) => {
+              setStatus(next);
               setPage(0);
             }}
-          >
-            <option value="all">{t("Все статусы")}</option>
-            {Object.entries(statuses).map(([k, v]) => (
-              <option key={k} value={k}>
-                {t(v)}
-              </option>
-            ))}
-          </select>
+          />
           {!["favorite", "comparison"].includes(kind) && (
             <label className="work-month">
               {t("Месяц")}
               <Input
                 type="month"
-                aria-label="Месяц"
+                aria-label={uiText("Месяц")}
                 value={month}
                 onInput={(e) => {
                   setMonth(e.currentTarget.value);

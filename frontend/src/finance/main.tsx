@@ -1,3 +1,5 @@
+import { PageSkeleton } from "./ui/skeleton";
+import { StoreStart, isReport, showStoreStart, needsStore } from "./store-empty";
 import { formatMessage } from "./i18n";
 import AdminApp from "./admin";
 import { BirlaChart, Tooltip } from "./ui/charts";
@@ -17,6 +19,7 @@ import {
   ChartNoAxesCombined,
   Wallet,
   ShoppingBag,
+  ShoppingCart,
   Blocks,
   Package,
   Store,
@@ -120,7 +123,7 @@ const pageTitles: Record<Page, string> = Object.fromEntries(
 const NAV_ICONS: Record<Page, typeof Wallet> = {
   research: Search,
   growth: TrendingUp,
-  supply: Download,
+  supply: ShoppingCart,
   planner: FileText,
   overview: LayoutDashboard,
   analytics: ChartNoAxesCombined,
@@ -458,9 +461,10 @@ function App() {
           <div className="account">
             <LanguageSelect />
             <Notifications />
-            <StoreSelect className="company header-island" value={shop} onChange={setShop} />
+            {!needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
+        <React.Suspense fallback={<PageSkeleton page={page} />}>
         {isPageEnabled(page) && (SALES_PAGES.includes(page) || SETTINGS_PAGES.includes(page)) && (
           <Card className="mvp-section-nav">
             <Segments<Page> label={translate(SALES_PAGES.includes(page) ? "Продажи и прибыль" : "Настройки")}
@@ -475,6 +479,8 @@ function App() {
             <p>{translate("Эта функция сохранена для следующего этапа. Ваши данные не удалены.")}</p>
             <Button variant="primary" onClick={() => navigate("overview")}>{translate("Открыть обзор")}</Button>
           </Card>
+        ) : isReport(page) && showStoreStart(page, session) ? (
+          <StoreStart page={page} title={pageTitles[page]} icon={NAV_ICONS[page]} />
         ) : page === "ui-kit" ? (
           <UICatalog />
         ) : page === "competitors" ? (
@@ -895,6 +901,7 @@ function App() {
           </>
         )}
         <BackToTop page={page} />
+        </React.Suspense>
       </main>
       <FilterDialog
         open={filterOpen}

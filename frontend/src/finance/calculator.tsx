@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Calculator, ChartNoAxesCombined, Package, TrendingUp, Truck, Wallet } from "@/icons";
 import { api } from "./api";
@@ -191,7 +192,7 @@ export default function CalculatorPage() {
           {form.mode === "own" && (
             <Group title={translate("Товар")}>
               {rowsError && <Text tone="muted" size="label">{translate(rowsError)}</Text>}
-              {!rows && !rowsError && <Text tone="muted" size="label">{translate("Загружаем ваши товары…")}</Text>}
+              {!rows && !rowsError && <Skeleton shape="line" />}
               {rows && rows.length === 0 && <Text tone="muted" size="label">{translate("Товаров пока нет. Подключите магазин или используйте режим «Новый товар».")}</Text>}
               {rows && rows.length > 0 && <>
                 <Input type="search" placeholder={translate("Поиск по названию или SKU")} aria-label={translate("Поиск товара")}

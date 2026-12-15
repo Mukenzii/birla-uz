@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useId } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -63,20 +64,20 @@ export function RichTextField({
           <Button
             size="sm"
             variant="text"
-            aria-label="Полужирный"
+            aria-label={uiText("Полужирный")}
             aria-pressed={editor?.isActive("bold") || false}
             onClick={() => editor?.chain().focus().toggleBold().run()}
           >
-            <strong>Ж</strong>
+            <strong>{uiText("Ж")}</strong>
           </Button>
           <Button
             size="sm"
             variant="text"
-            aria-label="Курсив"
+            aria-label={uiText("Курсив")}
             aria-pressed={editor?.isActive("italic") || false}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
           >
-            <em>К</em>
+            <em>{uiText("К")}</em>
           </Button>
           <Select
             label={`Стиль текста: ${label}`}
@@ -108,7 +109,7 @@ export function RichTextField({
             aria-pressed={editor?.isActive("bulletList") || false}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}
           >
-            Список
+            {uiText("Список")}
           </Button>
           <Button
             size="sm"
@@ -116,7 +117,7 @@ export function RichTextField({
             aria-pressed={editor?.isActive("orderedList") || false}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}
           >
-            Нумерация
+            {uiText("Нумерация")}
           </Button>
         </div>
         <EditorContent editor={editor} />

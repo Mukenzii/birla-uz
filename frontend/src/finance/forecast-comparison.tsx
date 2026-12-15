@@ -1,3 +1,4 @@
+import { t as uiText } from "./i18n";
 import { useState } from "react";
 import { t as translate, formatMessage } from "./i18n";
 import { getLocale } from "./locale";
@@ -28,7 +29,7 @@ export default function ForecastComparison({ data }: { data: ForecastComparisonD
   const sorted = view === "past" ? [...selected].reverse() : selected;
   const shown = expanded ? sorted : sorted.slice(0, 7);
   return <Card className="fc-card fc-comparison">
-    <div className="fc-card-head"><div><Heading>{translate("Ожидали и получили")}</Heading><Text tone="muted" size="label">{translate("Сумма заказов после отмен, до комиссий и расходов.")}</Text></div><Segments label="Период сравнения" value={view} items={[["past", "Прошедшие дни"], ["upcoming", "Ожидаем"]] as const} onChange={v => { setView(v); setExpanded(false); }} /></div>
+    <div className="fc-card-head"><div><Heading>{translate("Ожидали и получили")}</Heading><Text tone="muted" size="label">{translate("Сумма заказов после отмен, до комиссий и расходов.")}</Text></div><Segments label={uiText("Период сравнения")} value={view} items={[["past", "Прошедшие дни"], ["upcoming", "Ожидаем"]] as const} onChange={v => { setView(v); setExpanded(false); }} /></div>
     {view === "past" && data.days > 0 && <div className="fc-result-totals" aria-label={translate("Итоги сравнения")}>
       <div><span>{translate("Ожидали")}</span><strong>{money(data.expected!)} <small>{translate("сум")}</small></strong></div>
       <div><span>{translate("Факт")}</span><strong>{money(data.actual!)} <small>{translate("сум")}</small></strong></div>

@@ -1,3 +1,5 @@
+import { Skeleton } from "./ui/skeleton";
+import { MarketEmpty } from "./store-empty";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { useEffect, useState } from "react";
@@ -61,6 +63,14 @@ export default function MarketShopsPage() {
     return () => { live = false; };
   }, [q, sort, category, page]);
 
+  const filtered = !!(q || category);
+  const empty = data?.total === 0 && !filtered;
+  function resetFilters() {
+    setQuery("");
+    setQ("");
+    setCategory("");
+    setPage(0);
+  }
   const t = data?.totals;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.size)) : 1;
   const categories = [{ value: "", label: "Все категории" }, ...(data?.categories ?? []).map((c) => ({ value: c, label: c }))];
@@ -73,11 +83,11 @@ export default function MarketShopsPage() {
             <Heading level={1}>{translate("Магазины рынка")}</Heading>
             <p>{translate("Uzum · оценка оборота по публичным данным")}</p>
           </div>
-          {data && <Badge>{num(data.total)} {translate(" магазинов")}</Badge>}
+          {data && data.total > 0 && <Badge>{num(data.total)} {translate(" магазинов")}</Badge>}
         </div>
       </Card>
 
-      {t && (
+      {t && !!data?.total && (
         <section className="ui-metric-grid" aria-label={translate("Итоги по магазинам")}>
           <MetricCard name={translate("Магазинов")} value={num(t.shops)} note={formatMessage("{0} официальных", num(t.official))} />
           <MetricCard name={translate("Оборот рынка ≈/мес")} value={compact(t.monthly_revenue)} unit={translate("сум")} note={formatMessage("оценка по {0} магазинам", num(t.with_estimate))} />
@@ -87,19 +97,20 @@ export default function MarketShopsPage() {
       )}
 
       <Card as="section">
-        <div className="ms-toolbar">
+        {(!empty || query) && <div className="ms-toolbar">
           <label className="search-input">
             <Search />
             <Input type="search" aria-label={translate("Поиск магазина")} placeholder={translate("Название или адрес магазина")} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <Select label={translate("Категория")} value={category} options={categories} icon={<Layers />} onChange={(v) => { setCategory(v); setPage(0); }} />
           <Select label={translate("Сортировка")} value={sort} options={SORTS} icon={<SlidersHorizontal />} onChange={(v) => { setSort(v as Sort); setPage(0); }} />
-        </div>
+        </div>}
 
         {error && <p className="ms-error" role="alert">{error}</p>}
-        {!data && loading && <p className="ms-muted" role="status">{translate("Загрузка…")}</p>}
+        {!data?.rows.length && loading && <Skeleton />}
 
-        {data && (
+        {data && !data.rows.length && !loading && !error && <MarketEmpty reset={filtered ? resetFilters : undefined} />}
+        {data && data.rows.length > 0 && (
           <div className={`table-wrap ${loading ? "ms-loading" : ""}`} aria-busy={loading}>
             <table className="ms-table">
               <thead>
@@ -130,7 +141,6 @@ export default function MarketShopsPage() {
                     </td>
                   </tr>
                 ))}
-                {!data.rows.length && <tr><td colSpan={9} className="ms-muted">{translate("Ничего не найдено")}</td></tr>}
               </tbody>
             </table>
           </div>

@@ -1,3 +1,5 @@
+import { t as uiText } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
 import { useEffect, useState, useRef } from "react";
 import { AttributeField } from "./listing-attribute";
 import { api } from "./api";
@@ -109,10 +111,10 @@ export function ListingCategory({
       </Text>
       <div className="listing-search">
         <Field
-          label="Найти категорию"
+          label={uiText("Найти категорию")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Например, книги"
+          placeholder={uiText("Например, книги")}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -121,7 +123,7 @@ export function ListingCategory({
           }}
         />
         <Button variant="secondary" loading={busy} onClick={search}>
-          Найти
+          {uiText("Найти")}
         </Button>
       </div>
       {(categories.length > 0 || product.category_id > 0) && (
@@ -165,7 +167,7 @@ export function ListingCategory({
       )}
       {more && (
         <Text tone="muted" size="label">
-          Показаны первые 100 категорий. Уточните название.
+          {uiText("Показаны первые 100 категорий. Уточните название.")}
         </Text>
       )}
       {error && (
@@ -175,29 +177,27 @@ export function ListingCategory({
           </p>
           {product.market !== "uzum" && product.category_id > 0 && !loaded && (
             <Button variant="secondary" onClick={() => setRetry((v) => v + 1)}>
-              Повторить загрузку полей
+              {uiText("Повторить загрузку полей")}
             </Button>
           )}
         </div>
       )}
       {busy && (
-        <Text role="status" tone="muted">
-          Загружаем данные маркетплейса…
-        </Text>
+        <Skeleton shape="form" />
       )}
       {loaded && (
         <Text role="status" size="label">
-          Обязательные характеристики: {filled} из {required.length} заполнено
+          {uiText("Обязательные характеристики:")} {filled} {uiText("из")} {required.length} {uiText("заполнено")}
         </Text>
       )}
       {product.category_id > 0 && (
         <Text tone="muted" size="label">
-          Поля со звёздочкой обязательны для этой категории.
+          {uiText("Поля со звёздочкой обязательны для этой категории.")}
         </Text>
       )}
       {attrs.some((a) => a.complex) && (
         <Text tone="muted" size="label">
-          Связанные характеристики заполняются одним комплектом значений.
+          {uiText("Связанные характеристики заполняются одним комплектом значений.")}
         </Text>
       )}
       <div className="listing-fields">
@@ -215,7 +215,7 @@ export function ListingCategory({
       </div>
       {attrs.some((a) => !a.required) && (
         <details>
-          <summary>Необязательные характеристики</summary>
+          <summary>{uiText("Необязательные характеристики")}</summary>
           <div className="listing-fields">
             {attrs
               .filter((a) => !a.required)

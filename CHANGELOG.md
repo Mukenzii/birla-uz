@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3 — 2026-12-16
+
+- Integrated seller interface updates from 0.1.1 through 0.1.9 with the latest team and forecasting changes. Added Uzbek translations for forecast validation and connected remaining Russian form labels and report controls to the translation dictionaries.
+
 ## 0.2.2 — 2026-12-16
 
 - Forecast stores separately. With at least 56 days of history, near-term revenue uses forecast units and the store’s unit-weighted 28-day price. Shorter histories retain the baseline.
@@ -24,6 +28,46 @@
 - Resumed background forecast history capture. Existing invitations, members, forecasts and UI-kit pages are preserved; no migration is required.
 - Generated AI advice still requires a configured provider key and sufficient sales history.
 - Updated the shared platform version to `0.2.0`.
+
+## 0.1.9 — 2026-12-16
+
+- Use Birla UI kit canvas and surface colors for loading placeholders in light and dark themes.
+
+## 0.1.8 — 2026-12-16
+
+- Added responsive skeletons for startup, navigation and data loading with reduced motion support. Refreshes of the same workspace query retain previous results.
+- Require a store connection in the live reviews interface and hide product creation in the disconnected state. Uzum Seller authorization for automated replies remains separate.
+
+## 0.1.7 — 2026-12-16
+
+- Removed the drop shadow from shared empty-state illustrations.
+
+## 0.1.6 — 2026-12-16
+
+- Keep the illustration, title, description and action centered together in empty workspace reports regardless of stylesheet load order.
+
+## 0.1.5 — 2026-12-16
+
+- Added localized, role-aware starting screens for empty seller reports. Kept independent tools, existing public reports and initial sync flows available.
+- Separated empty market data from searches with no results and added a filter reset.
+
+## 0.1.4 — 2026-12-16
+
+- Use the shared Birla dropdown for research categories, workspace status filters and editors, and Telegram report language. Aligned toolbar controls and protected chevron spacing on narrow screens.
+
+## 0.1.3 — 2026-12-16
+
+- Replaced the download arrow with a shopping cart for Purchasing and supplies in the navigation.
+
+## 0.1.2 — 2026-12-16
+
+- Removed the public Uzum store search and switch forms from Overview, Analytics, Products, Stores, Finance and Buyouts. Existing public reports and API connections remain available.
+
+## 0.1.1 — 2026-12-16
+
+- Completed English and Uzbek interface translations for purchasing, delivery plans, market research, product cards and seller tools. Added checks for missing keys, placeholders and unexpected Cyrillic text.
+- Localized generated stock recommendations, validation messages and the text of downloadable partnership proposals and claims. Seller content, reply templates and marketplace values retain their original language when no localized data is available.
+- Verified locally with demo and test store data. No marketplace publication or outbound notification delivery was tested.
 
 ## 0.1.0 — 2026-12-16
 

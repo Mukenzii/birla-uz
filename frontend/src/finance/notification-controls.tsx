@@ -1,3 +1,4 @@
+import { Select } from "./ui/select";
 import { ReportScheduleEditor, type ReportSchedules } from "./report-schedule";
 import { useEffect, useId, useState } from "react";
 import { t, formatMessage } from "./i18n";
@@ -6,7 +7,7 @@ import { CustomCheckbox } from "./ui/controls";
 import { Switch } from "./ui/switch";
 
 export type TelegramChat = {
-  id: string; name: string | null; linked_at: string | null;
+  digest_language?: "ru"|"uz"; id: string; name: string | null; linked_at: string | null;
   prefs: Record<string, boolean>; enabled: boolean; quiet: boolean;
   quiet_start: string; quiet_end: string; urgent: boolean; schedules: ReportSchedules;
 };
@@ -52,6 +53,16 @@ export function NotificationControls({ chat, kinds, groups, busy, save }: {
     </div>
     {chat.enabled && <fieldset id={id} className="notify-options" disabled={busy} aria-busy={busy}>
       <legend className="sr-only">{t("Настройка уведомлений")}</legend>
+      <section className="notify-block">
+        <Heading level={3}>{t("Язык утренних отчётов и плана на день")}</Heading>
+        <Select
+          label={t("Язык утренних отчётов и плана на день")}
+          value={chat.digest_language || "ru"}
+          disabled={busy}
+          options={[{ value: "ru", label: t("Русский") }, { value: "uz", label: "O‘zbekcha" }]}
+          onChange={(digest_language) => save({ digest_language })}
+        />
+      </section>
       <section className="notify-block">
         <Heading level={3}>{t("Что получать")}</Heading>
         <Text size="label" tone="muted">{t("Выберите готовый набор или настройте каждый раздел ниже.")}</Text>
