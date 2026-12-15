@@ -1,4 +1,4 @@
-import { getLocale } from "./i18n";
+import { getLocale } from "./locale";
 import { WeekdayChart } from "./ui/weekday-chart";
 import { analyticsReport } from "./analytics-report";
 import { downloadXlsx, tableSheet } from "./xlsx";
@@ -23,18 +23,18 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, Download, KeyRound, Package, Search, ShoppingBag, Store, Tag, Undo2, Wallet } from "@/icons";
+import { ArrowDown, ArrowUp, Calculator, ChartNoAxesCombined, Download, KeyRound, Package, Search, ShoppingBag, Tag, Undo2, Wallet } from "@/icons";
 import { MetricCard } from "./ui/metric-card";
 import { Badge, Button, Card, ChartTooltip, Heading, Input } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
 import { StoreSelect } from "./controls";
 import { DataStatus, SyncBanner, useSession } from "./session";
-import { PublicStoreStatus, StorePicker, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
+import { PublicStoreStatus, usePublicStore, type PublicProduct, type PublicStore } from "./public-store";
 import { goTo } from "./routes";
 import { addDays, money, shortDate, type Range } from "./data";
 import {
-  AS_OF,
+  AS_OF, LIVE,
   VARIANTS,
   compact,
   daysBetween,
@@ -157,7 +157,7 @@ export function buckets(rows: Order[], range: Range, g: Granularity): Bucket[] {
   return [...out.values()];
 }
 export const variantName = (v: Variant | undefined, sku: string) =>
-  v ? (v.variant ? `${v.title} · ${v.variant}` : v.title) : sku;
+  v ? (v.variant ? `${v.title} · ${LIVE ? v.variant : translate(v.variant)}` : v.title) : sku;
 export function periodLabel(r: Range) {
   return `${shortDate(r.from)} — ${shortDate(r.to)} ${r.to.slice(0, 4)}`;
 }
@@ -358,7 +358,7 @@ export default function AnalyticsPage() {
         trend: data.trend,
         products: filtered.map((r) => {
           const v = bySku.get(r.sku);
-          return { ...r, group: v?.bookId ?? r.sku, title: v?.title ?? r.name, variant: v?.variant ?? "" };
+          return { ...r, group: v?.bookId ?? r.sku, title: v?.title ?? r.name, variant: LIVE ? v?.variant ?? "" : translate(v?.variant ?? "") };
         }),
         categories: data.cats,
         filtered: filtered.length !== data.products.length,
@@ -646,7 +646,7 @@ export function obsDate(iso: string) {
   return shortDate(iso.slice(0, 10));
 }
 
-/** Store card with picker/status; renders children only when the public profile is ready. */
+/** Show estimates only for a previously selected storefront. */
 export function PublicFrame({
   store,
   title,
@@ -656,39 +656,16 @@ export function PublicFrame({
   title: string;
   children: (d: PublicStore) => ReactNode;
 }) {
-  const { state, slug, setSlug } = store;
-  const [editing, setEditing] = useState(false);
+  const { state } = store;
+  if (state.kind === "none") return null;
+  if (state.kind !== "ok") return <PublicStoreStatus state={state} />;
   return (
     <section className="ui-page an-public" aria-label={translate(title)}>
-      <Card as="div" className="an-card an-public-head">
-        <div className="an-card-head">
-          <div className="an-title">
-            <Heading level={2}>{translate(title)}</Heading>
-            <small>
-              {translate(state.kind === "ok" ? `${state.data.shop.title} · ` : "")}
-              {translate(SOURCE)}
-            </small>
-          </div>
-          <div className="an-inline">
-            <PublicStoreStatus state={state} />
-            {state.kind === "ok" && <Badge tone="warning">{translate("Оценка")}</Badge>}
-            {slug && !editing && (
-              <Button variant="ghost" onClick={() => setEditing(true)}>
-                <Store />{translate("Сменить магазин")}</Button>
-            )}
-          </div>
-        </div>
-        {(!slug || editing) && (
-          <StorePicker
-            initial={slug}
-            onPick={(s) => {
-              setEditing(false);
-              void setSlug(s);
-            }}
-          />
-        )}
-      </Card>
-      {translate(state.kind === "ok" && children(state.data))}
+      <div className="an-inline">
+        <span>{state.data.shop.title} · {translate(SOURCE)}</span>
+        <Badge tone="warning">{translate("Оценка")}</Badge>
+      </div>
+      {children(state.data)}
     </section>
   );
 }

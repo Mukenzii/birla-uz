@@ -1,4 +1,5 @@
-import { t as localize } from "./i18n";
+import { getLocale } from "./locale";
+import { t as uiText } from "./i18n";
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { t } from './i18n';
@@ -19,9 +20,9 @@ function SellerReview({review,canEdit,refresh}:{review:Review;canEdit:boolean;re
   const [text,setText]=useState(review.answer),[busy,setBusy]=useState(false),[error,setError]=useState('');
   async function send(){setBusy(true);setError('');try{await api(`${endpoint}/reviews/${review.id}/reply`,{method:'POST',body:{text}});refresh();}catch(e){setError(e instanceof Error?e.message:'Ошибка');refresh();}finally{setBusy(false);}}
   return <Card><div className="heading-row"><Heading level={3}>{review.product}</Heading><Badge tone={review.state==='uncertain'?'warning':undefined}>{t(stateLabels[review.state]||review.state)}</Badge></div>
-    {review.shop_name&&<p className="tool-muted">{review.shop_name} · {new Date(review.created*1000).toLocaleString()}</p>}
+    {review.shop_name&&<p className="tool-muted">{review.shop_name} · {new Date(review.created*1000).toLocaleString(getLocale())}</p>}
     <Rating value={review.rating}/><p>{review.body||t('Покупатель оставил только оценку')}</p>
-    {review.state==='pending'?<><TextareaField label={localize("Ответ покупателю")} value={text} onChange={e=>setText(e.target.value)} readOnly={!canEdit} maxLength={3000}/><Button variant="primary" loading={busy} disabled={!canEdit||!text.trim()} onClick={send}>{t('Отправить ответ в Uzum')}</Button></>:review.answer&&<p>{review.answer}</p>}
+    {review.state==='pending'?<><TextareaField label={uiText("Ответ покупателю")} value={text} onChange={e=>setText(e.target.value)} readOnly={!canEdit} maxLength={3000}/><Button variant="primary" loading={busy} disabled={!canEdit||!text.trim()} onClick={send}>{t('Отправить ответ в Uzum')}</Button></>:review.answer&&<p>{review.answer}</p>}
     {review.message&&<p role="status">{t(review.message)}</p>}{error&&<p role="alert">{t(error)}</p>}
   </Card>;
 }
@@ -68,8 +69,8 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
       </ol><p>{t('Пароль используется только для входа и не сохраняется. Сессия хранится на сервере в зашифрованном виде.')}</p></details>
       {saved?.connected&&<div className="tool-toolbar"><span>{saved.login||saved.phone}</span>{owner&&<><Button disabled={busy} onClick={()=>setReconnect(!reconnect)}>{t('Подключить заново')}</Button><Button variant="danger" disabled={busy} onClick={()=>act(async()=>{await api(`${endpoint}/connection`,{method:'DELETE'});setReconnect(false);refresh();})}>{t('Отключить аккаунт')}</Button></>}</div>}
       {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{login,password}});setReconnect(false);setMessage('Аккаунт Uzum подключён.');refresh();}finally{setPassword('');}});}}>
-        <Field label={localize("Email или номер аккаунта Uzum")} type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="name@example.com / +998 90 123 45 67" value={login} onChange={e=>setLogin(e.target.value)} required/>
-        <Field label={localize("Пароль Uzum Seller")} type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required labelAction={<Button size="sm" variant="ghost" onClick={()=>setShowPassword(!showPassword)}>{t(showPassword?'Скрыть':'Показать')}</Button>}/>
+        <Field label={t("Email или номер аккаунта Uzum")} type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="name@example.com / +998 90 123 45 67" value={login} onChange={e=>setLogin(e.target.value)} required/>
+        <Field label={t("Пароль Uzum Seller")} type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required labelAction={<Button size="sm" variant="ghost" onClick={()=>setShowPassword(!showPassword)}>{t(showPassword?'Скрыть':'Показать')}</Button>}/>
         <Button type="submit" variant="primary" loading={busy}>{t('Подключить аккаунт')}</Button>
       </form>}
       {!owner&&<p>{t('Подключение и автоответы настраивает владелец.')}</p>}
@@ -85,7 +86,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
           <div><Heading level={3}>{t('Магазины')}</Heading>{saved.shops?.map(shop=><label className="tool-check" key={shop.id}><Checkbox disabled={!owner||busy} checked={selected.includes(shop.id)} onChange={e=>setSelected(e.target.checked?[...selected,shop.id].sort():selected.filter(x=>x!==shop.id))}/><span>{shop.name}</span></label>)}</div>
           <div><Heading level={3}>{t('Оценки для автоответов')}</Heading>{[5,4,3,2,1].map(r=><label className="tool-check" key={r}><Checkbox disabled={!owner||busy} checked={ratings.includes(r)} onChange={e=>setRatings(e.target.checked?[...ratings,r].sort():ratings.filter(x=>x!==r))}/><Rating value={r}/></label>)}</div>
         </div>
-        <Segments label={localize("Язык автоответа")} value={language} items={ [['ru','Русский'],['uz','O‘zbekcha']] } onChange={v=>{if(owner&&!busy)setLanguage(v as 'ru'|'uz');}}/>
+        <Segments label={t("Язык автоответа")} value={language} items={ [['ru','Русский'],['uz','O‘zbekcha']] } onChange={v=>{if(owner&&!busy)setLanguage(v as 'ru'|'uz');}}/>
         <Heading level={3}>{t('Ваши ответы покупателям')}</Heading>
         <p className="tool-muted">{t('Вставьте готовые ответы. Birla отправит сохранённый текст без изменений для выбранной оценки и языка.')}</p>
         {templates&&<div className="ui-card-grid">{templateKeys.map(key=><TextareaField key={`${language}:${key}`} label={templateLabels[key]} rows={7} maxLength={3000} readOnly={!owner||busy} value={templates[language][key]||''} onChange={e=>setTemplates({...templates,[language]:{...templates[language],[key]:e.target.value}})} hint={`${(templates[language][key]||'').length} / 3000`}/>)}</div>}
@@ -96,10 +97,10 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         {notify&&saved.telegram_ready&&<Badge tone="success">{t('Telegram подключён')}</Badge>}
         <p className="tool-muted">{t('Переключатель сохраняет настройки и включает автоответы. Кнопка ниже сохраняет настройки без включения и ставит текущие автоответы на паузу.')}</p>
         <Button variant="primary" loading={busy} disabled={!owner||!dirty} onClick={()=>act(async()=>{await saveRules();setMessage('Ответы и правила сохранены. Можно включить автоответы.');refresh();})}>{t('Сохранить ответы и правила')}</Button>
-        {!!saved.checked&&<p className="tool-muted">{t('Последняя проверка')}: {new Date(saved.checked*1000).toLocaleString()}</p>}
+        {!!saved.checked&&<p className="tool-muted">{t('Последняя проверка')}: {new Date(saved.checked*1000).toLocaleString(getLocale())}</p>}
       </Card>
-      <Card><div className="heading-row"><Heading level={2}>{t('Отзывы из Uzum')}</Heading><Button loading={busy} disabled={!canEdit||!saved.selected?.length||dirty} onClick={()=>act(async()=>{await api(`${endpoint}/sync`,{method:'POST'});setMessage('Отзывы обновлены.');refresh();})}>{t('Обновить отзывы')}</Button></div><Segments label={localize("Состояние отзывов")} value={filter} items={ [['pending','Нужен ответ'],['all','Все отзывы']] } onChange={setFilter}/><p>{t('Обновление списка не отправляет ответы. Отзывы с неизвестным результатом отправки проверьте в Uzum.')}</p></Card>
-      <ToolState {...inbox}/>{reviews.length?reviews.map(r=><SellerReview key={`${r.id}:${r.state}`} review={r} canEdit={canEdit&&!busy} refresh={refresh}/>):<Card><p>{t('Отзывов пока нет. Нажмите «Обновить отзывы».')}</p></Card>}
+      <Card><div className="heading-row"><Heading level={2}>{t('Отзывы из Uzum')}</Heading><Button loading={busy} disabled={!canEdit||!saved.selected?.length||dirty} onClick={()=>act(async()=>{await api(`${endpoint}/sync`,{method:'POST'});setMessage('Отзывы обновлены.');refresh();})}>{t('Обновить отзывы')}</Button></div><Segments label={uiText("Состояние отзывов")} value={filter} items={ [['pending','Нужен ответ'],['all','Все отзывы']] } onChange={setFilter}/><p>{t('Обновление списка не отправляет ответы. Отзывы с неизвестным результатом отправки проверьте в Uzum.')}</p></Card>
+      <ToolState {...inbox}/>{reviews.length?reviews.map(r=><SellerReview key={`${r.id}:${r.state}`} review={r} canEdit={canEdit&&!busy} refresh={refresh}/>):inbox.loading || inbox.error ? null : <Card><p>{t('Отзывов пока нет. Нажмите «Обновить отзывы».')}</p></Card>}
     </>}
   </>;
 }

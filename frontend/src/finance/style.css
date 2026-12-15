@@ -1810,10 +1810,15 @@ textarea {
   border: var(--stroke) solid transparent;
 }
 .store-trigger > span {
-  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
   text-align: left;
 }
 .trigger-chevron {
+  flex: none;
   width: 16px;
   height: 16px;
   transition: transform var(--motion-fast);
@@ -1892,6 +1897,8 @@ button.ui-button[data-variant="secondary"] > svg {
   color: var(--color-icon-secondary);
 }
 .store-option > span:not(.option-check) {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
 }
 .store-option[data-highlighted] {

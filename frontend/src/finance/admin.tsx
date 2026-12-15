@@ -1,4 +1,5 @@
 import { dateFormatter } from "./locale";
+import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import {
   useCallback,
@@ -459,7 +460,7 @@ export default function AdminApp() {
           )}
           {!data && busy && (
             <Card>
-              <Empty>{t("Загрузка…")}</Empty>
+              <Skeleton />
             </Card>
           )}
           {data &&
@@ -477,7 +478,7 @@ export default function AdminApp() {
                   </Card>
                 ) : !detail ? (
                   <Card>
-                    <Empty>{t("Загрузка…")}</Empty>
+                    <Skeleton />
                   </Card>
                 ) : (
                   <>

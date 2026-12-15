@@ -1,4 +1,6 @@
-import { getLocale } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
+import { MarketEmpty } from "./store-empty";
+import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { Fragment, useEffect, useState } from "react";
@@ -38,10 +40,10 @@ type Detail = {
 };
 
 const SEP = " / ";
-const nf = { format: (value: number) => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }).format(value) };
+const nf = (value: number) => value.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
 const num = (v: number | null | undefined) => (v == null ? "—" : money(v));
-const dec = (v: number | null | undefined) => (v == null ? "—" : nf.format(v));
-const pct = (v: number | null | undefined) => (v == null ? "—" : `${nf.format(v)}%`);
+const dec = (v: number | null | undefined) => (v == null ? "—" : nf(v));
+const pct = (v: number | null | undefined) => (v == null ? "—" : `${nf(v)}%`);
 const sum = (v: number | null | undefined) => (v == null ? "—" : formatMessage("{0} сум", money(v)));
 const date = (v: string | null) => (v ? new Date(v).toLocaleDateString(getLocale()) : "—");
 
@@ -137,14 +139,15 @@ export default function MarketPage() {
             <Heading level={1}>{translate("Категории")}</Heading>
             <p>{translate("Рынок Uzum · спрос по отзывам")}</p>
           </div>
-          {data && <span className="mk-caption">{translate("Данные на ")}{date(data.observed_at)}</span>}
+          {!!data?.categories.length && <span className="mk-caption">{translate("Данные на ")}{date(data.observed_at)}</span>}
         </div>
       </Card>
 
       {error && <Card className="mk-error" role="alert">{translate(error)}</Card>}
-      {!data && !error && <Card className="mk-empty" role="status">{translate("Загрузка…")}</Card>}
+      {!data && !error && <Skeleton shape="report" />}
 
-      {t && (
+      {data && !data.categories.length && !error && <Card><MarketEmpty /></Card>}
+      {t && !!data?.categories.length && (
         <section className="ui-metric-grid" aria-label={translate("Итоги рынка")}>
           <MetricCard name={translate("Товары")} value={num(t.products)} note={translate("с категорией")} />
           <MetricCard name={translate("Магазины")} value={num(t.shops)} note={translate("в базе Birla")} />
@@ -153,7 +156,7 @@ export default function MarketPage() {
         </section>
       )}
 
-      {data && (
+      {data && data.categories.length > 0 && (
         <Card as="section">
           <Heading level={2} className="mk-title">{translate("Категории рынка")}</Heading>
           <div className="table-wrap">
@@ -199,7 +202,7 @@ export default function MarketPage() {
             ))}
           </nav>
           {detailError && <p className="mk-error-text" role="alert">{translate(detailError)}</p>}
-          {!detail && !detailError && <p className="mk-muted" role="status">{translate("Загрузка…")}</p>}
+          {!detail && !detailError && <Skeleton shape="chart" />}
         </Card>
       )}
 

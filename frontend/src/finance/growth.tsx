@@ -1,8 +1,9 @@
+import { StoreStart, needsStore } from "./store-empty";
 import { useState } from "react";
 import { Select } from "./ui/select";
 import { Segments } from "./ui/segments";
 import { Card, Heading } from "./ui/primitives";
-import { DataStatus } from "./session";
+import { DataStatus, useSession } from "./session";
 import { t, useLanguage } from "./i18n";
 import CargoVolume from "./cargo-volume";
 import GrowthReport from "./growth-report";
@@ -63,6 +64,7 @@ export default function GrowthPage({
   section: keyof typeof groups;
 }) {
   useLanguage();
+  const disconnected = needsStore(useSession());
   const g = groups[section];
   const [tab, setTab] = useState(g.tabs[0][0]);
   const [category, setCategory] = useState("");
@@ -84,7 +86,7 @@ export default function GrowthPage({
             <Heading level={1}>{t(g.title)}</Heading>
             <p>{t(g.description)}</p>
           </div>
-          <DataStatus banner />
+          {!disconnected && <DataStatus banner />}
         </div>
       </Card>
       <Card className="ui-page-filters">
@@ -110,6 +112,8 @@ export default function GrowthPage({
           key={tab}
           kind={(tab === "supply-plan" ? "supply" : tab) as Kind}
         />
+      ) : disconnected && (tab === "supply" || section === "growth") ? (
+        <StoreStart page={section === "growth" ? "growth" : "supply"} title={g.tabs.find(([key]) => key === tab)![1]} />
       ) : (
         <GrowthReport
           key={tab}

@@ -1,5 +1,6 @@
-import { formatMessage as localizedMessage } from "./i18n";
-import { t as localize } from "./i18n";
+import { Select } from "./ui/select";
+import { formatMessage as uiMessage } from "./i18n";
+import { t as uiText } from "./i18n";
 import { Checkbox } from "./ui/checkbox";
 import { useState } from "react";
 import { Button, Card, Field, Heading, Input } from "./ui/primitives";
@@ -7,7 +8,7 @@ import { ToolState, useToolData, Pager, exportTable } from "./tools-shared";
 import { useSession } from "./session";
 import { useSelectedShop } from "./store-scope";
 import { StoreSelect } from "./controls";
-import { t } from "./i18n";
+import { t, reportDetail } from "./i18n";
 import { getLocale } from "./locale";
 import { Entry, blank } from "./workspace-model";
 import WorkspaceEditor from "./workspace-editor";
@@ -69,7 +70,9 @@ export default function GrowthReport({
         ? `/api/birla/growth/research/${kind}?q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}&page=${page}`
         : `/api/birla/growth/own/${kind}?shop=${encodeURIComponent(shop)}&lead=${lead}&cover=${cover}&q=${encodeURIComponent(query)}`;
   const state = useToolData<Report>(path);
-  const rows = (state.data?.rows || []).filter(
+  const rows = (state.data?.rows || []).map((row): Row =>
+    typeof row.detail === "string" ? { ...row, detail: reportDetail(row.detail) } : row
+  ).filter(
     (r) =>
       (!onlyNeed || Number(r.qty) > 0) &&
       Object.values(r).join(" ").toLowerCase().includes(filter.toLowerCase()),
@@ -143,14 +146,14 @@ export default function GrowthReport({
           >
             <Input
               aria-label={
-                kind === "audit"
+                uiText(kind === "audit"
                   ? "Целевые слова для карточек"
-                  : "Товар или ключевые слова"
+                  : "Товар или ключевые слова")
               }
               placeholder={
-                kind === "audit"
+                uiText(kind === "audit"
                   ? "Целевые слова для карточек"
-                  : "Товар или ключевые слова"
+                  : "Товар или ключевые слова")
               }
               maxLength={100}
               value={q}
@@ -158,23 +161,21 @@ export default function GrowthReport({
             />
             <Button type="submit">{t("Найти")}</Button>
             {market && (
-              <select
-                aria-label={localize("Категория")}
-                className="ui-input work-select"
+              <Select
+                label={t("Категория")}
+                className="work-select"
                 value={category}
-                onChange={(e) => {
-                  onCategoryChange?.(e.target.value);
+                displayValue={category}
+                options={[
+                  { value: "", label: t("Все категории") },
+                  ...(state.data?.categories ?? []).filter(Boolean).map((value) => ({ value, label: value })),
+                ]}
+                onChange={(next) => {
+                  onCategoryChange?.(next);
                   setSelected([]);
                   setPage(0);
                 }}
-              >
-                <option value="">{t("Все категории")}</option>
-                {state.data?.categories?.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              />
             )}
           </form>
         ) : null}
@@ -193,7 +194,7 @@ export default function GrowthReport({
           <>
             <div className="work-controls">
               <Field
-                label={localize("Доставка, дней")}
+                label={uiText("Доставка, дней")}
                 type="number"
                 min={0}
                 max={180}
@@ -203,7 +204,7 @@ export default function GrowthReport({
                 }
               />
               <Field
-                label={localize("Запас после поставки, дней")}
+                label={uiText("Запас после поставки, дней")}
                 type="number"
                 min={1}
                 max={365}
@@ -267,8 +268,8 @@ export default function GrowthReport({
           <div className="tool-toolbar">
             {!market && (
               <Input
-                aria-label={localize("Фильтр результатов")}
-                placeholder={localize("Фильтр результатов")}
+                aria-label={uiText("Фильтр результатов")}
+                placeholder={uiText("Фильтр результатов")}
                 value={filter}
                 onChange={(e) => {
                   setFilter(e.target.value);
@@ -324,7 +325,7 @@ export default function GrowthReport({
                       {["pricing", "hits"].includes(kind) && (
                         <td>
                           <Checkbox
-                            aria-label={localizedMessage("Сравнить {0}", r.title)}
+                            aria-label={uiMessage("Сравнить {0}", r.title)}
                             checked={selected.includes(String(r.id))}
                             disabled={
                               !selected.includes(String(r.id)) &&

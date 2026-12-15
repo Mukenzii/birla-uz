@@ -1,5 +1,5 @@
-import { formatMessage as localizedMessage } from "./i18n";
-import { t as localize } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
+import { useLanguage, t as uiText } from "./i18n";
 import { TranslatePair } from "./listing-translate";
 import { useEffect, useState } from "react";
 import { api } from "./api";
@@ -15,6 +15,7 @@ import type {
 type SpecField = {
   code: string;
   name: string;
+  name_uz?: string;
   required: boolean;
   type: string;
   localizable: boolean;
@@ -37,6 +38,7 @@ export function UzumProperties({
   legacy: CardProperty[];
   onLegacy: (value: CardProperty[]) => void;
 }) {
+  const language = useLanguage();
   const [schema, setSchema] = useState<{
     available: boolean;
     fields: SpecField[];
@@ -62,27 +64,32 @@ export function UzumProperties({
     };
   }, [category, retry]);
   if (!category)
-    return <Text tone="muted">{localize("Сначала выберите категорию на первом шаге.")}</Text>;
+    return <Text tone="muted">{uiText("Сначала выберите категорию на первом шаге.")}</Text>;
   if (error)
     return (
       <div className="listing-stack">
-        <Text role="alert">{error}</Text>
-        <Button onClick={() => setRetry((x) => x + 1)}>{localize("Повторить")}</Button>
+        <Text role="alert">{uiText(error)}</Text>
+        <Button onClick={() => setRetry((x) => x + 1)}>{uiText("Повторить")}</Button>
       </div>
     );
-  if (!schema) return <Text role="status">{localize("Загрузка свойств…")}</Text>;
+  if (!schema) return <Skeleton shape="form" />;
   if (!schema.available)
     return (
       <div className="listing-stack">
-        <Text tone="muted" size="label">{localize("Справочник свойств для этой категории ещё не загружен. Укажите свойства из Uzum Seller вручную.")}</Text>
+        <Text tone="muted" size="label">
+          {uiText("Справочник свойств для этой категории ещё не загружен. Укажите свойства из Uzum Seller вручную.")}
+        </Text>
         <Properties value={legacy} onChange={onLegacy} />
       </div>
     );
   return (
     <div className="listing-stack">
-      <Text size="label" tone="muted">{localize("Свойства и варианты из справочника Uzum Seller. Поля со звёздочкой обязательны.")}</Text>
+      <Text size="label" tone="muted">
+        {uiText("Свойства и варианты из справочника Uzum Seller. Поля со звёздочкой обязательны.")}
+      </Text>
       <div className="listing-fields">
         {schema.fields.map((f) => {
+          const fieldName = language === "uz" && f.name_uz ? f.name_uz : uiText(f.name);
           const rows = value[f.code]?.length
             ? value[f.code]
             : [{ code: "", value: "", value_uz: "" }];
@@ -98,17 +105,17 @@ export function UzumProperties({
                   {f.type === "enum" ? (
                     <div className="ui-field">
                       <span>
-                        {f.name}
+                        {fieldName}
                         {f.required ? " *" : ""}
                       </span>
                       <Select
-                        label={f.name}
+                        label={fieldName}
                         value={row.code}
                         options={[
                           { value: "", label: "Выберите значение" },
                           ...f.options.map((x) => ({
                             value: x.code,
-                            label: x.value,
+                            label: language === "uz" ? x.value_uz || uiText(x.value) : uiText(x.value),
                           })),
                         ]}
                         onChange={(code) =>
@@ -125,20 +132,21 @@ export function UzumProperties({
                     </div>
                   ) : (
                     <Field
-                      label={`${f.name}${f.localizable ? " · RU" : ""}${f.required ? " *" : ""}`}
+                      label={`${fieldName}${f.localizable ? " · RU" : ""}${f.required ? " *" : ""}`}
                       value={row.value}
                       inputMode={f.type === "numeric" ? "numeric" : undefined}
                       maxLength={1000}
                       hint={
-                        f.type === "numeric"
+                        uiText(f.type === "numeric"
                           ? [
-                              f.min !== null && localizedMessage("От {0}", f.min),
-                              f.max !== null && localizedMessage("до {0}", f.max),
+                              f.min !== null && `От ${f.min}`,
+                              f.max !== null && `до ${f.max}`,
                               f.integer && "целое число",
                             ]
                               .filter(Boolean)
+                              .map(uiText)
                               .join(" · ")
-                          : undefined
+                          : undefined)
                       }
                       onChange={(e) =>
                         update(i, { ...row, value: e.target.value })
@@ -147,7 +155,7 @@ export function UzumProperties({
                   )}
                   {f.type === "string" && f.localizable && (
                     <Field
-                      label={`${f.name} · UZ${f.required ? " *" : ""}`}
+                      label={`${fieldName} · UZ${f.required ? " *" : ""}`}
                       value={row.value_uz}
                       maxLength={1000}
                       onChange={(e) =>
@@ -155,7 +163,7 @@ export function UzumProperties({
                       }
                     />
                   )}
-                  {f.type === "string" && f.localizable && <TranslatePair label={f.name}
+                  {f.type === "string" && f.localizable && <TranslatePair label={fieldName}
                     value={{ ru: row.value, uz: row.value_uz }}
                     onChange={next => update(i, { ...row, value: next.ru, value_uz: next.uz })} />}
                   {rows.length > 1 && (
@@ -168,7 +176,9 @@ export function UzumProperties({
                           [f.code]: rows.filter((_, n) => n !== i),
                         })
                       }
-                    >{localize("Убрать значение")}</Button>
+                    >
+                      {uiText("Убрать значение")}
+                    </Button>
                   )}
                 </div>
               ))}
@@ -186,7 +196,8 @@ export function UzumProperties({
                       ],
                     })
                   }
-                >{localize("Добавить:")}{f.name.toLowerCase()} · {rows.length}/
+                >
+                  {uiText("Добавить: ")}{fieldName.toLowerCase()} · {rows.length}/
                   {f.max_values}
                 </Button>
               )}
@@ -196,7 +207,7 @@ export function UzumProperties({
       </div>
       {legacy.length > 0 && (
         <details>
-          <summary>{localize("Ранее введённые свойства")}</summary>
+          <summary>{uiText("Ранее введённые свойства")}</summary>
           <Properties value={legacy} onChange={onLegacy} />
         </details>
       )}

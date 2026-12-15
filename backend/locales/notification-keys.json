@@ -58,7 +58,6 @@
   "INSERT INTO audit(tenant_id,actor,action,at) SELECT ?,email,'Telegram подключён',? FROM users WHERE id=?",
   "INSERT INTO audit(tenant_id,actor,action,at) SELECT ?,email,'Вход через Telegram',? FROM users WHERE id=?",
   "INSERT INTO audit(tenant_id,actor,action,at) SELECT ?,email,'Сеанс завершён из Telegram',? FROM users WHERE id=?",
-  "Sign-in with the Birla Telegram bot. The site has one button; every step happens in the bot.\n\n1. The browser presses «Войти через Telegram»: the server makes a request, sets a private cookie that only\n   this browser holds, and returns a t.me link (?start=login_<nonce>) that opens the bot.\n2. In the bot:\n   - a Telegram user without a confirmed phone taps «Поделиться номером» (Telegram only lets a user share\n     their own contact, and we also check contact.user_id == sender), which confirms the account;\n   - a new phone is asked for the business name and gets an account;\n   - a known account sees the device and taps «✅ Войти» (or «Отмена»).\n3. The browser polls with its cookie; once the request is approved it gets a session.\n\nKnowing the t.me link is not enough to get a session: the poll needs the browser's cookie.\nEvery new session is announced in Telegram with an «Это не я» button that ends it.\n",
   "Telegram не подключён.",
   "Telegram недоступен.",
   "Telegram недоступен. Попробуйте позже.",

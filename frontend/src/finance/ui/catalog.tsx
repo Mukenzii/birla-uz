@@ -1,4 +1,4 @@
-import { t as localize } from "../i18n";
+import { t as uiText } from "../i18n";
 import { Switch } from "./switch";
 import { RichTextField } from "./rich-text-field";
 import { t as translate } from "../i18n";
@@ -248,12 +248,12 @@ export default function UICatalog() {
             error={translate("Значение должно быть не меньше нуля")}
           />
           <Field label={translate("Недоступное поле")} value={translate("Только для чтения")} disabled />
-          <Field label={localize("Загрузить фотографии")} type="file" accept="image/jpeg,image/png,image/webp" multiple hint={localize("Выберите фотографии с устройства")} />
-          <TextareaField label={localize("Описание товара")} placeholder={localize("Расскажите о товаре")} hint={localize("Многострочное поле с теми же стилями, что и остальные поля.")} />
-          <TextareaField label={localize("Описание с ошибкой")} error={localize("Добавьте описание товара")} />
+          <Field label={uiText("Загрузить фотографии")} type="file" accept="image/jpeg,image/png,image/webp" multiple hint={uiText("Выберите фотографии с устройства")} />
+          <TextareaField label={uiText("Описание товара")} placeholder={uiText("Расскажите о товаре")} hint={uiText("Многострочное поле с теми же стилями, что и остальные поля.")} />
+          <TextareaField label={uiText("Описание с ошибкой")} error={uiText("Добавьте описание товара")} />
           <Switch label={translate("Уведомления")} checked={notifications} onChange={setNotifications} />
-          <RichTextField label={localize("Описание с форматированием")} value={richText} onChange={setRichText} />
-          <TextareaField label={localize("Недоступное описание")} defaultValue={localize("Только для чтения")} disabled />
+          <RichTextField label={uiText("Описание с форматированием")} value={richText} onChange={setRichText} />
+          <TextareaField label={uiText("Недоступное описание")} defaultValue={uiText("Только для чтения")} disabled />
           <div className="ui-field">
             <span>{translate("Магазин")}</span>
             <Select

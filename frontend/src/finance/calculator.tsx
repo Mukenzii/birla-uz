@@ -1,4 +1,5 @@
 import { dateFormatter } from "./locale";
+import { Skeleton } from "./ui/skeleton";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Calculator, ChartNoAxesCombined, Package, TrendingUp, Truck, Wallet } from "@/icons";
 import { api } from "./api";
@@ -86,7 +87,7 @@ export default function CalculatorPage() {
   const nf = useMemo(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }), [getLocale()]);
   const liters = useMemo(() => new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 }), [getLocale()]);
   const sum = (v: number | null | undefined) => (v == null ? "—" : `${nf.format(Math.round(v)).replace(/\s/g, " ")} ${translate("сум")}`);
-  const pct = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${new Intl.NumberFormat(getLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v * 100)}%`);
+  const pct = (v: number | null | undefined, digits = 1) => (v == null ? "—" : `${(v * 100).toFixed(digits).replace(".", getLocale() === "ru-RU" ? "," : ".")}%`);
 
   const volume = volumeLiters(parse(form.length), parse(form.width), parse(form.height));
   const volumeFee = logisticsByVolume(volume?.billed ?? null);
@@ -192,7 +193,7 @@ export default function CalculatorPage() {
           {form.mode === "own" && (
             <Group title={translate("Товар")}>
               {rowsError && <Text tone="muted" size="label">{translate(rowsError)}</Text>}
-              {!rows && !rowsError && <Text tone="muted" size="label">{translate("Загружаем ваши товары…")}</Text>}
+              {!rows && !rowsError && <Skeleton shape="line" />}
               {rows && rows.length === 0 && <Text tone="muted" size="label">{translate("Товаров пока нет. Подключите магазин или используйте режим «Новый товар».")}</Text>}
               {rows && rows.length > 0 && <>
                 <Input type="search" placeholder={translate("Поиск по названию или SKU")} aria-label={translate("Поиск товара")}

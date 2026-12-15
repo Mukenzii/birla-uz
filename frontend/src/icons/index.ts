@@ -1,8 +1,10 @@
 // Birla icon vocabulary. All artwork is licensed Jiggicons.
 // Filled (Jiggicons solid) is the default across the entire product.
 import { filled } from "./filled";
+import VendorCart from "jiggicons-react/icons/cart";
 import VendorBell from "jiggicons-react/icons/bell";
 import VendorLightbulb from "jiggicons-react/icons/lightbulb";
+export const ShoppingCart = filled(VendorCart);
 export const Bell = filled(VendorBell);
 import { Pulse as VendorPulse } from "../components/jiggicons/pulse";
 import { ErrorCircle as VendorErrorCircle } from "../components/jiggicons/error-circle";

@@ -1,5 +1,5 @@
-import { formatMessage as localizedMessage } from "./i18n";
-import { t as localize } from "./i18n";
+import { t as uiText } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
 import { useEffect, useState, useRef } from "react";
 import { AttributeField } from "./listing-attribute";
 import { api } from "./api";
@@ -107,14 +107,14 @@ export function ListingCategory({
       <Text tone="muted" size="label">
         {product.market === "uzum"
           ? "Найдите категорию по названию на русском или узбекском. Каталог Uzum Seller от 14 декабря 2026."
-          : localizedMessage("Выберите категорию — обязательные поля загрузятся из {0}.", product.market === "wb" ? "Wildberries" : "Ozon")}
+          : `Выберите категорию — обязательные поля загрузятся из ${product.market === "wb" ? "Wildberries" : "Ozon"}.`}
       </Text>
       <div className="listing-search">
         <Field
-          label={localize("Найти категорию")}
+          label={uiText("Найти категорию")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={localize("Например, книги")}
+          placeholder={uiText("Например, книги")}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
@@ -122,7 +122,9 @@ export function ListingCategory({
             }
           }}
         />
-        <Button variant="secondary" loading={busy} onClick={search}>{localize("Найти")}</Button>
+        <Button variant="secondary" loading={busy} onClick={search}>
+          {uiText("Найти")}
+        </Button>
       </div>
       {(categories.length > 0 || product.category_id > 0) && (
         <Select
@@ -164,7 +166,9 @@ export function ListingCategory({
         />
       )}
       {more && (
-        <Text tone="muted" size="label">{localize("Показаны первые 100 категорий. Уточните название.")}</Text>
+        <Text tone="muted" size="label">
+          {uiText("Показаны первые 100 категорий. Уточните название.")}
+        </Text>
       )}
       {error && (
         <div>
@@ -172,21 +176,29 @@ export function ListingCategory({
             {error}
           </p>
           {product.market !== "uzum" && product.category_id > 0 && !loaded && (
-            <Button variant="secondary" onClick={() => setRetry((v) => v + 1)}>{localize("Повторить загрузку полей")}</Button>
+            <Button variant="secondary" onClick={() => setRetry((v) => v + 1)}>
+              {uiText("Повторить загрузку полей")}
+            </Button>
           )}
         </div>
       )}
       {busy && (
-        <Text role="status" tone="muted">{localize("Загружаем данные маркетплейса…")}</Text>
+        <Skeleton shape="form" />
       )}
       {loaded && (
-        <Text role="status" size="label">{localize("Обязательные характеристики:")}{filled}{localize("из")}{required.length}{localize("заполнено")}</Text>
+        <Text role="status" size="label">
+          {uiText("Обязательные характеристики:")} {filled} {uiText("из")} {required.length} {uiText("заполнено")}
+        </Text>
       )}
       {product.category_id > 0 && (
-        <Text tone="muted" size="label">{localize("Поля со звёздочкой обязательны для этой категории.")}</Text>
+        <Text tone="muted" size="label">
+          {uiText("Поля со звёздочкой обязательны для этой категории.")}
+        </Text>
       )}
       {attrs.some((a) => a.complex) && (
-        <Text tone="muted" size="label">{localize("Связанные характеристики заполняются одним комплектом значений.")}</Text>
+        <Text tone="muted" size="label">
+          {uiText("Связанные характеристики заполняются одним комплектом значений.")}
+        </Text>
       )}
       <div className="listing-fields">
         {attrs
@@ -203,7 +215,7 @@ export function ListingCategory({
       </div>
       {attrs.some((a) => !a.required) && (
         <details>
-          <summary>{localize("Необязательные характеристики")}</summary>
+          <summary>{uiText("Необязательные характеристики")}</summary>
           <div className="listing-fields">
             {attrs
               .filter((a) => !a.required)

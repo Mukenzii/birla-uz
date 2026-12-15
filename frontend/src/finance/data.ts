@@ -28,13 +28,14 @@ export const money = (v: number) =>
   new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 }).format(v).replace(/\u00a0/g, "\u202f");
 export const millions = (v: number) =>
   new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(v / 1e6) +
-  (" " + translate("млн сум"));
+  (getLocale() === "en-US" ? "M sum" : getLocale() === "uz-UZ" ? " mln so‘m" : " млн сум");
 export function addDays(date: string, count: number) {
   const d = new Date(date + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + count);
   return d.toISOString().slice(0, 10);
 }
 export const shortDate = (date: string) =>
+  getLocale() === "uz-UZ" ? date.slice(8,10)+"."+date.slice(5,7) :
   dateFormatter( {
     day: "numeric",
     month: "short",
@@ -91,6 +92,8 @@ export function forecastFor(shop: string): ForecastRow[] {
     };
   });
 }
+const demoTitlesEn = ["Letters from the Quran", "Here I Am, My Lord", "I’m Listening, My Daughter", "Forgive Me, My Lord", "A Trusted Message", "Yusuf’s Daughter and Fatima’s Child", "For the Brokenhearted", "The Cursed Girl", "Stars of Humanity", "The Art of Language", "Two Elders", "Enteresta"];
+const demoTitlesUz = ["Qur’ondan maktublar", "Labbay Allohim, labbay", "Qulog‘im senda, qizim!", "Kechir Allohim", "Ishonchli xabar", "Yusufning qizi va Fotimaning bolasi", "Qalbi singanlarga", "La’natlangan qiz", "Insoniyat yulduzlari", "Til sayqali", "Ikki qariya", "Enteresta"];
 const titles = [
   "Письма из Корана",
   "Лаббай Аллохим, лаббай",
@@ -105,6 +108,7 @@ const titles = [
   "Икки қария",
   "Энтереста",
 ];
+export const demoTitle = (i: number) => (getLocale() === "en-US" ? demoTitlesEn : getLocale() === "uz-UZ" ? demoTitlesUz : titles)[i % titles.length];
 export type Sale = {
   id: string;
   created: string;
@@ -136,7 +140,7 @@ const demoSales: Sale[] = Array.from({ length: 72 }, (_, i) => {
           ? TODAY
           : addDays(created, 1),
     sku: "BOOK-" + String(i + 1).padStart(3, "0"),
-    title: titles[i % titles.length],
+    get title() { return demoTitle(i); },
     qty,
     price,
     cost: Math.round(price * 0.52),

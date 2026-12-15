@@ -63,7 +63,8 @@ test('currency wording follows the selected language in labels and templates', (
   assert.equal(t('сум'), 'сум');
   assert.equal(formatMessage('{0} сум', '1 200'), '1 200 сум');
 });
-test('interface text in the pages is wrapped for translation and has an English entry', () => {
+const uz = load(path.join(__dirname, 'uz.json'));
+test('interface text in the pages is wrapped for translation and has translation entries', () => {
   // Product names in the demo data and the native language name stay as they are.
   const skip = new Set(['data.ts', 'buyouts-data.ts', 'header-actions.tsx']);
   const root = path.join(__dirname, '..');
@@ -84,8 +85,9 @@ test('interface text in the pages is wrapped for translation and has an English 
     const visit = (n) => {
       if (ts.isJsxText(n) && cyr.test(n.text)) problems.push(`${where(n)} raw JSX text «${norm(n.text)}»`);
       if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && cyr.test(n.initializer.text)) problems.push(`${where(n)} raw attribute «${n.initializer.text}»`);
-      if (ts.isCallExpression(n) && /^(t|translate|localize|formatMessage|localizedMessage)$/.test(n.expression.getText(src))) {
+      if (ts.isCallExpression(n) && /^(t|translate|formatMessage|uiText|uiMessage)$/.test(n.expression.getText(src))) {
         const a = n.arguments[0];
+        if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in uz)) problems.push(`${where(a)} no Uzbek for «${norm(a.text)}»`);
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a)) && cyr.test(a.text) && !(norm(a.text) in dictionary)) problems.push(`${where(a)} no English for «${norm(a.text)}»`);
       }
       ts.forEachChild(n, visit);
@@ -104,7 +106,54 @@ test('server text with counts matches its template entry; names with numbers sta
   locale.setLanguage('ru');
   assert.equal(t('13 заказ(ов)'), '13 заказ(ов)');
 });
-
+test('English and Uzbek cover the same interface keys and use Latin script', () => {
+  const en = load(path.join(__dirname, 'en.json'));
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(uz).sort());
+  for (const [key, value] of Object.entries(en)) {
+    // English dates omit the Russian year suffix.
+    if (key !== "г.") assert.ok(value.trim(), key);
+    assert.doesNotMatch(value, /\p{Script=Cyrillic}/u, key);
+  }
+});
+test('Uzbek translations use Latin script and preserve all placeholders', () => {
+  const slots = text => (text.match(/\{\d+\}/g) || []).sort();
+  for (const [key, value] of Object.entries(uz)) {
+    assert.ok(value.trim(), key);
+    assert.doesNotMatch(value, /\p{Script=Cyrillic}/u, key);
+    assert.deepEqual(slots(value), slots(key), key);
+  }
+});
+test('switching to Uzbek translates UI while preserving unknown product names', () => {
+  locale.setLanguage('uz');
+  assert.equal(document.documentElement.lang, 'uz');
+  assert.equal(formatMessage('{0} сум', '1 200'), '1 200 so‘m');
+  assert.equal(t('Название товара 123'), 'Название товара 123');
+  assert.equal(t('constructor'), 'constructor');
+  locale.setLanguage('ru');
+  assert.equal(t('сум'), 'сум');
+});
+test('Uzbek diagnostics keep SKU values and translate dynamic server text', () => {
+  const { serverMessage } = load(path.join(__dirname, 'index.ts'));
+  locale.setLanguage('uz');
+  assert.equal(serverMessage('SKU-18: Тип обложки: выберите значение из списка'), 'SKU-18: Muqova turi: ro‘yxatdan qiymat tanlang');
+  assert.equal(serverMessage('Максимальный размер файла: 25 МБ.'), 'Faylning maksimal hajmi: 25 MB.');
+  assert.equal(serverMessage('У конкурента больше вариантов: 8 против 3.'), 'Raqibda variantlar ko‘proq: unda 8 ta, sizda 3 ta.');
+  locale.setLanguage('ru');
+});
+test('supply tabs and stock advice follow language changes without modifying seller data', () => {
+  const { reportDetail, serverMessage } = load(path.join(__dirname, 'index.ts'));
+  const message = 'Закажите сейчас: остатка не хватит до поставки; Укажите себестоимость';
+  for (const [lang, tab] of [['en','What to order'], ['uz','Nima buyurtma qilish kerak'], ['ru','Что заказать']]) {
+    locale.setLanguage(lang);
+    assert.equal(t('Что заказать'), tab);
+    if (lang === 'ru') assert.equal(reportDetail(message), message);
+    else {
+      assert.doesNotMatch(reportDetail(message), /\p{Script=Cyrillic}/u);
+      assert.doesNotMatch(serverMessage('SKU-18: Тип обложки: выберите значение из списка'), /\p{Script=Cyrillic}/u);
+      assert.ok(reportDetail('Категория: Книги. Остаток: 4.').includes('Книги'));
+    }
+  }
+});
 
 test('Uzbek covers every catalog key and preserves placeholders', () => {
   const en = JSON.parse(fs.readFileSync(path.join(__dirname, 'en.json')));

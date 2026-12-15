@@ -1,5 +1,5 @@
 import { dateFormatter } from "./locale";
-import { t as localize } from "./i18n";
+import { t as uiText } from "./i18n";
 import { useState } from "react";
 import { CalendarDays, Download, Info } from "@/icons";
 import { abcReport, type ABCGroup } from "./abc-data";
@@ -178,7 +178,7 @@ export default function ABCPage() {
       <Card className="abc-filters ui-page-filters">
         <div className="abc-filter-controls">
           <Select
-            label={localize("Период")}
+            label={uiText("Период")}
             value={period}
             options={periods}
             icon={<CalendarDays />}
@@ -202,7 +202,7 @@ export default function ABCPage() {
                 {t("С")}
               </Text>
               <DatePicker
-                label={localize("Начало периода")}
+                label={uiText("Начало периода")}
                 value={from}
                 max={to}
                 onChange={(v) => {
@@ -216,7 +216,7 @@ export default function ABCPage() {
                 {t("По")}
               </Text>
               <DatePicker
-                label={localize("Конец периода")}
+                label={uiText("Конец периода")}
                 value={to}
                 min={from}
                 max={AS_OF}
@@ -255,7 +255,7 @@ export default function ABCPage() {
                 key={c.key}
                 name={names[c.key]}
                 value={percent(total ? c.revenue / total : 0)}
-                unit={localize("выручки")}
+                unit={uiText("выручки")}
                 note={`${number(c.count)} SKU · ${money(c.revenue)} · ${number(c.units)} ${t("шт.")}`}
               />
             ))}
@@ -299,7 +299,7 @@ export default function ABCPage() {
       <Modal
         open={help}
         onClose={() => setHelp(false)}
-        title={localize("Как считается ABC-анализ")}
+        title={uiText("Как считается ABC-анализ")}
       >
         <div className="abc-help">
           <Text>

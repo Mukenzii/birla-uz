@@ -1,5 +1,4 @@
-import { formatMessage as localizedMessage } from "../i18n";
-import { t as localize } from "../i18n";
+import { t as uiText } from "../i18n";
 import { useEffect, useId } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -60,28 +59,28 @@ export function RichTextField({
         <div
           className="ui-rich-text-toolbar"
           role="group"
-          aria-label={localizedMessage("Форматирование: {0}", label)}
+          aria-label={`Форматирование: ${label}`}
         >
           <Button
             size="sm"
             variant="text"
-            aria-label={localize("Полужирный")}
+            aria-label={uiText("Полужирный")}
             aria-pressed={editor?.isActive("bold") || false}
             onClick={() => editor?.chain().focus().toggleBold().run()}
           >
-            <strong>{localize("Ж")}</strong>
+            <strong>{uiText("Ж")}</strong>
           </Button>
           <Button
             size="sm"
             variant="text"
-            aria-label={localize("Курсив")}
+            aria-label={uiText("Курсив")}
             aria-pressed={editor?.isActive("italic") || false}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
           >
-            <em>{localize("К")}</em>
+            <em>{uiText("К")}</em>
           </Button>
           <Select
-            label={localizedMessage("Стиль текста: {0}", label)}
+            label={`Стиль текста: ${label}`}
             value={
               editor?.isActive("heading", { level: 2 })
                 ? "h2"
@@ -109,13 +108,17 @@ export function RichTextField({
             variant="text"
             aria-pressed={editor?.isActive("bulletList") || false}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          >{localize("Список")}</Button>
+          >
+            {uiText("Список")}
+          </Button>
           <Button
             size="sm"
             variant="text"
             aria-pressed={editor?.isActive("orderedList") || false}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-          >{localize("Нумерация")}</Button>
+          >
+            {uiText("Нумерация")}
+          </Button>
         </div>
         <EditorContent editor={editor} />
       </div>

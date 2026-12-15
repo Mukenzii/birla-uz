@@ -1,5 +1,7 @@
-import { getLocale } from "./i18n";
+import { Skeleton } from "./ui/skeleton";
+import { getLocale } from "./locale";
 import { FEATURES } from "./features";
+import { t as uiText } from "./i18n";
 import { NotificationControls, type TelegramChat, type NotificationPatch } from "./notification-controls";
 import { ThemePicker } from "./theme";
 import { formatMessage } from "./i18n";
@@ -119,6 +121,7 @@ export default function SettingsPage() {
           </div>
         </Section>
       )}
+      {!demo && !account && !loadError && <Skeleton shape="form" card />}
       {loadError && <Card className="acct-section acct-status error">{translate(loadError)}</Card>}
       {account && !demo && (
         <>
@@ -200,7 +203,7 @@ function WorkspaceForm({ account, onSaved }: { account: Account; onSaved: () => 
           maxLength={100}
           required
           disabled={!owner}
-          hint={owner ? undefined : "Изменяет владелец"}
+          hint={uiText(owner ? undefined : "Изменяет владелец")}
           onChange={(e) => setName(e.target.value)}
         />
         {owner && (
@@ -439,6 +442,7 @@ function TelegramSection() {
   );
   return (
     <Section title="Telegram" badge={badge}>
+      {!state && !status && <Skeleton shape="list" />}
       {state?.chats.map((chat) => (
         <div className="acct-tg-chat" key={chat.id}>
           <p className="acct-tg-name">

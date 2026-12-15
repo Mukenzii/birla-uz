@@ -1,14 +1,13 @@
 import { dateFormatter } from "./locale";
-import { Rating } from "./ui/rating";
+import { Skeleton } from "./ui/skeleton";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "@/icons";
+import { KeyRound, Pencil, Power, RefreshCw, Store, Trash2 } from "@/icons";
 import { api, canSyncConnection, type SyncProgress } from "./api";
 import { DataStatus, SyncBanner, SyncMeter, useSession } from "./session";
 import { SHOPS } from "./data";
-import { PublicStoreStatus, StorePicker, usePublicStore } from "./public-store";
 import { Modal } from "./ui/dialog";
 import { Badge, Button, Card, Field, Heading, Input } from "./ui/primitives";
 import "./stores.css";
@@ -66,73 +65,8 @@ export default function StoresPage() {
         </div>
         <SyncBanner />
       </Card>
-      <PublicStoreCard />
       {live ? <Connections /> : <DemoConnections />}
     </div>
-  );
-}
-
-function PublicStoreCard() {
-  const pub = usePublicStore();
-  const [changing, setChanging] = useState(false);
-  const st = pub.state;
-  const shop = st.kind === "ok" ? st.data.shop : null;
-  return (
-    <Card as="section" className="sto-public">
-      <div className="sto-section-head">
-        <Heading level={2}>{translate("Магазин на Uzum")}</Heading>
-        <div className="sto-inline">
-          <Badge>{translate("Публичные данные Uzum")}</Badge>
-          <PublicStoreStatus state={st} />
-        </div>
-      </div>
-      {shop && !changing ? (
-        <div className="sto-public-body">
-          <div className="sto-public-name">
-            <Store />
-            <a className="sto-link" href={shop.url} target="_blank" rel="noreferrer">
-              {translate(shop.title)} <ExternalLink />
-            </a>
-          </div>
-          <dl className="sto-stats">
-            <div>
-              <dt>{translate("Рейтинг")}</dt>
-              <dd>{shop.rating == null ? "—" : <Rating value={shop.rating} />}</dd>
-            </div>
-            <div>
-              <dt>{translate("Отзывы")}</dt>
-              <dd>{translate(num(shop.reviews))}</dd>
-            </div>
-            <div>
-              <dt>{translate("Заказы")}</dt>
-              <dd>{translate(num(shop.orders))}</dd>
-            </div>
-            <div>
-              <dt>{translate("Товары")}</dt>
-              <dd>{translate(num(shop.total_products ?? (st.kind === "ok" ? st.data.totals.products_observed : null)))}</dd>
-            </div>
-            <div>
-              <dt>{translate("Обновлено")}</dt>
-              <dd>{translate(when(shop.observed_at))}</dd>
-            </div>
-          </dl>
-          <Button className="outline" onClick={() => setChanging(true)}>{translate("Сменить магазин")}</Button>
-        </div>
-      ) : (
-        <div className="sto-public-pick">
-          <StorePicker
-            initial={pub.slug}
-            onPick={async (v) => {
-              await pub.setSlug(v);
-              setChanging(false);
-            }}
-          />
-          {changing && (
-            <Button className="outline" onClick={() => setChanging(false)}>{translate("Отмена")}</Button>
-          )}
-        </div>
-      )}
-    </Card>
   );
 }
 
@@ -186,23 +120,18 @@ function Connections() {
     await load();
     session.reload();
   };
+  if (!data && !error) return <Skeleton shape="form" card />;
   const role = data?.role ?? session.user?.role ?? "";
   const canEdit = role === "owner" || role === "editor";
   const isOwner = role === "owner";
   return (
     <>
-      <Card as="section" className="sto-conns">
+      {(!data || data.connections.length > 0 || data.detached.length > 0 || error) && <Card as="section" className="sto-conns">
         <div className="sto-section-head">
           <Heading level={2}>{translate("API-подключения")}</Heading>
           <Badge>{translate(num(data?.connections.length ?? 0))}</Badge>
         </div>
         {error && <p className="form-error">{translate(error)}</p>}
-        {data && data.connections.length === 0 && (
-          <div className="empty-state">
-            <KeyRound />
-            <Heading level={3}>{translate("Нет подключений")}</Heading>
-          </div>
-        )}
         <ul className="sto-list">
           {data?.connections.map((c) => (
             <ConnectionRow
@@ -230,7 +159,7 @@ function Connections() {
             </ul>
           </div>
         )}
-      </Card>
+      </Card>}
       <AddConnection isOwner={isOwner} onAdded={after} />
       {removing && (
         <RemoveDialog

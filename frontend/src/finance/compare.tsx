@@ -1,3 +1,4 @@
+import { Skeleton } from "./ui/skeleton";
 import { t as translate } from "./i18n";
 import { formatMessage } from "./i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -82,7 +83,7 @@ function Option({ p, onPick }: { p: Brief; onPick?: () => void }) {
 
 function Picker({ title, value, onPick, rows, query, onQuery, placeholder, error, empty }: {
   title: string; value: Brief | null; onPick: (p: Brief | null) => void; rows: Brief[];
-  query: string; onQuery: (q: string) => void; placeholder: string; error: string; empty: string;
+  query: string; onQuery: (q: string) => void; placeholder: string; error: string; empty: string | null;
 }) {
   return (
     <Card as="section" className="cp-picker">
@@ -98,7 +99,7 @@ function Picker({ title, value, onPick, rows, query, onQuery, placeholder, error
       {error && <p className="cp-error" role="alert">{error}</p>}
       <div className="cp-list">
         {rows.filter((p) => p.id !== value?.id).map((p) => <Option key={p.id} p={p} onPick={() => onPick(p)} />)}
-        {!rows.length && !error && <p className="cp-muted">{empty}</p>}
+        {!rows.length && !error && (empty === null ? <Skeleton shape="list" /> : <p className="cp-muted">{empty}</p>)}
       </div>
     </Card>
   );
@@ -129,7 +130,7 @@ export default function ComparePage() {
   const shop = localStorage.getItem(MY_STORE_KEY) || "";
   const [mine, setMineState] = useState<Brief | null>(() => load(MINE_KEY));
   const [rival, setRivalState] = useState<Brief | null>(() => load(RIVAL_KEY));
-  const [own, setOwn] = useState<Brief[]>([]);
+  const [own, setOwn] = useState<Brief[] | null>(null);
   const [ownError, setOwnError] = useState("");
   const [mineQuery, setMineQuery] = useState("");
   const [rivalQuery, setRivalQuery] = useState("");
@@ -171,7 +172,7 @@ export default function ComparePage() {
   }, [mine, rival]);
 
   const mineRows = shop
-    ? own.filter((p) => p.title.toLowerCase().includes(mineQuery.trim().toLowerCase()))
+    ? (own ?? []).filter((p) => p.title.toLowerCase().includes(mineQuery.trim().toLowerCase()))
     : mineSearch.rows;
   const rivalRows = (rivalQuery.trim().length >= 2 ? rivalSearch.rows : rivals).filter((p) => p.id !== mine?.id);
 
@@ -203,7 +204,7 @@ export default function ComparePage() {
         <Picker
           title={translate("Мой товар")} value={mine} onPick={setMine} rows={mineRows} query={mineQuery} onQuery={setMineQuery}
           placeholder={translate(shop ? "Фильтр по названию" : "Название или id товара")} error={shop ? ownError : mineSearch.error}
-          empty={translate(shop ? (own.length ? "Ничего не найдено" : "Загрузка…") : "Введите минимум 2 символа")}
+          empty={shop && !own ? null : translate(shop ? "Ничего не найдено" : "Введите минимум 2 символа")}
         />
         <Picker
           title={translate("Конкурент")} value={rival} onPick={setRival} rows={rivalRows} query={rivalQuery} onQuery={setRivalQuery}
@@ -213,7 +214,7 @@ export default function ComparePage() {
       </div>
 
       {error && <Card className="cp-error" role="alert">{error}</Card>}
-      {mine && rival && !data && !error && <Card className="cp-muted" role="status">{translate("Загрузка…")}</Card>}
+      {mine && rival && !data && !error && <Skeleton shape="report" />}
 
       {data && (
         <>
