@@ -1959,5 +1959,11 @@
   "Отключить аккаунт": "Disconnect account",
   "Номер аккаунта Uzum": "Uzum account phone number",
   "Подключить аккаунт": "Connect account",
-  "Аккаунт подключён. Выберите магазины.": "Account connected. Select your shops."
+  "Аккаунт подключён. Выберите магазины.": "Account connected. Select your shops.",
+  "Email или номер аккаунта Uzum": "Uzum account email or phone number",
+  "Введите корректный email аккаунта Uzum.": "Enter a valid Uzum account email.",
+  "Введите email или номер в формате +998 XX XXX XX XX.": "Enter an email or a phone number in the format +998 XX XXX XX XX.",
+  "Не удалось войти. Проверьте email или номер и пароль аккаунта в кабинете Uzum.": "Sign-in failed. Check your account email or phone number and password in Uzum Seller.",
+  "Используйте email или номер и пароль аккаунта, через который вы уже управляете магазинами в Uzum Seller.": "Use the email or phone number and password of your existing Uzum Seller account.",
+  "Введите email или номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.": "Enter this account’s email or phone number and password here. Choose shops, save your rules, then enable auto-replies."
 }

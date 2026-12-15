@@ -24,7 +24,7 @@ def request(method, path, token=None, form=None, **kwargs):
     except httpx.RequestError:
         raise SellerError('Uzum не ответил. Проверьте соединение и повторите проверку.') from None
     if r.status_code in (400, 401, 403) and form is not None:
-        raise SellerError('Не удалось войти. Проверьте номер и пароль сотрудника в кабинете Uzum.', auth=True)
+        raise SellerError('Не удалось войти. Проверьте email или номер и пароль аккаунта в кабинете Uzum.', auth=True)
     if r.status_code in (401, 403):
         raise SellerError('Сессия истекла или у сотрудника нет прав. Подключите аккаунт заново.', auth=True)
     if r.status_code == 429:
@@ -49,9 +49,9 @@ def tokens(data):
             'expires': time.time() + float(data.get('expires_in', 3600))}
 
 
-def login(phone, password):
+def login(username, password):
     return tokens(request('POST', '/oauth/token', form={
-        'grant_type': 'password', 'username': phone, 'password': password, 'referer': ''}))
+        'grant_type': 'password', 'username': username, 'password': password, 'referer': ''}))
 
 
 def refresh(session):

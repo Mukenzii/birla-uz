@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import AliasChoices, BaseModel, Field, SecretStr
 from . import uzum_employee as seller
 from .db import db
 from .security import current, permit, cipher, rate_limit
@@ -67,11 +67,11 @@ def status(u=Depends(current)):
     for key in ('shops', 'selected', 'ratings'):
         out[key] = json.loads(out[key])
     out['enabled'] = bool(out['enabled'])
-    return out | {'connected': True}
+    return out | {'connected': True, 'login': out['phone']}
 
 
 class Credentials(BaseModel):
-    phone: str = Field(min_length=9, max_length=30)
+    login: str = Field(min_length=3, max_length=254, validation_alias=AliasChoices('login', 'phone'))
     password: SecretStr = Field(min_length=1, max_length=200)
 
 
@@ -79,12 +79,21 @@ class Credentials(BaseModel):
 def connect(a: Credentials, u=Depends(current)):
     permit(u, ('owner',))
     rate_limit('uzum-employee:' + u['tenant_id'])
-    phone = re.sub(r'[\s()+-]', '', a.phone)
-    if not re.fullmatch(r'998\d{9}', phone):
-        raise HTTPException(422, 'Введите номер в формате +998 XX XXX XX XX.')
+    login = a.login.strip()
+    if '@' in login:
+        if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', login):
+            raise HTTPException(422, 'Введите корректный email аккаунта Uzum.')
+        local, domain = login.rsplit('@', 1)
+        login = local + '@' + domain.lower()
+        masked_login = local[0] + '***@' + domain.lower()
+    else:
+        login = re.sub(r'[\s()+-]', '', login)
+        if not re.fullmatch(r'998\d{9}', login):
+            raise HTTPException(422, 'Введите email или номер в формате +998 XX XXX XX XX.')
+        masked_login = '+' + login[:3] + ' ••• •• ' + login[-4:]
     with locks[u['tenant_id']]:
         try:
-            session = seller.login(phone, a.password.get_secret_value())
+            session = seller.login(login, a.password.get_secret_value())
             info = seller.identity(session)
             shops = seller.eligible_shops(session, info)
             with db() as c:
@@ -97,7 +106,7 @@ def connect(a: Credentials, u=Depends(current)):
                 c.execute('''INSERT INTO uzum_employee(tenant_id,secret,phone,shops) VALUES(?,?,?,?)
                     ON CONFLICT(tenant_id) DO UPDATE SET secret=excluded.secret,phone=excluded.phone,
                     shops=excluded.shops,selected='[]',enabled=0,error='',since=0''',
-                    (u['tenant_id'], secret, '+' + phone[:3] + ' ••• •• ' + phone[-4:], json.dumps(shops)))
+                    (u['tenant_id'], secret, masked_login, json.dumps(shops)))
                 log(c, u['tenant_id'], u['email'], 'review.employee.connected')
         except seller.SellerError as e:
             raise HTTPException(400, str(e)) from None

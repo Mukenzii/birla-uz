@@ -190,3 +190,38 @@ def test_restart_claim_and_changed_rating_block_send(client,owner,remote,monkeyp
     monkeypatch.setattr(seller,'review',lambda s,r:item(10,1))
     auto.sync(tenant,automatic=True)
     assert not remote.sent
+
+
+@pytest.mark.parametrize('login,expected,masked', [
+    ('  Owner+shop@EXAMPLE.COM  ', 'Owner+shop@example.com', 'O***@example.com'),
+    ('+998 (90) 123-45-67', '998901234567', '+998 ••• •• 4567'),
+])
+def test_login_accepts_email_and_phone(client,owner,remote,monkeypatch,login,expected,masked):
+    setup(client,owner)
+    calls=[]
+    def sign_in(username,password):
+        calls.append((username,password));return remote.access
+    monkeypatch.setattr(seller,'login',sign_in)
+    r=client.post(URL+'/connect',json={'login':login,'password':'private-password'})
+    assert r.status_code==200,r.text
+    assert calls==[(expected,'private-password')]
+    assert r.json()['login']==masked
+    assert expected not in r.text
+    with db() as c:assert c.execute('SELECT phone FROM uzum_employee').fetchone()[0]==masked
+
+
+@pytest.mark.parametrize('login',['owner@','owner@@example.com','owner @example.com','owner@example','1234567'])
+def test_invalid_login_never_calls_uzum(client,owner,remote,monkeypatch,login):
+    def unexpected(*args):pytest.fail('Invalid login reached Uzum')
+    monkeypatch.setattr(seller,'login',unexpected)
+    assert client.post(URL+'/connect',json={'login':login,'password':'private-password'}).status_code==422
+
+
+def test_adapter_passes_email_as_username(monkeypatch):
+    calls=[]
+    def request(method,path,**kwargs):
+        calls.append(kwargs['form'])
+        return {'access_token':'fake-access','refresh_token':'fake-refresh','expires_in':3600}
+    monkeypatch.setattr(seller,'request',request)
+    seller.login('owner+shop@example.com','test-password')
+    assert calls==[{'grant_type':'password','username':'owner+shop@example.com','password':'test-password','referer':''}]

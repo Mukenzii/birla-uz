@@ -8,7 +8,7 @@ import { Segments } from './ui/segments';
 import { Rating } from './ui/rating';
 import { ToolState, useToolData } from './tools-shared';
 
-type Connection = {connected:boolean;phone?:string;shops?:{id:string;name:string}[];selected?:string[];ratings?:number[];language?:'ru'|'uz';enabled?:boolean;error?:string;checked?:number};
+type Connection = {connected:boolean;login?:string;phone?:string;shops?:{id:string;name:string}[];selected?:string[];ratings?:number[];language?:'ru'|'uz';enabled?:boolean;error?:string;checked?:number};
 type Review = {id:string;shop:string;product:string;rating:number;body:string;state:string;answer:string;message:string;created:number};
 const endpoint='/api/birla/review-automation';
 const stateLabels:Record<string,string>={rejected:'Отклонён модерацией',pending:'Ожидает ответа',sending:'Проверяется отправка',uncertain:'Нужна проверка в Uzum',answered:'Ответ уже есть',published:'Опубликован',moderation:'На модерации'};
@@ -25,7 +25,7 @@ function SellerReview({review,canEdit,refresh}:{review:Review;canEdit:boolean;re
 
 export function ReviewAutomation({owner,canEdit}:{owner:boolean;canEdit:boolean}) {
   const connection=useToolData<Connection>(endpoint,true), inbox=useToolData<Review[]>(`${endpoint}/reviews`,true);
-  const [phone,setPhone]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
+  const [login,setLogin]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
   const [selected,setSelected]=useState<string[]>([]),[ratings,setRatings]=useState<number[]>([4,5]),[language,setLanguage]=useState<'ru'|'uz'>('ru');
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[reconnect,setReconnect]=useState(false),[filter,setFilter]=useState('pending');
   const saved=connection.data;
@@ -40,14 +40,14 @@ export function ReviewAutomation({owner,canEdit}:{owner:boolean;canEdit:boolean}
     <Card><div className="heading-row"><Heading level={2}>{t('Аккаунт Uzum')}</Heading><Badge tone={saved?.connected?'success':undefined}>{t(saved?.connected?'Подключён':'Не подключён')}</Badge></div>
       <p>{t('Подключите свой текущий аккаунт Uzum Seller. Подойдёт владелец магазина или сотрудник с доступом к отзывам.')}</p>
       <details><summary>{t('Как подключить аккаунт')}</summary><ol>
-        <li>{t('Используйте номер и пароль аккаунта, через который вы уже управляете магазинами в Uzum Seller.')}</li>
+        <li>{t('Используйте email или номер и пароль аккаунта, через который вы уже управляете магазинами в Uzum Seller.')}</li>
         <li>{t('Создавать нового сотрудника не нужно. У текущего аккаунта должен быть доступ к нужным магазинам и ответам на отзывы.')}</li>
         <li>{t('Birla проверит доступ к магазинам, чтению отзывов и отправке ответов.')}</li>
-        <li>{t('Введите номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.')}</li>
+        <li>{t('Введите email или номер и пароль этого аккаунта здесь. Выберите магазины, сохраните правила и включите автоответы.')}</li>
       </ol><p>{t('Пароль используется только для входа и не сохраняется. Сессия хранится на сервере в зашифрованном виде.')}</p></details>
-      {saved?.connected&&<div className="tool-toolbar"><span>{saved.phone}</span>{owner&&<><Button disabled={busy} onClick={()=>setReconnect(!reconnect)}>{t('Подключить заново')}</Button><Button variant="danger" disabled={busy} onClick={()=>act(async()=>{await api(`${endpoint}/connection`,{method:'DELETE'});setReconnect(false);refresh();})}>{t('Отключить аккаунт')}</Button></>}</div>}
-      {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{phone,password}});setReconnect(false);setMessage('Аккаунт подключён. Выберите магазины.');refresh();}finally{setPassword('');}});}}>
-        <Field label="Номер аккаунта Uzum" type="tel" autoComplete="username" placeholder="+998 90 123 45 67" value={phone} onChange={e=>setPhone(e.target.value)} required/>
+      {saved?.connected&&<div className="tool-toolbar"><span>{saved.login||saved.phone}</span>{owner&&<><Button disabled={busy} onClick={()=>setReconnect(!reconnect)}>{t('Подключить заново')}</Button><Button variant="danger" disabled={busy} onClick={()=>act(async()=>{await api(`${endpoint}/connection`,{method:'DELETE'});setReconnect(false);refresh();})}>{t('Отключить аккаунт')}</Button></>}</div>}
+      {owner&&(!saved?.connected||reconnect)&&<form className="tool-form" onSubmit={e=>{e.preventDefault();act(async()=>{try{await api(`${endpoint}/connect`,{method:'POST',body:{login,password}});setReconnect(false);setMessage('Аккаунт подключён. Выберите магазины.');refresh();}finally{setPassword('');}});}}>
+        <Field label="Email или номер аккаунта Uzum" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="name@example.com / +998 90 123 45 67" value={login} onChange={e=>setLogin(e.target.value)} required/>
         <Field label="Пароль Uzum Seller" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required labelAction={<Button size="sm" variant="ghost" onClick={()=>setShowPassword(!showPassword)}>{t(showPassword?'Скрыть':'Показать')}</Button>}/>
         <Button type="submit" variant="primary" loading={busy}>{t('Подключить аккаунт')}</Button>
       </form>}
