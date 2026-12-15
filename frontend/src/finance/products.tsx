@@ -1,3 +1,4 @@
+import { abcGroups } from "./product-abc";
 import { Rating } from "./ui/rating";
 import { goTo } from "./routes";
 import { BirlaChart, Tooltip } from "./ui/charts";
@@ -154,7 +155,7 @@ function exportCsv(rows: ProductRow[]) {
   downloadXlsx(
     [
       tableSheet({
-        name: translate("Товары"),
+        name: translate("Товары и остатки"),
         title: translate("Birla · Мои товары"),
         meta: [[translate("Дата"), today], [translate("Товаров"), rows.length]],
         head: [translate("Товар"), "SKU", translate("Магазин"), translate("Категория"), translate("Штрихкод"), translate("Цена, сум"), translate("Себестоимость, сум"), translate("Остаток FBS"), translate("Остаток FBO"),
@@ -179,9 +180,9 @@ export default function ProductsPage() {
     <div className="ui-page prd-page">
       <Card as="section" className="page-heading">
         <div className="heading-row">
-          <Heading level={1}>{translate("Товары")}</Heading>
+          <Heading level={1}>{translate("Товары и остатки")}</Heading>
           <div className="prd-inline">
-            <Button variant="primary" onClick={() => goTo("product-create")}>Создать карточку товара</Button>
+            <Button variant="primary" onClick={() => goTo("product-create")}>{translate("Создать карточку товара")}</Button>
             {view === "own" ? (
               <DataStatus banner />
             ) : (
@@ -220,6 +221,7 @@ function OwnProducts() {
   const [store, setStore] = useSelectedShop();
   const [category, setCategory] = useState("all");
   const [stock, setStock] = useState<StockFilter>("all");
+  const [abc, setAbc] = useState("all");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "revenue_90", dir: -1 });
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<ProductRow | null>(null);
@@ -246,6 +248,7 @@ function OwnProducts() {
   const rows = data?.rows ?? [];
   const stores = useMemo(() => [...new Set(rows.map((r) => r.store || "—"))].sort(), [rows]);
   const categories = useMemo(() => [...new Set(rows.map((r) => r.category))].sort(), [rows]);
+  const groups = useMemo(() => abcGroups(rows.filter(r => store === "all" || (r.store || "—") === store)), [rows, store]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const out = rows.filter(
@@ -253,6 +256,7 @@ function OwnProducts() {
         (store === "all" || (r.store || "—") === store) &&
         (category === "all" || r.category === category) &&
         (stock === "all" || stockState(r) === stock) &&
+        (abc === "all" || groups.get(r.sku) === abc) &&
         (!q || r.title.toLowerCase().includes(q) || r.sku.toLowerCase().includes(q) || (r.barcode || "").includes(q)),
     );
     const val = (r: ProductRow) => (sort.key === "title" ? r.title : r[sort.key]);
@@ -263,8 +267,8 @@ function OwnProducts() {
       if (y == null) return -1;
       return (typeof x === "string" ? x.localeCompare(y as string, "ru") : (x as number) - (y as number)) * sort.dir;
     });
-  }, [rows, query, store, category, stock, sort]);
-  useEffect(() => setPage(0), [query, store, category, stock, sort]);
+  }, [rows, query, store, category, stock, sort, abc, groups]);
+  useEffect(() => setPage(0), [query, store, category, stock, sort, abc]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
   const safe = Math.min(page, pages - 1);
   const visible = filtered.slice(safe * PAGE, safe * PAGE + PAGE);
@@ -320,6 +324,8 @@ function OwnProducts() {
         onChange={setCategory}
         options={[{ value: "all", label: "Все категории" }, ...categories.map((c) => ({ value: c, label: c }))]}
       />
+      <Select label={translate("ABC · выручка за 30 дней")} value={abc} onChange={setAbc}
+        options={[["all", "ABC: все товары"], ["A", "A · основная выручка"], ["B", "B · средняя выручка"], ["C", "C · малая выручка"]].map(([value, label]) => ({ value, label }))} />
       <Segments<StockFilter>
         label={translate("Остаток")}
         value={stock}
@@ -353,6 +359,7 @@ function OwnProducts() {
   return (
     <>
       {head}
+      <p className="calc-note">{translate("ABC по выручке выбранного магазина за 30 дней: A — первые 80%, B — следующие 15%, C — остальные товары. Поиск и другие фильтры не меняют группы.")}</p>
       <section className="ui-metric-grid prd-metrics" aria-label={translate("Итоги по товарам")}>
         <MetricCard icon={<Blocks />} name={translate("Товаров")} value={num(filtered.length)} note={translate(formatMessage("из {0}", num(rows.length)))} />
         <MetricCard icon={<Wallet />} name={translate("Выручка за 30 дней")} value={compact(totals.revenue30)} unit={translate("сум")} note={translate(formatMessage("{0} шт. продано", num(totals.sold30)))} />
@@ -371,6 +378,7 @@ function OwnProducts() {
             <thead>
               <tr>
                 {th("title", "Товар")}
+                <th>ABC</th>
                 {th("price", "Цена")}
                 {th("cost", "Себестоимость")}
                 {th("stock", "Остаток")}
@@ -393,6 +401,7 @@ function OwnProducts() {
                       {translate(r.store)} · {translate(r.category)}
                     </small>
                   </td>
+                  <td><Badge>{groups.get(r.sku)}</Badge></td>
                   <td>{translate(num(r.price))}</td>
                   <td>
                     <CostCell row={r} onSave={saveCost} />

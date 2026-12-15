@@ -11,6 +11,9 @@ from backend.main import app
 @pytest.fixture(autouse=True)
 def no_real_telegram(monkeypatch):
     """Tests share the real data folder: never read the real bot token or reach Telegram."""
+    # Existing module suites cover the full retained product; MVP gating has its own tests.
+    from backend import features
+    monkeypatch.setattr(features, "FEATURES", {key: True for key in features.FEATURES})
     monkeypatch.setattr("backend.telegram_bot.token", lambda: "")
     monkeypatch.setattr("backend.telegram_bot.run_safely", lambda fn, *a, **k: fn(*a, **k))
     monkeypatch.setattr("backend.birla_forecast.api_key", lambda: "")  # never read a real OpenAI key

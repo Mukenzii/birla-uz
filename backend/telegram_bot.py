@@ -8,6 +8,7 @@ dimensions, logistics, FBS) and never break a sync. Scheduled reports and market
 live in telegram_reports. Every kind in KINDS can be switched off per user, in Settings
 or with /settings in the bot; "quiet" makes night messages silent and drops night hourly reports.
 """
+from .features import notification_enabled
 import html
 import json
 import logging
@@ -216,6 +217,7 @@ def quiet_at(prefs, at=None):
 
 def recipients(tenant, kind, delivery=False):
     """[(chat_id, quiet)] of the tenant's links that want this kind."""
+    if not notification_enabled(kind): return []
     assert kind in PREFS
     with db() as c:
         links = c.execute("SELECT * FROM telegram_links WHERE tenant_id=?", (tenant,)).fetchall()
@@ -561,6 +563,7 @@ def settings_markup(prefs):
     rows = []
     weekdays = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
     for k, _, label in KINDS:
+        if not notification_enabled(k): continue
         if k in REPORT_DEFAULTS:
             schedule = prefs["schedules"][k]
             days = "ежедневно" if len(schedule["days"]) == 7 else ", ".join(weekdays[d] for d in sorted(schedule["days"]))
@@ -713,7 +716,7 @@ def status(u=Depends(current)):
     first = chats[0] if chats else {"name": None, "linked_at": None, "prefs": {k: True for k in PREFS}, "quiet": True}
     return {"configured": bool(token()), "bot": bot_username(), "linked": bool(chats), "chats": chats,
             "chat": first["name"], "linked_at": first["linked_at"], "prefs": first["prefs"], "quiet": first["quiet"],
-            "kinds": [{"key": k, "group": g, "label": REPORT_LABELS.get(k, label.split(" · ")[0]) if k in REPORT_DEFAULTS else label} for k, g, label in KINDS],
+            "kinds": [{"key": k, "group": g, "label": REPORT_LABELS.get(k, label.split(" · ")[0]) if k in REPORT_DEFAULTS else label} for k, g, label in KINDS if notification_enabled(k)],
             "groups": [{"key": k, "label": label} for k, label in GROUPS], "quiet_label": QUIET_LABEL}
 
 

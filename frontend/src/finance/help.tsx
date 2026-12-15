@@ -3,7 +3,7 @@ import { t as translate } from "./i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Search } from "@/icons";
 import { Badge, Button, Card, Heading, Input } from "./ui/primitives";
-import { ROUTES, goTo, type Page } from "./routes";
+import { ROUTES, goTo, isPageEnabled, type Page } from "./routes";
 import { useSession } from "./session";
 import { version } from "../../package.json";
 import "./help.css";
@@ -144,7 +144,7 @@ export default function HelpPage() {
     const words = norm(q).split(/\s+/).filter(Boolean);
     return FAQ.map((f, i) => ({ ...f, i })).filter((f) => {
       const text = norm(`${f.group} ${f.q} ${f.a}`);
-      return words.every((w) => text.includes(w));
+      return (!f.page || isPageEnabled(f.page)) && words.every((w) => text.includes(w));
     });
   }, [q]);
   const groups = [...new Set(found.map((f) => f.group))];

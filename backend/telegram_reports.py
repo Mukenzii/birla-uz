@@ -335,7 +335,9 @@ def due(tenant, now):
     # Each chat has its own due time and delivery key. Changing one person's
     # schedule never sends the report to another chat or duplicates today's copy.
     cache = {}
+    from .features import notification_enabled
     for kind, build in builders.items():
+        if not notification_enabled(kind): continue
         # Respect reports already broadcast by the old global scheduler today.
         legacy_key = (f"daily:{d - timedelta(days=1)}" if kind == "daily" else
                       f"weekly:{d:%G-%V}" if kind == "weekly" and d.weekday() == 6 else f"{kind}:{d}")

@@ -1,0 +1,12 @@
+{
+  "advancedCalculator": false,
+  "advancedAbc": false,
+  "forecast": false,
+  "marketResearch": false,
+  "growth": false,
+  "businessPlanner": false,
+  "deadStock": false,
+  "claims": false,
+  "warehouse": false,
+  "team": false
+}

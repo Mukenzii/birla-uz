@@ -158,3 +158,10 @@ table.calc-sens tbody tr:hover { background: none; }
 }
 .calc-rows + .ui-text { margin-top: var(--space-16); }
 table.calc-sens th:first-child { text-align: left; padding-left: var(--space-4); }
+
+/* Simple calculator uses the same Field, Card and MetricCard contracts. */
+.calc-fee-settings { border-top: var(--stroke) solid var(--color-border); padding-top: var(--space-16); }
+.calc-fee-settings > summary { cursor: pointer; font-weight: var(--weight-medium); }
+.calc-fee-settings > .ui-text { margin-block: var(--space-16); }
+.mvp-section-nav { margin-bottom: var(--space-12); }
+.mvp-section-nav .ui-segments { max-width: 100%; overflow-x: auto; }

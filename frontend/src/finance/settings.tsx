@@ -1,3 +1,4 @@
+import { FEATURES } from "./features";
 import { NotificationControls, type TelegramChat, type NotificationPatch } from "./notification-controls";
 import { ThemePicker } from "./theme";
 import { formatMessage } from "./i18n";
@@ -21,7 +22,7 @@ export function readPrefs(): Prefs {
   try {
     const v = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
     return {
-      landing: ROUTES.some((r) => r.page === v.landing) ? v.landing : DEFAULT_PREFS.landing,
+      landing: ROUTES.some((r) => r.page === v.landing && r.nav) ? v.landing : DEFAULT_PREFS.landing,
       density: v.density === "compact" ? "compact" : "regular",
       motion: v.motion === "off" ? "off" : "on",
     };
@@ -126,7 +127,7 @@ export default function SettingsPage() {
           <Section title={translate("Безопасность и сеансы")}><SessionsList onLogout={() => session.logout()} /></Section>
         </>
       )}
-      <CompetitorDefault />
+      {FEATURES.marketResearch && <CompetitorDefault />}
       <InterfacePrefs />
     </div>
   );

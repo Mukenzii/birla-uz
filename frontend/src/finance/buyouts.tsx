@@ -192,7 +192,7 @@ export default function BuyoutsPage() {
       <Card as="section" className="page-heading">
         <div className="heading-row">
           <div>
-            <Heading level={1}>{translate("Выкупы и прибыль")}</Heading>
+            <Heading level={1}>{translate("Продажи и прибыль")}</Heading>
             <p>{translate("От заказов к реальному результату магазина")}</p>
           </div>
           <div className="buy-inline">

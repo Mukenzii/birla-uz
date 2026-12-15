@@ -14,7 +14,7 @@ from .analytics import period_range, summarize, market_report, stamp, today
 from .uzum import run_sync
 from .demo import sample
 from . import collector, public_market
-from . import birla_api
+from . import birla_api, features
 
 def uid():return str(uuid.uuid4())
 def log(c,u,action):c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",(u["tenant_id"],u["email"],action,stamp()))
@@ -42,7 +42,8 @@ async def lifespan(app):
         threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
         threading.Thread(target=birla_listings.worker,args=(stop,),daemon=True).start()
         threading.Thread(target=review_automation.worker,args=(stop,),daemon=True).start()
-        threading.Thread(target=birla_forecast.history_worker,args=(stop,),daemon=True).start()
+        if features.enabled("forecast"):
+            threading.Thread(target=birla_forecast.history_worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0" and os.getenv("BIRLA_TELEGRAM_REPORTS","1")!="0":
@@ -95,7 +96,10 @@ async def guards(request,call_next):
             allowed={o.strip() for o in os.getenv("BIRLA_ORIGIN",default).split(",") if o.strip()}
             if origin and origin not in allowed:return JSONResponse({"detail":"Origin rad etildi."},403)
             if request.headers.get("x-birla-request")!="1":return JSONResponse({"detail":"So‘rov tasdig‘i yo‘q."},403)
-    response=await call_next(request)
+    if features.disabled_api(request.url.path):
+        response=JSONResponse({"detail":"Этот раздел временно отключён."},404)
+    else:
+        response=await call_next(request)
     response.headers["X-Content-Type-Options"]="nosniff"
     response.headers["X-Frame-Options"]="DENY"
     response.headers["Referrer-Policy"]="same-origin"

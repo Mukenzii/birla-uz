@@ -87,7 +87,7 @@ import CompetitorsPage from "./competitors";
 import { SessionRoot, useSession, DataStatus, SyncBanner } from "./session";
 import PublicFinance from "./public-finance";
 
-import { ROUTES, pageFromLocation, pathFor, type Page } from "./routes";
+import { ROUTES, pageFromLocation, pathFor, isPageEnabled, navPage, SALES_PAGES, SETTINGS_PAGES, type Page } from "./routes";
 import OverviewPage from "./overview";
 import AnalyticsPage from "./analytics";
 import ABCPage from "./abc";
@@ -101,7 +101,9 @@ import StoresPage from "./stores";
 import TeamPage from "./team";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
-import CalculatorPage from "./calculator";
+import AdvancedCalculatorPage from "./calculator";
+import SimpleCalculator from "./simple-calculator";
+import { FEATURES } from "./features";
 import ReturnsPage from "./returns";
 import ForecastPage from "./forecast";
 import WarehousePage from "./warehouse";
@@ -384,8 +386,8 @@ function App() {
               {r.section && <div className="nav-section">{translate(r.section)}</div>}
               <MenuTooltip label={translate(r.title)} side="right" enabled={menuMode === "compact" && !mobile}>
                 <Button
-                  className={page === r.page ? "selected" : ""}
-                  aria-current={page === r.page ? "page" : undefined}
+                  className={navPage(page) === r.page ? "selected" : ""}
+                  aria-current={navPage(page) === r.page ? "page" : undefined}
                   aria-label={translate(r.title)}
                   onClick={() => navigate(r.page)}
                 >
@@ -459,7 +461,21 @@ function App() {
             <StoreSelect className="company header-island" value={shop} onChange={setShop} />
           </div>
         </header>
-        {page === "ui-kit" ? (
+        {isPageEnabled(page) && (SALES_PAGES.includes(page) || SETTINGS_PAGES.includes(page)) && (
+          <Card className="mvp-section-nav">
+            <Segments<Page> label={translate(SALES_PAGES.includes(page) ? "Продажи и прибыль" : "Настройки")}
+              value={page} onChange={navigate}
+              items={SALES_PAGES.includes(page)
+                ? [["buyouts", "Продажи и прибыль"], ["analytics", "Аналитика"], ["finance", "Финансы"], ["returns", "Возвраты"]]
+                : [["settings", "Аккаунт и Telegram"], ["stores", "Магазины и подключения"], ["help", "Помощь"]]} />
+          </Card>
+        )}
+        {!isPageEnabled(page) ? (
+          <Card className="ui-page"><Heading level={1}>{translate("Раздел временно отключён")}</Heading>
+            <p>{translate("Эта функция сохранена для следующего этапа. Ваши данные не удалены.")}</p>
+            <Button variant="primary" onClick={() => navigate("overview")}>{translate("Открыть обзор")}</Button>
+          </Card>
+        ) : page === "ui-kit" ? (
           <UICatalog />
         ) : page === "competitors" ? (
           <CompetitorsPage />
@@ -478,7 +494,7 @@ function App() {
         ) : page === "reviews" ? (
           <ReviewsPage />
         ) : page === "calculator" ? (
-          <CalculatorPage />
+          FEATURES.advancedCalculator ? <AdvancedCalculatorPage /> : <SimpleCalculator />
         ) : page === "forecast" ? (
           <ForecastPage />
         ) : page === "returns" ? (
@@ -540,7 +556,7 @@ function App() {
                 <StoreSelect value={shop} onChange={setShop} />
                 <span className="toolbar-note">{translate("История операций за выбранный период")}</span>
             </Card>
-            <Card as="section" className="forecast" id="forecast">
+            {FEATURES.forecast && <><Card as="section" className="forecast" id="forecast">
               <div className="section-heading">
                 <div>
                   <Heading level={2}>{translate("Прогноз денег")}</Heading>
@@ -805,6 +821,7 @@ function App() {
                 ))}
               </Card>
             </div>
+            </>}
             <Card as="section" className="transactions" id="transactions">
               <Segments<"sales" | "expenses">
                 tabs

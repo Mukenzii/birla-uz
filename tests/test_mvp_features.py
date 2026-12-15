@@ -1,0 +1,51 @@
+import json
+from pathlib import Path
+import pytest
+from backend import features
+from conftest import register
+
+@pytest.fixture
+def mvp(monkeypatch):
+    config = json.loads((Path(__file__).resolve().parents[1] / "config/features.json").read_text())
+    monkeypatch.setattr(features, "FEATURES", config)
+
+def test_deferred_endpoints_are_disabled_but_preserved(client, mvp):
+    for path in ("/api/birla/forecast", "/api/birla/market/categories", "/api/birla/competitors", "/api/market", "/api/birla/growth/own/audit",
+                 "/api/birla/tools/dead-stock", "/api/birla/tools/losses", "/api/birla/ops/warehouse", "/api/birla/account/team"):
+        response = client.get(path)
+        assert response.status_code == 404, path
+        assert "отключён" in response.json()["detail"]
+        assert response.headers["Cache-Control"] == "no-store"
+    features.FEATURES["forecast"] = True
+    assert client.get("/api/birla/forecast").status_code == 401
+
+def test_core_and_retained_endpoints_remain_available(client, mvp):
+    register(client, "mvp@example.test")
+    for path in ("/api/birla/catalog/products", "/api/birla/ops/fbs", "/api/birla/ops/returns",
+                 "/api/birla/ops/actions", "/api/birla/growth/own/supply", "/api/birla/growth/cost-history",
+                 "/api/birla/growth/entries/supply", "/api/birla/account"):
+        assert client.get(path).status_code == 200, path
+    supply = client.post("/api/birla/growth/entries", json={"kind":"supply", "title":"Retained purchase plan"})
+    assert supply.status_code == 200
+    assert client.delete("/api/birla/growth/entries/" + supply.json()["id"]).status_code == 200
+
+def test_deferred_workspace_records_cannot_be_changed_until_restored(client, mvp):
+    register(client, "planner@example.test")
+    payload = {"kind":"campaign", "title":"Saved campaign"}
+    assert client.post("/api/birla/growth/entries", json=payload).status_code == 404
+    features.FEATURES["businessPlanner"] = True
+    identity = client.post("/api/birla/growth/entries", json=payload).json()["id"]
+    features.FEATURES["businessPlanner"] = False
+    assert client.get("/api/birla/growth/entries/campaign").status_code == 404
+    assert client.put("/api/birla/growth/entries/" + identity, json=payload).status_code == 404
+    assert client.delete("/api/birla/growth/entries/" + identity).status_code == 404
+    features.FEATURES["businessPlanner"] = True
+    assert client.get("/api/birla/growth/entries/campaign").json()["rows"][0]["title"] == "Saved campaign"
+
+def test_essential_notifications_stay_on_and_market_reports_pause(mvp):
+    for kind in ("review_replies", "daily", "plan", "evening", "fbs", "stock", "sync"):
+        assert features.notification_enabled(kind)
+    assert not features.notification_enabled("hits")
+    assert not features.notification_enabled("rivals")
+    features.FEATURES["marketResearch"] = True
+    assert features.notification_enabled("hits")

@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from typing import Literal
 
+from .features import require_workspace
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, model_validator
 
@@ -275,12 +276,14 @@ def entries(tenant,kind):
 
 @router.get('/entries/{kind}')
 def list_entries(kind: Kind,u=Depends(current)):
+    require_workspace(kind)
     return {'rows':entries(u['tenant_id'],kind)}
 
 
 @router.post('/entries')
 def create_entry(a:Entry,u=Depends(current)):
     permit(u)
+    require_workspace(a.kind)
     identity=str(uuid.uuid4())
     payload=a.model_dump(mode='json')
     if a.kind=='comparison':
@@ -296,6 +299,7 @@ def create_entry(a:Entry,u=Depends(current)):
 @router.put('/entries/{identity}')
 def update_entry(identity:str,a:Entry,u=Depends(current)):
     permit(u)
+    require_workspace(a.kind)
     with db() as c:
         old=c.execute('SELECT payload FROM birla_workspace WHERE tenant_id=? AND id=? AND kind=?',(u['tenant_id'],identity,a.kind)).fetchone()
         if not old: raise HTTPException(404,'Запись не найдена.')
@@ -313,6 +317,8 @@ def update_entry(identity:str,a:Entry,u=Depends(current)):
 def delete_entry(identity:str,u=Depends(current)):
     permit(u)
     with db() as c:
+        row=c.execute('SELECT kind FROM birla_workspace WHERE tenant_id=? AND id=?',(u['tenant_id'],identity)).fetchone()
+        if row: require_workspace(row['kind'])
         if not c.execute('DELETE FROM birla_workspace WHERE tenant_id=? AND id=?',(u['tenant_id'],identity)).rowcount: raise HTTPException(404,'Запись не найдена.')
         audit(c,u,'growth.entry.deleted')
     return {'ok':True}

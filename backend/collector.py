@@ -698,7 +698,8 @@ class Collector:
     def _step(self, index_at: float) -> str:
         fetcher = self._fetcher()
         with db() as c:
-            manual = get_flag(c, "mode") == "manual"
+            from .features import enabled
+            manual = get_flag(c, "mode") == "manual" or not enabled("marketResearch")
         if not manual and now() - index_at > INDEX_REVISIT:
             with db() as c:
                 discover_index(fetcher, c)
