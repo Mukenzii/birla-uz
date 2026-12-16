@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — 2026-12-16
+
+- Replaced manual announcements and built-in posts with a read-only Uzum News feed. Only explicitly configured news reviewers can see unpublished articles, compare source text, edit translations, approve, dismiss or withdraw. Workspace ownership no longer grants editorial access.
+- Added six-hour checks of public seller news, the seller agreement and two personal data policies. The first scan records policy baselines and queues the newest announcement. The scheduler persists source changes and retries failures. Monitoring covers the public carousel and policy text, excluding private notices and linked files.
+- Added automatic English, Russian and Latin-script Uzbek drafts using Birla’s configured OpenAI model. The scheduler requires Chrome or Playwright Chromium for the news carousel. No auto-publication or Telegram broadcasts.
+- Verified all four live sources, one real unpublished trilingual draft and repeat checks without duplicates. Approval, withdrawal and dismissal were exercised only in an isolated browser database. The production build, UI audit, 70 frontend and 18 targeted backend tests passed.
+
 ## 0.8.0 — 2026-12-16
 
 - Added Uzum News at /uzum-news, first under Uzum Market. The page includes dated summaries of the December seller agreement and the October commission and FBO changes, with links to the official sources.

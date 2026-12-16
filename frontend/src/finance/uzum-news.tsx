@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Pencil, Plus } from "@/icons";
+import { ExternalLink, Pencil } from "@/icons";
 import { api } from "./api";
-import { t, useLanguage, type Language } from "./i18n";
+import { formatMessage, t, useLanguage, type Language } from "./i18n";
 import { dateFormatter } from "./locale";
 import { useSession } from "./session";
 import {
@@ -11,9 +11,9 @@ import {
   Card,
   Heading,
   Text,
-  Field,
   TextareaField,
 } from "./ui/primitives";
+import { Disclosure } from "./ui/disclosure";
 import { Modal } from "./ui/dialog";
 import { Segments } from "./ui/segments";
 import "./uzum-news.css";
@@ -36,54 +36,77 @@ type Item = {
   date: string;
   topic: (typeof topics)[number][0];
   source: string;
-  content: Partial<Record<Language, Copy>>;
+  content: Record<Language, Copy>;
   published: boolean;
-  editable: boolean;
-  scope: "workspace" | "platform";
   revision: number;
 };
-type Feed = { items: Item[]; owner: boolean; admin: boolean };
-const empty: Feed = { items: [], owner: false, admin: false };
+type Feed = {
+  items: Item[];
+  reviewer: boolean;
+  sources?: { source: string; checked: string | null; failed: number }[];
+  pending?: number;
+  retrying?: number;
+};
+type Action = "save" | "publish" | "withdraw" | "dismiss";
+const empty: Feed = { items: [], reviewer: false };
+const names: Record<string, string> = {
+  "https://seller.uzum.uz/#news": "Новости продавцов",
+  "https://seller.uzum.uz/seller/agreement/": "Оферта для продавцов",
+  "https://legal.uzum.uz/privacy-policy.html": "Политика конфиденциальности",
+  "https://legal.uzum.uz/personal-data-processing-policy.html":
+    "Обработка персональных данных",
+};
 
-function official(lang: Language): Item[] {
-  const base = {
-    scope: "platform",
-    published: true,
-    editable: false,
-    revision: 0,
-  } as const;
-  return [
-    {
-      ...base,
-      id: "agreement-2026-12-16",
-      date: "2026-12-16",
-      topic: "rules",
-      source: "https://seller.uzum.uz/seller/agreement/",
-      content: {
-        [lang]: {
-          title: t("Оферта для продавцов от 16 декабря"),
-          body: t(
-            "Uzum опубликовал редакцию договора от 16 декабря 2026 года. В разделе 12 описано, как площадка сообщает об изменениях. Проверяйте уведомления в кабинете продавца и на почте, указанной при регистрации.",
-          ),
-        },
-      },
-    },
-    {
-      ...base,
-      id: "fees-201",
-      date: "2026-09-23",
-      topic: "fees",
-      source: "https://seller.uzum.uz/news/201",
-      content: {
-        [lang]: {
-          title: t("Комиссии по категориям и приёмка FBO"),
-          body: t(
-            "С 14 октября 2026 года Uzum изменил комиссии в отдельных категориях для FBO, FBS и DBS. С 19 октября обновились условия приёмки FBO, включая перенос поставок и штрафы за опоздание. Сверьте ставку для своей категории и сроки отгрузки.",
-          ),
-        },
-      },
-    },
-  ];
+function Monitor({ feed }: { feed: Feed }) {
+  const issues = feed.sources?.some((s) => s.failed);
+  return (
+    <>
+      <Disclosure
+        label={t(
+          issues
+            ? "Ошибка проверки источника. Повторим автоматически."
+            : "Проверка источников каждые 6 часов",
+        )}
+      >
+        <div className="ui-page">
+          {feed.sources?.map((s) => (
+            <div className="news-line" key={s.source}>
+              <ActionLink
+                href={s.source}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t(names[s.source] ?? s.source)}{" "}
+                <ExternalLink aria-hidden="true" />
+              </ActionLink>
+              {s.failed ? (
+                <Badge tone="warning">{t("Повторная проверка")}</Badge>
+              ) : s.checked ? (
+                <Text size="label" tone="muted">
+                  {dateFormatter({
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }).format(new Date(s.checked))}
+                </Text>
+              ) : (
+                <Text>{t("Ожидает проверки")}</Text>
+              )}
+            </div>
+          ))}
+          {!feed.sources?.length && <Text>{t("Ожидает проверки")}</Text>}
+        </div>
+      </Disclosure>
+      {!!feed.pending && (
+        <Text role="status">
+          {feed.retrying
+            ? t("Не удалось подготовить все переводы. Повторим автоматически.")
+            : t("Готовим переводы…")}
+        </Text>
+      )}
+    </>
+  );
 }
 
 export default function UzumNewsPage() {
@@ -91,150 +114,146 @@ export default function UzumNewsPage() {
   const { mode } = useSession();
   const [feed, setFeed] = useState(empty);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [reload, setReload] = useState(0);
-  const [drafts, setDrafts] = useState(false);
+  const [view, setView] = useState<"review" | "published">("review");
   const [editor, setEditor] = useState<Item | null>(null);
   useEffect(() => {
+    if (mode !== "live") {
+      setFeed(empty);
+      setLoaded(true);
+      setEditor(null);
+      return;
+    }
+    if (editor) return;
     let active = true;
-    if (mode === "live")
+    const load = () =>
       api<Feed>(path)
         .then((data) => {
           if (active) {
             setFeed(data);
+            if (!data.reviewer) setEditor(null);
             setFailed(false);
+            setLoaded(true);
           }
         })
         .catch(() => {
-          if (active) setFailed(true);
+          if (active) {
+            setFailed(true);
+            setFeed(empty);
+            setEditor(null);
+          }
         });
+    load();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load();
+    }, 60000);
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [mode, reload]);
-  const items = [...feed.items, ...official(lang)]
-    .filter((item) => item.published !== drafts)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const canWrite = feed.owner || feed.admin;
+  }, [mode, reload, editor]);
+  const reviewing = feed.reviewer && view === "review";
+  const items = feed.items.filter((item) => item.published !== reviewing);
   return (
     <div className="ui-page news-page">
       <Card className="page-heading">
-        <div className="heading-row">
-          <div>
-            <Heading level={1}>{t("Новости Uzum")}</Heading>
-            <Text tone="muted" size="label">
-              {t("Изменения правил, комиссий и условий работы для продавцов")}
-            </Text>
-          </div>
-          {canWrite && (
-            <Button
-              variant="primary"
-              onClick={() =>
-                setEditor({
-                  id: "",
-                  scope: feed.owner ? "workspace" : "platform",
-                  topic: "rules",
-                  date: "",
-                  published: false,
-                  editable: true,
-                  source: "",
-                  content: {},
-                  revision: 0,
-                })
-              }
-            >
-              <Plus />
-              {t("Написать новость")}
-            </Button>
-          )}
+        <div>
+          <Heading level={1}>{t("Новости Uzum")}</Heading>
+          <Text tone="muted" size="label">
+            {t("Изменения правил, комиссий и условий работы для продавцов")}
+          </Text>
         </div>
-        {canWrite && (
-          <Segments
-            label={t("Статус новости")}
-            value={drafts ? "drafts" : "published"}
-            onChange={(v) => setDrafts(v === "drafts")}
-            items={[
-              ["published", "Опубликованные"],
-              ["drafts", "Черновики"],
-            ]}
-          />
+        {feed.reviewer && (
+          <>
+            <Segments<"review" | "published">
+              label={t("Статус новости")}
+              value={view}
+              onChange={setView}
+              items={[
+                [
+                  "review",
+                  formatMessage(
+                    "На проверке · {0}",
+                    feed.items.filter((i) => !i.published).length,
+                  ),
+                ],
+                ["published", "Опубликованные"],
+              ]}
+            />
+            <Monitor feed={feed} />
+          </>
         )}
       </Card>
-      {failed && (
+      {failed ? (
         <Card className="news-line">
-          <Text role="alert">
-            {t("Не удалось загрузить дополнительные новости.")}
-          </Text>
+          <Text role="alert">{t("Не удалось загрузить новости.")}</Text>
           <Button variant="outline" onClick={() => setReload((x) => x + 1)}>
             {t("Повторить")}
           </Button>
         </Card>
-      )}
-      {!items.length && (
-        <Card>
-          <Text tone="muted">{t("Черновиков пока нет.")}</Text>
-        </Card>
-      )}
-      {items.map((item) => {
-        const original = Object.keys(item.content)[0] as Language;
-        const chosen = item.content[lang] ? lang : original;
-        const copy = item.content[chosen]!;
-        return (
-          <Card as="article" key={item.id} className="ui-page">
-            <div className="news-line">
-              <Badge tone="info">
-                {t(topics.find(([key]) => key === item.topic)![1])}
-              </Badge>
-              <Text as="span" size="label" tone="muted">
-                <time dateTime={item.date}>
-                  {dateFormatter({
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "UTC",
-                  }).format(new Date(item.date))}
-                </time>
-              </Text>
-              {item.scope === "workspace" && <Badge>{t("Для команды")}</Badge>}
-              {chosen !== lang && <Badge>{chosen.toUpperCase()}</Badge>}
-            </div>
-            <Heading lang={chosen}>{copy.title}</Heading>
-            <Text className="news-copy" lang={chosen}>
-              {copy.body}
-            </Text>
-            <div className="news-line">
-              <ActionLink
-                href={item.source}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("Источник на Uzum")}
-                <ExternalLink aria-hidden="true" />
-              </ActionLink>
-              {item.editable && (
-                <Button
-                  size="sm"
-                  variant="text"
-                  onClick={() => setEditor(item)}
-                >
-                  <Pencil />
-                  {t("Редактировать")}
-                </Button>
+      ) : (
+        loaded &&
+        !items.length && (
+          <Card>
+            <Text tone="muted">
+              {t(
+                reviewing
+                  ? "Нет новостей для проверки."
+                  : "Пока нет опубликованных новостей.",
               )}
-            </div>
+            </Text>
           </Card>
-        );
-      })}
-      {editor && (
+        )
+      )}
+      {items.map((item) => (
+        <Card as="article" key={item.id} className="ui-page">
+          <div className="news-line">
+            <Badge tone="info">
+              {t(topics.find(([key]) => key === item.topic)![1])}
+            </Badge>
+            <Text as="span" size="label" tone="muted">
+              <time dateTime={item.date}>
+                {dateFormatter({
+                  day: "numeric",
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "UTC",
+                }).format(new Date(item.date))}
+              </time>
+            </Text>
+            {reviewing && <Badge>{t("Черновик ИИ")}</Badge>}
+          </div>
+          <Heading lang={lang}>{item.content[lang].title}</Heading>
+          <Text className="news-copy" lang={lang}>
+            {item.content[lang].body}
+          </Text>
+          <div className="news-line">
+            <Source item={item} />
+            {feed.reviewer && (
+              <Button
+                size="sm"
+                variant={reviewing ? "primary" : "outline"}
+                onClick={() => setEditor(item)}
+              >
+                {reviewing && <Pencil />}
+                {t(reviewing ? "Проверить переводы" : "Вернуть в черновики")}
+              </Button>
+            )}
+          </div>
+        </Card>
+      ))}
+      {editor && feed.reviewer && (
         <NewsEditor
           item={editor}
-          feed={feed}
           close={() => setEditor(null)}
-          save={(saved) => {
+          saved={(action) => {
+            setView(action === "publish" ? "published" : "review");
             setFeed((old) => ({
               ...old,
-              items: [saved, ...old.items.filter((i) => i.id !== saved.id)],
+              items: old.items.filter((i) => i.id !== editor.id),
             }));
-            setDrafts(!saved.published);
+            setLoaded(false);
             setEditor(null);
           }}
         />
@@ -243,69 +262,68 @@ export default function UzumNewsPage() {
   );
 }
 
+function Source({ item }: { item: Item }) {
+  return (
+    <ActionLink href={item.source} target="_blank" rel="noopener noreferrer">
+      {t("Источник на Uzum")} <ExternalLink aria-hidden="true" />
+    </ActionLink>
+  );
+}
+
 function NewsEditor({
   item,
-  feed,
   close,
-  save,
+  saved,
 }: {
   item: Item;
-  feed: Feed;
   close: () => void;
-  save: (item: Item) => void;
+  saved: (action: Action) => void;
 }) {
   const lang = useLanguage();
-  const [writing, setWriting] = useState<Language>(
-    item.content[lang] || !item.id
-      ? lang
-      : (Object.keys(item.content)[0] as Language),
-  );
+  const [writing, setWriting] = useState<Language>(lang);
   const [content, setContent] = useState(item.content);
   const [topic, setTopic] = useState(item.topic);
-  const [source, setSource] = useState(item.source);
-  const [scope, setScope] = useState(item.scope);
   const [saving, setSaving] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
-  const copy = content[writing] ?? { title: "", body: "" };
+  const [evidence, setEvidence] = useState<{
+    before: string;
+    after: string;
+  } | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const copy = content[writing];
+  useEffect(() => {
+    if (!item.published)
+      api<{ before: string; after: string }>(path + "/" + item.id + "/evidence")
+        .then(setEvidence)
+        .catch(() => setUnavailable(true));
+  }, [item]);
   function change(next: Partial<Copy>) {
     setContent({ ...content, [writing]: { ...copy, ...next } });
     setError("");
   }
-  async function submit(published: boolean) {
-    const versions = Object.entries(content).filter(
-      ([, v]) => v.title.trim() || v.body.trim(),
+  async function submit(action: Action) {
+    const editing = action === "publish" || action === "save";
+    const invalid = languages.find(
+      ([key]) => !content[key].title.trim() || !content[key].body.trim(),
     );
-    const incomplete = versions.find(
-      ([, v]) => !v.title.trim() || !v.body.trim(),
-    );
-    if (incomplete || !versions.length) {
-      if (incomplete) setWriting(incomplete[0] as Language);
+    if (editing && invalid) {
+      setWriting(invalid[0]);
       setError(t("Заполните заголовок и текст новости."));
-      return;
-    }
-    if (
-      !/^https:\/\/(?:[a-z0-9-]+\.)*uzum\.uz(?:\/[^\s\\]*)?$/.test(
-        source.trim(),
-      )
-    ) {
-      setError(t("Укажите ссылку на сайт Uzum, начинающуюся с https://"));
       return;
     }
     setSaving(true);
     try {
-      save(
-        await api<Item>(item.id ? path + "/" + item.id : path, {
-          method: item.id ? "PUT" : "POST",
-          body: {
-            topic,
-            source: source.trim(),
-            scope,
-            content: Object.fromEntries(versions),
-            published,
-            revision: item.revision,
-          },
-        }),
-      );
+      await api(path + "/" + item.id, {
+        method: "PUT",
+        body: {
+          topic,
+          content: editing ? content : item.content,
+          action,
+          revision: item.revision,
+        },
+      });
+      saved(action);
     } catch (e) {
       setError((e as Error).message);
       setSaving(false);
@@ -314,92 +332,139 @@ function NewsEditor({
   return (
     <Modal
       open
-      title={t(item.id ? "Редактировать новость" : "Написать новость")}
+      title={t(item.published ? "Вернуть в черновики" : "Проверить переводы")}
       onClose={() => {
         if (!saving) close();
       }}
     >
       <div className="ui-page news-editor">
-        {feed.admin && feed.owner && !item.id && (
-          <Segments<Item["scope"]>
-            label={t("Аудитория")}
-            value={scope}
-            onChange={setScope}
-            items={[
-              ["workspace", "Для команды"],
-              ["platform", "Для всех пользователей"],
-            ]}
-          />
+        <Source item={item} />
+        {item.published ? (
+          <>
+            <Heading>{item.content[lang].title}</Heading>
+            <Text>
+              {t("Новость исчезнет у читателей и вернётся на проверку.")}
+            </Text>
+            <Button
+              variant="danger"
+              disabled={saving}
+              onClick={() => submit("withdraw")}
+            >
+              {t("Вернуть в черновики")}
+            </Button>
+          </>
+        ) : confirm ? (
+          <>
+            <Text>{t("Убрать черновик из очереди без публикации?")}</Text>
+            <div className="news-line">
+              <Button
+                variant="danger"
+                disabled={saving}
+                onClick={() => submit("dismiss")}
+              >
+                {t("Отклонить черновик")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={saving}
+                onClick={() => setConfirm(false)}
+              >
+                {t("Отмена")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {evidence && (
+              <Disclosure
+                label={t(
+                  evidence.before
+                    ? "Сравнить версии источника"
+                    : "Прочитать оригинал",
+                )}
+              >
+                {evidence.before && (
+                  <>
+                    <Heading level={3}>{t("Было")}</Heading>
+                    <Text className="news-copy" lang="ru">
+                      {evidence.before}
+                    </Text>
+                    <Heading level={3}>{t("Стало")}</Heading>
+                  </>
+                )}
+                <Text className="news-copy" lang="ru">
+                  {evidence.after || t("Текст удалён.")}
+                </Text>
+              </Disclosure>
+            )}
+            {unavailable && (
+              <Text role="alert">
+                {t("Откройте оригинал по ссылке на Uzum.")}
+              </Text>
+            )}
+            <Segments<Item["topic"]>
+              label={t("Тема новости")}
+              items={topics}
+              value={topic}
+              onChange={setTopic}
+            />
+            <Segments<Language>
+              label={t("Язык новости")}
+              items={languages}
+              value={writing}
+              onChange={setWriting}
+            />
+            <TextareaField
+              rows={3}
+              label={t("Заголовок новости")}
+              lang={writing}
+              maxLength={160}
+              value={copy.title}
+              onChange={(e) => change({ title: e.target.value })}
+            />
+            <TextareaField
+              label={t("Текст новости")}
+              lang={writing}
+              rows={8}
+              maxLength={8000}
+              value={copy.body}
+              onChange={(e) => change({ body: e.target.value })}
+            />
+            <Text size="label" tone="muted">
+              {t(
+                "Проверьте все три версии. После публикации новость увидят все пользователи Birla.",
+              )}
+            </Text>
+            <div className="news-line">
+              <Button
+                variant="primary"
+                disabled={saving}
+                onClick={() => submit("publish")}
+              >
+                {t("Одобрить и опубликовать")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={saving}
+                onClick={() => submit("save")}
+              >
+                {t("Сохранить черновик")}
+              </Button>
+              <Button
+                variant="text"
+                disabled={saving}
+                onClick={() => setConfirm(true)}
+              >
+                {t("Отклонить")}
+              </Button>
+            </div>
+          </>
         )}
-        <Text tone="muted" size="label">
-          {t(
-            scope === "workspace"
-              ? "После публикации новость увидит только ваша команда."
-              : "После публикации новость увидят все пользователи Birla.",
-          )}
-        </Text>
-        <Segments<Item["topic"]>
-          label={t("Тема новости")}
-          items={topics}
-          value={topic}
-          onChange={setTopic}
-        />
-        <Field
-          label={t("Ссылка на источник Uzum")}
-          type="url"
-          maxLength={1500}
-          value={source}
-          placeholder="https://seller.uzum.uz/…"
-          onChange={(e) => {
-            setSource(e.target.value);
-            setError("");
-          }}
-        />
-        <Segments<Language>
-          label={t("Язык новости")}
-          items={languages}
-          value={writing}
-          onChange={setWriting}
-        />
-        <Field
-          label={t("Заголовок новости")}
-          lang={writing}
-          maxLength={160}
-          value={copy.title}
-          onChange={(e) => change({ title: e.target.value })}
-        />
-        <TextareaField
-          label={t("Текст новости")}
-          lang={writing}
-          rows={6}
-          maxLength={8000}
-          value={copy.body}
-          onChange={(e) => change({ body: e.target.value })}
-          hint={t(
-            "Можно добавить переводы. Если перевода нет, читатель увидит оригинал.",
-          )}
-        />
         {error && (
           <Text role="alert" className="form-error">
             {error}
           </Text>
         )}
-        <div className="news-line">
-          <Button
-            variant="primary"
-            disabled={saving}
-            onClick={() => submit(true)}
-          >
-            {t(item.published ? "Обновить публикацию" : "Опубликовать")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={saving}
-            onClick={() => submit(false)}
-          >
-            {t(item.published ? "Вернуть в черновики" : "Сохранить черновик")}
-          </Button>
-        </div>
       </div>
     </Modal>
   );

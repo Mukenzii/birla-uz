@@ -58,6 +58,14 @@ CREATE TABLE IF NOT EXISTS uzum_news(
  topic TEXT NOT NULL, source TEXT NOT NULL, content TEXT NOT NULL,
  published_at TEXT, updated_at TEXT NOT NULL, revision INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS news_scope ON uzum_news(tenant_id,published_at);
+CREATE TABLE IF NOT EXISTS news_watch(
+ source TEXT PRIMARY KEY, snapshot TEXT NOT NULL DEFAULT '', checked TEXT,
+ failed INTEGER NOT NULL DEFAULT 0, due REAL NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS news_changes(
+ id TEXT PRIMARY KEY, source TEXT NOT NULL, evidence TEXT NOT NULL,
+ detected TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', due REAL NOT NULL DEFAULT 0,
+ attempts INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS news_pending ON news_changes(state,due);
 CREATE TABLE IF NOT EXISTS attempts(ip TEXT,at REAL);
 CREATE TABLE IF NOT EXISTS marketplace_connections(tenant_id TEXT NOT NULL REFERENCES tenants(id),market TEXT NOT NULL,id TEXT NOT NULL UNIQUE,name TEXT NOT NULL,secret TEXT NOT NULL,PRIMARY KEY(tenant_id,market));
 CREATE TABLE IF NOT EXISTS uzum_listing_progress(tenant_id TEXT NOT NULL,draft_id TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(tenant_id,draft_id));
