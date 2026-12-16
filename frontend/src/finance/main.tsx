@@ -102,7 +102,6 @@ import ReviewsPage from "./reviews";
 import ProductsPage from "./products";
 import ProductCreatePage from "./product-create";
 import StoresPage from "./stores";
-import UzumNewsPage from "./uzum-news";
 import MarketplacesPage from "./marketplaces";
 import TeamPage from "./team";
 import SettingsPage from "./settings";
@@ -125,7 +124,6 @@ const pageTitles: Record<Page, string> = Object.fromEntries(
 ) as Record<Page, string>;
 const NAV_ICONS: Record<Page, typeof Wallet> = {
   marketplaces: Store,
-  "uzum-news": FileText,
   research: Search,
   growth: TrendingUp,
   supply: ShoppingCart,
@@ -466,7 +464,7 @@ function App() {
           <div className="account">
             <LanguageSelect />
             <Notifications />
-            {page !== "marketplaces" && page !== "uzum-news" && !needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
+            {page !== "marketplaces" && !needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
         <React.Suspense fallback={<PageSkeleton page={page} />}>
@@ -486,8 +484,6 @@ function App() {
           </Card>
         ) : isReport(page) && showStoreStart(page, session) ? (
           <StoreStart page={page} title={pageTitles[page]} icon={NAV_ICONS[page]} />
-        ) : page === "uzum-news" ? (
-          <UzumNewsPage />
         ) : page === "marketplaces" ? (
           <MarketplacesPage />
         ) : page === "ui-kit" ? (

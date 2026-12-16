@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1 — 2026-12-17
+
+- Removed Uzum News from the sidebar and router in all three languages. Old page links now fall back to Overview. Market Research opens the existing Uzum Market section.
+- Disabled the news feed and background checks without deleting stored articles. The marketplace reporting fixes from 0.10.0 remain in place.
+
 ## 0.10.0 — 2026-12-16
 
 - Uzum News is a read-only seller feed. The six-hour monitor automatically publishes new articles in English, Russian and Latin-script Uzbek together after validation. The reviewer allowlist, editing API and approval interface have been removed. Previously unpublished material remains hidden. Summaries link to Uzum and can contain errors.

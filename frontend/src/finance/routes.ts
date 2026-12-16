@@ -1,7 +1,6 @@
 import { FEATURES } from "./features";
 // Birla pages and their real addresses. The sidebar, titles and history routing read from here.
 export type Page =
-  | "uzum-news"
   | "research"
   | "growth"
   | "supply"
@@ -54,8 +53,7 @@ const ALL_ROUTES: Route[] = [
   { page: "returns", path: "/returns", title: "Возвраты", nav: true },
   { page: "losses", path: "/losses", title: "Потери и компенсации", nav: true },
   { page: "warehouse", path: "/warehouse", title: "ВГХ и хранение", nav: true },
-  { page: "uzum-news", path: "/uzum-news", title: "Новости Uzum", nav: true, section: "Рынок Uzum" },
-  { page: "research", path: "/research", title: "Исследование рынка", nav: true },
+  { page: "research", path: "/research", title: "Исследование рынка", nav: true, section: "Рынок Uzum" },
   { page: "market", path: "/market", title: "Категории", nav: true },
   { page: "market-shops", path: "/market/shops", title: "Магазины рынка", nav: true },
   { page: "competitors", path: "/competitors", title: "Конкуренты", nav: true },

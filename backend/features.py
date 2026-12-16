@@ -35,6 +35,7 @@ def disabled_api(path):
     if path in ("/api/birla/competitors", "/api/birla/competitors/mine", "/api/birla/competitors/own", "/api/market", "/api/watch") and not enabled("marketResearch"):
         return "marketResearch"
     prefixes = {
+        "/api/birla/uzum-news": "uzumNews",
         "/api/birla/forecast": "forecast",
         "/api/birla/market": "marketResearch",
         "/api/birla/growth/research": "marketResearch",

@@ -10,7 +10,7 @@ def mvp(monkeypatch):
     monkeypatch.setattr(features, "FEATURES", config)
 
 def test_deferred_endpoints_are_disabled_but_preserved(client, mvp):
-    for path in ("/api/birla/growth/own/audit",
+    for path in ("/api/birla/uzum-news", "/api/birla/growth/own/audit",
                  "/api/birla/tools/dead-stock", "/api/birla/tools/losses", "/api/birla/ops/warehouse"):
         response = client.get(path)
         assert response.status_code == 404, path

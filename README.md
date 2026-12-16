@@ -186,10 +186,4 @@ Tests cover the public-state parser (malicious input, size/complexity limits), s
 
 Keep this separate from FalaqSync's service, database, domains and environment. BIRLA_ENV=production requires BIRLA_ENCRYPTION_KEY (Fernet). Persist/back up both the database and encryption key privately. Losing the key prevents decrypting connections. Set BIRLA_ORIGIN to the exact HTTPS origin. Run one worker only until the scheduler is moved to a durable worker. Expose through an HTTPS proxy; do not expose the development port publicly. See the limits above before a multi-business public launch.
 
-### Uzum News
-
-The scheduler checks the [seller news carousel](https://seller.uzum.uz/#news), [seller agreement](https://seller.uzum.uz/seller/agreement/), [privacy policy](https://legal.uzum.uz/privacy-policy.html) and [personal data policy](https://legal.uzum.uz/personal-data-processing-policy.html) every six hours. Public news is rendered in an isolated browser without any seller login. Install the Python requirements and Google Chrome or run `.venv/bin/python -m playwright install chromium` under the backend account. Run the backend as a non-root user. Set `BIRLA_NEWS=0` or disable the scheduler to stop checks and generation.
-
-The first successful scan stores policy baselines and queues only the newest news item. Subsequent scans check the visible carousel for new and revised cards and re-read the three leading announcements. Older announcements outside that carousel, linked documents and seller-only notices are outside coverage. The monitor compares the main text of each policy, ignoring formatting. Failed checks leave the last successful baseline in place. Failed article generation retries automatically with backoff starting at 15 minutes.
-
-Birla sends public news text or changed policy passages to the configured OpenAI model using the existing server key. The monitor checks all three language versions and numeric consistency before publishing them together to the signed-in seller feed. Every article links to the official source. There are no editorial roles, manual publishing actions or Telegram broadcasts. Automated summaries may contain errors, so consult the source for the exact terms.
+The Uzum News page has been removed. The disabled `uzumNews` feature keeps the feed and monitor inactive while retaining existing articles in storage.

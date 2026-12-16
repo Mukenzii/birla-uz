@@ -3,6 +3,7 @@
   "advancedAbc": false,
   "forecast": true,
   "marketResearch": true,
+  "uzumNews": false,
   "growth": false,
   "businessPlanner": true,
   "deadStock": false,

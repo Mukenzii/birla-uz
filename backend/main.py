@@ -39,7 +39,7 @@ async def lifespan(app):
         c.execute("UPDATE connections SET state='error',next_run=0 WHERE state='running'")
     stop=threading.Event()
     if os.getenv("BIRLA_SCHEDULER","1")=="1":
-        if os.getenv('BIRLA_NEWS', '1') == '1':
+        if features.enabled("uzumNews") and os.getenv("BIRLA_NEWS", "1") == "1":
             threading.Thread(target=news_monitor.worker, args=(stop,), daemon=True).start()
         threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
         threading.Thread(target=birla_marketplaces.worker,args=(stop,),daemon=True).start()
