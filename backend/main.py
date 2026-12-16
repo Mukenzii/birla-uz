@@ -84,6 +84,8 @@ app.include_router(listing_translation.router)
 app.include_router(birla_market.router)
 from . import telegram_auth
 app.include_router(telegram_auth.router)
+from . import uzum_news
+app.include_router(uzum_news.router)
 from . import admin_api
 app.include_router(admin_api.router)
 from . import birla_forecast

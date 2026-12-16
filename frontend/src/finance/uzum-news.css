@@ -1,0 +1,28 @@
+.news-page .heading-row,
+.news-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-12);
+}
+.news-page .page-heading {
+  display: grid;
+  gap: var(--space-16);
+}
+.news-page .ui-segments,
+.news-editor .ui-segments {
+  flex-wrap: wrap;
+  justify-self: start;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.news-page article {
+  overflow-wrap: anywhere;
+}
+.news-copy {
+  white-space: pre-wrap;
+  max-width: 80ch;
+}
+.news-page article .news-line:last-child {
+  justify-content: space-between;
+}

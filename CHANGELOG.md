@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 — 2026-12-16
+
+- Added Uzum News at /uzum-news, first under Uzum Market. The page includes dated summaries of the December seller agreement and the October commission and FBO changes, with links to the official sources.
+- Workspace owners can save drafts, publish to their own team, edit posts and withdraw them. Only configured platform admins can publish across workspaces. Updates are entered manually. There is no automatic policy monitoring or Telegram broadcast.
+- The UI and initial articles support English, Russian and Uzbek. Authors can supply translations or retain the original language. Drafts are restricted by audience and editing permissions.
+- Verified the production build, UI audit, 70 frontend tests, 15 targeted backend tests and the isolated browser flow for editing and publishing. Checked all three languages and widths from 320 to 1440 px.
+
 ## 0.7.1 — 2026-12-16
 
 - Aligned product-card guidance with the Birla UI kit: shared disclosure buttons, Jiggicons navigation arrows, consistent action links and aligned comparison columns. Removed the duplicate sidebar progress bar.

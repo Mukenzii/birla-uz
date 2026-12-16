@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/admin", tags=["platform-admin"])
 ADMIN_FILE = DATA / "platform-admins.json"
 
 
-def require_admin(user=Depends(current)):
+def is_platform_admin(user):
     configured = os.getenv("BIRLA_PLATFORM_ADMINS")
     if configured is not None:
         emails = configured.split(",")
@@ -24,7 +24,11 @@ def require_admin(user=Depends(current)):
         except (OSError, ValueError):
             emails = []
     allowed = {email.strip().lower() for email in emails if isinstance(email, str)} if isinstance(emails, list) else set()
-    if user["email"].lower() not in allowed:
+    return user["email"].lower() in allowed
+
+
+def require_admin(user=Depends(current)):
+    if not is_platform_admin(user):
         raise HTTPException(403, "Доступ к админке разрешён только владельцу платформы.")
     return user
 
