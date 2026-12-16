@@ -5,6 +5,7 @@ export type Page =
   | "growth"
   | "supply"
   | "planner"
+  | "marketplaces"
   | "overview"
   | "analytics"
   | "abc"
@@ -34,6 +35,7 @@ export type Route = { page: Page; path: string; title: string; nav: boolean; div
 
 const ALL_ROUTES: Route[] = [
   { page: "overview", path: "/overview", title: "Обзор", nav: true, section: "Мой магазин" },
+  { page: "marketplaces", path: "/marketplaces", title: "Маркетплейсы", nav: true },
   { page: "analytics", path: "/analytics", title: "Аналитика", nav: true },
   { page: "abc", path: "/abc", title: "ABC-анализ", nav: true },
   { page: "finance", path: "/finance", title: "Финансы", nav: true },

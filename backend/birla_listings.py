@@ -107,6 +107,9 @@ def connect(market: Market, data: Credentials, tasks: BackgroundTasks, u=Depends
     if market == 'uzum':
         from .uzum import run_sync
         tasks.add_task(run_sync, cid)
+    else:
+        from .birla_marketplaces import enqueue
+        enqueue(u['tenant_id'], market, cid)
     return {'id': cid, 'name': name}
 
 

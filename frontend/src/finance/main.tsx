@@ -102,6 +102,7 @@ import ReviewsPage from "./reviews";
 import ProductsPage from "./products";
 import ProductCreatePage from "./product-create";
 import StoresPage from "./stores";
+import MarketplacesPage from "./marketplaces";
 import TeamPage from "./team";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
@@ -122,6 +123,7 @@ const pageTitles: Record<Page, string> = Object.fromEntries(
   ROUTES.map((r) => [r.page, r.title]),
 ) as Record<Page, string>;
 const NAV_ICONS: Record<Page, typeof Wallet> = {
+  marketplaces: Store,
   research: Search,
   growth: TrendingUp,
   supply: ShoppingCart,
@@ -462,7 +464,7 @@ function App() {
           <div className="account">
             <LanguageSelect />
             <Notifications />
-            {!needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
+            {page !== "marketplaces" && !needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
         <React.Suspense fallback={<PageSkeleton page={page} />}>
@@ -482,6 +484,8 @@ function App() {
           </Card>
         ) : isReport(page) && showStoreStart(page, session) ? (
           <StoreStart page={page} title={pageTitles[page]} icon={NAV_ICONS[page]} />
+        ) : page === "marketplaces" ? (
+          <MarketplacesPage />
         ) : page === "ui-kit" ? (
           <UICatalog />
         ) : page === "competitors" ? (

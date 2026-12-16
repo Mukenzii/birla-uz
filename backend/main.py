@@ -33,13 +33,14 @@ def scheduler(stop):
 
 @asynccontextmanager
 async def lifespan(app):
-    init();cipher()
+    init();cipher();birla_marketplaces.init()
     with db() as c:
         c.execute("UPDATE jobs SET state='error',message='Server qayta ishga tushdi. Qayta uriniladi.',finished_at=? WHERE state='running'",(stamp(),))
         c.execute("UPDATE connections SET state='error',next_run=0 WHERE state='running'")
     stop=threading.Event()
     if os.getenv("BIRLA_SCHEDULER","1")=="1":
         threading.Thread(target=scheduler,args=(stop,),daemon=True).start()
+        threading.Thread(target=birla_marketplaces.worker,args=(stop,),daemon=True).start()
         threading.Thread(target=birla_listings.worker,args=(stop,),daemon=True).start()
         threading.Thread(target=review_automation.worker,args=(stop,),daemon=True).start()
         if features.enabled("forecast"):
@@ -74,6 +75,8 @@ from . import birla_growth
 app.include_router(birla_growth.router)
 from . import birla_listings
 app.include_router(birla_listings.router)
+from . import birla_marketplaces
+app.include_router(birla_marketplaces.router)
 from . import listing_media
 app.include_router(listing_media.router)
 from . import listing_translation

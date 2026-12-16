@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 — 2026-12-16
+
+- Added a Marketplaces workspace and Ozon/Wildberries API-key forms under Settings → Stores. Reuses encrypted publishing credentials; connection changes require an owner. Existing Uzum views and UZS accounting stay separate.
+- Added read-only, resumable imports for products, orders, sales/returns, stock and financial reports. First load covers 90 days; refreshes run after 30 minutes. Per-dataset status exposes permission/subscription failures, rate limits and the last successful update. Incomplete imports preserve the previous snapshot; progress survives backend restarts.
+- Uses current WB warehouse reports and daily financial reports, and Ozon v4 stocks and daily accruals, avoiding retired stock/transaction endpoints. Reports retain exact int64 identifiers and source currencies; different currencies are never summed.
+- Added sales trends, order/return tables, product search, ABC/low-stock filters, currency-specific costs and preliminary product profit. Missing costs/payouts remain unknown. Profit is before taxes and other marketplace services; official reports/accruals appear separately under Finance.
+- Added Russian, English and Uzbek labels and errors with the existing Birla UI kit. No sample records or Telegram development messages are added to the user's workspace.
+- Live verification limitation: this workspace has no WB/Ozon API keys yet. Provider contracts, pagination, monetary calculations and tenant/role isolation are tested with isolated fixtures; real seller reconciliation still requires connecting each account. Uzum-only review automation, AI forecasting and market research have not been enabled for WB/Ozon.
+- Archived the existing labelled Uzum test card 3823199 in Dia and verified its archived status; no other product was changed.
+- Validation: 52 backend tests, 16 localization tests, TypeScript and production build passed. Verified connection forms, empty-field validation and Settings entry in Dia across Russian, English and Uzbek. Prevented unrelated saved-password autofill in API-key fields.
+
 ## 0.5.0 — 2026-12-16
 
 - Extended Birla's Uzum Seller submission to send SKU identifiers, prices and discounts, IKPU, barcodes, package dimensions, weight and category properties. Required properties and choices are loaded from the connected account's live Uzum category schema.

@@ -12,6 +12,7 @@ import { SHOPS } from "./data";
 import { Modal } from "./ui/dialog";
 import { Badge, Button, Card, Field, Heading, Input } from "./ui/primitives";
 import "./stores.css";
+import { MarketplaceConnections } from "./marketplaces";
 
 type ShopStat = { id: string; name: string; products: number; orders_30: number; units_30: number; revenue_30: number };
 type Job = { state: string; started_at: string | number | null; finished_at: string | number | null; message: string | null } | null;
@@ -66,7 +67,7 @@ export default function StoresPage() {
         </div>
         <SyncBanner />
       </Card>
-      {live ? <Connections /> : <DemoConnections />}
+      {live ? <><Connections /><MarketplaceConnections /></> : <DemoConnections />}
     </div>
   );
 }
