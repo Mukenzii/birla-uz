@@ -29,11 +29,11 @@ def transport(monkeypatch):
 
 @pytest.mark.parametrize("lang", ["ru", "en", "uz"])
 @pytest.mark.parametrize(("kind", "header"), [
-    ("hourly", "5267167344274221440"),
-    ("morning", "5267003555696389100"),
-    ("daily", "5267239375170745845"),
-    ("evening", "5267098543193111445"),
-    ("weekly", "5264887107482069649"),
+    ("hourly", "5266991177600642664"),
+    ("morning", "5267002065342736383"),
+    ("daily", "5267381061846870564"),
+    ("evening", "5267515756316242863"),
+    ("weekly", "5266980345693121273"),
 ])
 def test_report_icons_on_one_localized_photo(client, owner, transport, lang, kind, header):
     calls, _ = transport
@@ -51,10 +51,10 @@ def test_report_icons_on_one_localized_photo(client, owner, transport, lang, kin
     assert icons.TAG.sub("", caption) == nl.presentation(source, lang)
     assert not nl.EMOJI.search(icons.TAG.sub("", caption))
     if kind == "hourly":
-        assert caption.count('emoji-id="5267518204447603677"') == 2  # revenue for hour and day
-        assert caption.count('emoji-id="5267140522203460576"') == 2  # margin
-        assert 'emoji-id="5267394797152281957"' in caption  # estimated profit
-        assert 'emoji-id="5267375714612590460"' in caption  # day so far
+        assert caption.count('emoji-id="5267340650499585892"') == 2  # revenue for hour and day
+        assert caption.count('emoji-id="5267009371082109830"') == 2  # margin
+        assert 'emoji-id="5264792704100906918"' in caption  # estimated profit
+        assert 'emoji-id="5267260789877683286"' in caption  # day so far
         assert "100 000" in caption and "150 000" in caption
 
 
@@ -63,16 +63,16 @@ def test_buttons_alerts_and_direct_auth(transport, lang):
     calls, _ = transport
     assert tg.send(lang, tg.stock_text([]), keyboard=True)
     payload = calls[-1][1]["json"]
-    assert 'emoji-id="5267260381855791695"' in payload["text"]
+    assert 'emoji-id="5267046501074384303"' in payload["text"]
     buttons = payload["reply_markup"]["keyboard"]
     assert buttons[0][0] == {"text": nl.presentation(tg.BUTTON_TODAY, lang),
-                             "icon_custom_emoji_id": "5267267657530390829"}
-    assert buttons[1][1]["icon_custom_emoji_id"] == "5267131073275406698"
+                             "icon_custom_emoji_id": "5267405169498307161"}
+    assert buttons[1][1]["icon_custom_emoji_id"] == "5267352345695532626"
     assert tg.send(lang, "📦 <b>Заканчиваются товары</b>")
-    assert 'emoji-id="5265168685537998445"' in calls[-1][1]["json"]["text"]
+    assert 'emoji-id="5267386172857955124"' in calls[-1][1]["json"]["text"]
     tg.call("editMessageText", chat_id=lang, text="❌ Сеанс завершён.")
     edited = calls[-1][1]["json"]
-    assert edited["parse_mode"] == "HTML" and 'emoji-id="5267440014567979043"' in edited["text"]
+    assert edited["parse_mode"] == "HTML" and 'emoji-id="5267033641942297155"' in edited["text"]
     tg.call("sendMessage", chat_id=lang, text="🔐 A & B <device>")
     assert "A &amp; B &lt;device&gt;" in calls[-1][1]["json"]["text"]
     tg.call("answerCallbackQuery", text="✅ Войти", callback_query_id="123")
@@ -88,7 +88,7 @@ def test_review_uses_button_icon_without_rewriting_buyer_content(transport):
     assert payload["text"] == text
     assert payload["reply_markup"]["inline_keyboard"][0][0] == {
         "text": "Write your own reply", "callback_data": "rv:write:12",
-        "icon_custom_emoji_id": "5266999673045954643"}
+        "icon_custom_emoji_id": "5267276384903934268"}
 
 
 def test_long_caption_budget_is_visible_utf16(transport):

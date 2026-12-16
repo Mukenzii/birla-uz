@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.3 — 2026-12-17
+
+- Switched all 55 Telegram icons to the BirlaBlueMotion video pack for reports, alerts, bot replies and keyboard buttons in all three languages. Report timing and the single photo with caption are unchanged.
+- Verified the pack against Telegram metadata and thumbnails. Delivery tests used a simulated Bot API. Live playback depends on Telegram and the recipient’s settings.
+
 ## 0.10.2 — 2026-12-17
 
 - Telegram now uses BirlaBlue custom icons in report captions, alerts, bot replies and keyboard buttons in Russian, English and Uzbek. Reports keep the image and formatted caption together. Customer review text is preserved.
