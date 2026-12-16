@@ -1,0 +1,130 @@
+"""Exercise the final JSON and multipart Bot API payloads without live sends."""
+import html
+import re
+
+import httpx
+import pytest
+
+from backend import notification_locale as nl, telegram_bot as tg, telegram_icons as icons, telegram_reports as reports
+from backend.analytics import today
+from tests.test_report_image import seed
+
+
+@pytest.fixture
+def transport(monkeypatch):
+    calls, responses = [], []
+
+    def post(url, **kwargs):
+        calls.append((url.rsplit("/", 1)[-1], kwargs))
+        result = responses.pop(0) if responses else {"ok": True, "result": {"message_id": 42}}
+        if isinstance(result, Exception):
+            raise result
+        return httpx.Response(result.get("error_code", 200), json=result)
+
+    monkeypatch.setattr(tg, "token", lambda: "offline")
+    monkeypatch.setattr(tg.httpx, "post", post)
+    monkeypatch.setattr(tg, "chat_prefs", lambda chat: {"language": chat})
+    return calls, responses
+
+
+@pytest.mark.parametrize("lang", ["ru", "en", "uz"])
+@pytest.mark.parametrize(("kind", "header"), [
+    ("hourly", "5267167344274221440"),
+    ("morning", "5267003555696389100"),
+    ("daily", "5267239375170745845"),
+    ("evening", "5267098543193111445"),
+    ("weekly", "5264887107482069649"),
+])
+def test_report_icons_on_one_localized_photo(client, owner, transport, lang, kind, header):
+    calls, _ = transport
+    tenant = owner["tenant_id"]
+    seed(tenant)
+    args = (tenant, today(), 9) if kind == "hourly" else (tenant, today())
+    source = getattr(reports, kind + "_text")(*args)
+    reports.deliver(tenant, lang, kind, source, image_build=lambda: b"image")
+    assert [method for method, _ in calls] == ["sendPhoto"]
+    payload = calls[0][1]
+    assert payload["files"]["photo"][1] == b"image"
+    assert payload["data"]["parse_mode"] == "HTML"
+    caption = payload["data"]["caption"]
+    assert caption.startswith(f'<tg-emoji emoji-id="{header}">')
+    assert icons.TAG.sub("", caption) == nl.presentation(source, lang)
+    assert not nl.EMOJI.search(icons.TAG.sub("", caption))
+    if kind == "hourly":
+        assert caption.count('emoji-id="5267518204447603677"') == 2  # revenue for hour and day
+        assert caption.count('emoji-id="5267140522203460576"') == 2  # margin
+        assert 'emoji-id="5267394797152281957"' in caption  # estimated profit
+        assert 'emoji-id="5267375714612590460"' in caption  # day so far
+        assert "100 000" in caption and "150 000" in caption
+
+
+@pytest.mark.parametrize("lang", ["ru", "en", "uz"])
+def test_buttons_alerts_and_direct_auth(transport, lang):
+    calls, _ = transport
+    assert tg.send(lang, tg.stock_text([]), keyboard=True)
+    payload = calls[-1][1]["json"]
+    assert 'emoji-id="5267260381855791695"' in payload["text"]
+    buttons = payload["reply_markup"]["keyboard"]
+    assert buttons[0][0] == {"text": nl.presentation(tg.BUTTON_TODAY, lang),
+                             "icon_custom_emoji_id": "5267267657530390829"}
+    assert buttons[1][1]["icon_custom_emoji_id"] == "5267131073275406698"
+    assert tg.send(lang, "📦 <b>Заканчиваются товары</b>")
+    assert 'emoji-id="5265168685537998445"' in calls[-1][1]["json"]["text"]
+    tg.call("editMessageText", chat_id=lang, text="❌ Сеанс завершён.")
+    edited = calls[-1][1]["json"]
+    assert edited["parse_mode"] == "HTML" and 'emoji-id="5267440014567979043"' in edited["text"]
+    tg.call("sendMessage", chat_id=lang, text="🔐 A & B <device>")
+    assert "A &amp; B &lt;device&gt;" in calls[-1][1]["json"]["text"]
+    tg.call("answerCallbackQuery", text="✅ Войти", callback_query_id="123")
+    assert calls[-1][1]["json"] == {"callback_query_id": "123", "text": "Войти"}
+
+
+def test_review_uses_button_icon_without_rewriting_buyer_content(transport):
+    calls, _ = transport
+    text = "<b>Buyer</b>\n💵 Выручка: &lt;test&gt;"
+    button = {"text": "✍️ Написать свой ответ", "callback_data": "rv:write:12"}
+    assert tg.send("en", text, localize=False, markup={"inline_keyboard": [[button]]})
+    payload = calls[0][1]["json"]
+    assert payload["text"] == text
+    assert payload["reply_markup"]["inline_keyboard"][0][0] == {
+        "text": "Write your own reply", "callback_data": "rv:write:12",
+        "icon_custom_emoji_id": "5266999673045954643"}
+
+
+def test_long_caption_budget_is_visible_utf16(transport):
+    calls, _ = transport
+    text = "💵 <b>125 000</b>\n" * 12 + "A &amp; B " * 300
+    assert tg.send_photo("ru", b"png", caption=text)
+    caption = calls[0][1]["data"]["caption"]
+    assert caption.count("<tg-emoji") == caption.count("</tg-emoji>") == 12
+    visible = html.unescape(re.sub(r"<[^>]+>", "", caption))
+    assert visible.endswith("…") and len(visible.encode("utf-16-le")) <= 2048
+
+
+def test_rejected_icons_retry_same_photo_and_keep_button_actions(transport):
+    calls, responses = transport
+    denied = {"ok": False, "error_code": 400, "description": "Bad Request: CUSTOM_EMOJI_NOT_ALLOWED"}
+    responses.extend([denied, {"ok": True}, denied])
+    assert tg.send_photo("en", b"png", silent=True, caption="💵 Выручка: <b>125 000 сум</b>")
+    first, second = [request for method, request in calls if method == "sendPhoto"]
+    assert first["files"] == second["files"]
+    assert first["data"]["caption"].startswith("<tg-emoji")
+    assert second["data"]["caption"] == "Revenue: <b>125 000 UZS</b>"
+    assert second["data"]["disable_notification"] == "true"
+    button = {"text": "✅ Войти", "callback_data": "ok:abc"}
+    assert tg.send("en", "🔐 <b>Вход в Birla</b>", markup={"inline_keyboard": [[button]]})
+    assert len(calls) == 4
+    assert "icon_custom_emoji_id" in calls[2][1]["json"]["reply_markup"]["inline_keyboard"][0][0]
+    final = calls[3][1]["json"]
+    assert final["reply_markup"]["inline_keyboard"] == [[{"text": "Sign in", "callback_data": "ok:abc"}]]
+    assert "<tg-emoji" not in final["text"]
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout("unknown"), httpx.WriteError("unknown"),
+                                     {"ok": False, "error_code": 429, "description": "rate limit"},
+                                     {"ok": False, "error_code": 500, "description": "emoji error"}])
+def test_ambiguous_or_rate_limited_send_never_replays_without_icons(transport, failure):
+    calls, responses = transport
+    responses.append(failure)
+    assert not tg.send("ru", "⚙️ Уведомления")
+    assert len(calls) == 1

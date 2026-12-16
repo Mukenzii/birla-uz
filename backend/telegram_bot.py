@@ -9,7 +9,7 @@ live in telegram_reports. Every kind in KINDS can be switched off per user, in S
 or with /settings in the bot; "quiet" makes night messages silent and drops night hourly reports.
 """
 from .features import notification_enabled
-from . import notification_locale as nl
+from . import notification_locale as nl, telegram_icons
 import html
 import json
 import logging
@@ -105,16 +105,37 @@ def token():
 
 def call(method, wait=15, files=None, _localized=False, **params):
     """POST a Bot API method. Returns (ok, result_or_description). Errors never include the URL (it holds the token)."""
-    if method in ("sendMessage", "sendPhoto", "editMessageText", "editMessageCaption", "answerCallbackQuery", "editMessageReplyMarkup"):
+    if not _localized and method in ("sendMessage", "sendPhoto", "editMessageText", "editMessageCaption", "answerCallbackQuery", "editMessageReplyMarkup"):
         lang = (chat_prefs(params.get("chat_id")) or {}).get("language", nl.language.get()) if params.get("chat_id") else nl.language.get()
         for field in ("text", "caption"):
             if field in params:
-                params[field] = nl.plain(params[field]) if _localized else nl.presentation(params[field], lang)
+                if method == "answerCallbackQuery":
+                    params[field] = nl.presentation(params[field], lang)
+                else:
+                    params[field] = nl.telegram(params[field], lang, is_html=params.get("parse_mode") == "HTML")
+                    params["parse_mode"] = "HTML"
         if "reply_markup" in params:
             params["reply_markup"] = nl.markup(params["reply_markup"], lang)
     secret = token()
     if not secret:
         return False, "no token"
+    body = _post(method, secret, wait, files, params)
+    if not body.get("ok") and body.get("error_code") in (400, 403):
+        reason = str(body.get("description", "")).lower()
+        if any(word in reason for word in ("emoji", "premium", "parse entities", "document_invalid")):
+            fallback = telegram_icons.without_icons(params)
+            if fallback != params:
+                # Reuse the same photo and buttons. A timeout or ambiguous
+                # response must never trigger a second delivery.
+                body = _post(method, secret, wait, files, fallback)
+    if not body.get("ok"):
+        description = str(body.get("description", ""))[:200]
+        log.warning("Telegram %s refused: %s", method, description)
+        return False, description
+    return True, body.get("result")
+
+
+def _post(method, secret, wait, files, params):
     try:
         # Connection failures happen before Telegram receives the request, so retrying
         # them is safe. Do not retry read/write failures: a message may already be sent.
@@ -124,21 +145,14 @@ def call(method, wait=15, files=None, _localized=False, **params):
                     "data": {k: json.dumps(v) if isinstance(v, (bool, dict, list)) else str(v) for k, v in params.items()},
                     "files": files,
                 }
-                body = httpx.post(f"{API}/bot{secret}/{method}", **request,
+                return httpx.post(f"{API}/bot{secret}/{method}", **request,
                                   timeout=httpx.Timeout(wait, connect=5)).json()
-                break
             except (httpx.ConnectError, httpx.ConnectTimeout):
                 if attempt == 3:
                     raise
                 time.sleep(2 ** attempt)
     except (httpx.HTTPError, ValueError) as e:
-        log.warning("Telegram %s failed: %s", method, type(e).__name__)
-        return False, type(e).__name__
-    if not body.get("ok"):
-        description = str(body.get("description", ""))[:200]
-        log.warning("Telegram %s refused: %s", method, description)
-        return False, description
-    return True, body.get("result")
+        return {"ok": False, "description": type(e).__name__}
 
 
 def bot_username():
@@ -151,7 +165,7 @@ def bot_username():
 
 def send(chat_id, text, keyboard=False, silent=False, markup=None, localize=True):
     lang = (chat_prefs(chat_id) or {}).get("language", "ru")
-    params = {"chat_id": chat_id, "text": nl.presentation(text, lang) if localize else nl.plain(text), "parse_mode": "HTML", "disable_web_page_preview": True}
+    params = {"chat_id": chat_id, "text": nl.telegram(text, lang) if localize else text, "parse_mode": "HTML", "disable_web_page_preview": True}
     if keyboard:
         params["reply_markup"] = nl.markup(KEYBOARD, lang)
     if markup:
@@ -167,8 +181,10 @@ def send(chat_id, text, keyboard=False, silent=False, markup=None, localize=True
 
 def send_photo(chat_id, image, silent=False, caption=""):
     """Upload an in-memory report; no public URL or local temporary image is exposed."""
+    from .telegram_reports import photo_caption
+    lang = (chat_prefs(chat_id) or {}).get("language", "ru")
     ok, result = call("sendPhoto", wait=30, chat_id=chat_id, _localized=True,
-                      caption=nl.presentation(caption, (chat_prefs(chat_id) or {}).get("language", "ru")), parse_mode="HTML",
+                      caption=nl.telegram(caption, lang, limit=photo_caption), parse_mode="HTML",
                       disable_notification=bool(silent),
                       files={"photo": ("birla-report.png", image, "image/png")})
     if not ok and any(s in str(result).lower() for s in ("blocked", "chat not found", "deactivated")):

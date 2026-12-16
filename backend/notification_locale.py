@@ -1,9 +1,12 @@
 """Offline notification translations. Interpolated customer data stays unchanged."""
+import html
 import json
 import re
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
+
+from . import telegram_icons as icons
 
 language = ContextVar('notification_language', default='ru')
 ROOT = Path(__file__).resolve().parents[1] / 'frontend/src/finance/i18n'
@@ -81,9 +84,36 @@ def message(value, lang=None):
                        for part in re.split(r'(<[^>]+>)', value))
     return value
 
+def telegram(value, lang, *, is_html=True, limit=None):
+    """Translate first and budget visible caption text before adding HTML tags."""
+    translated = message(value, lang)
+    if limit:
+        translated = limit(translated)
+    sources = value.split("\n")
+    lines = []
+    for index, line in enumerate(translated.split("\n")):
+        line = line.strip()
+        marker = icons.MARKER.match(line)
+        prefix = ""
+        if marker:
+            # Keep the original glyph inside the tag as Telegram's required alt.
+            source = sources[index] if index < len(sources) else line
+            doc = icons.icon_id(source) or icons.icon_id(line)
+            prefix = f'<tg-emoji emoji-id="{doc}">{marker[1]}</tg-emoji> '
+            line = line[marker.end():]
+        body = plain(line) if is_html else html.escape(plain(line), quote=False)
+        lines.append(prefix + body)
+    return "\n".join(lines).strip()
+
+
 def markup(value, lang):
     if isinstance(value, list):
         return [markup(v, lang) for v in value]
     if isinstance(value, dict):
-        return {k: presentation(v, lang) if k in ('text', 'input_field_placeholder') else markup(v, lang) for k, v in value.items()}
+        result = {k: presentation(v, lang) if k in ('text', 'input_field_placeholder') else markup(v, lang)
+                  for k, v in value.items()}
+        doc = icons.icon_id(value.get("text", ""))
+        if doc:
+            result["icon_custom_emoji_id"] = doc
+        return result
     return value

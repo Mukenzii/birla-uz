@@ -365,7 +365,7 @@ def deliver(tenant, chat, key, text, silent=False, image_build=None):
                 image = image_build()
             finally:
                 nl.language.reset(context)
-            ok = tg.send_photo(chat, image, silent=silent, caption=photo_caption(nl.message(text, lang)))
+            ok = tg.send_photo(chat, image, silent=silent, caption=text)
         else:
             ok = tg.send(chat, text, silent=silent)
         if not ok:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2 — 2026-12-17
+
+- Telegram now uses BirlaBlue custom icons in report captions, alerts, bot replies and keyboard buttons in Russian, English and Uzbek. Reports keep the image and formatted caption together. Customer review text is preserved.
+- If Telegram explicitly rejects custom icons, Birla retries without them. Rendering depends on Telegram bot eligibility. Verified the pack IDs and tested delivery with a simulated Bot API only. Scheduling settings are unchanged.
+
 ## 0.10.1 — 2026-12-17
 
 - Removed Uzum News from the sidebar and router in all three languages. Old page links now fall back to Overview. Market Research opens the existing Uzum Market section.
