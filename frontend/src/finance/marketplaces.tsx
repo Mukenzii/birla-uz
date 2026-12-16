@@ -5,7 +5,7 @@ import { api } from "./api";
 import { t, formatMessage, serverMessage } from "./i18n";
 import { dateFormatter, getLocale } from "./locale";
 import { goTo } from "./routes";
-import { useSession } from "./session";
+import { SyncBannerView, useSession } from "./session";
 import { Badge, Button, Card, Field, Heading } from "./ui/primitives";
 import { Modal } from "./ui/dialog";
 import { Segments } from "./ui/segments";
@@ -17,7 +17,8 @@ import "./marketplaces.css";
 
 type Market = "wb" | "ozon";
 type Dataset = { kind: string; state: string; error: string; last_success: number | null; coverage_start: string | null; coverage_end: string | null; next_run: number };
-type Account = { market: Market; account: {id: string; name: string; enabled: boolean} | null; datasets: Dataset[] };
+type FirstSync = { state: string; completed: number; total: number; kind: string | null; pages: number; error: string };
+type Account = { first_sync: FirstSync | null; market: Market; account: {id: string; name: string; enabled: boolean} | null; datasets: Dataset[] };
 type Product = { sku: string; title: string; article: string; currency: string; stock: number | null; reserved: number | null; ordered: number; sold: number; returned: number; revenue: number; profit: number | null; margin: number | null; cost: number | null; abc: string; low_stock: boolean; stock_days: number | null };
 type Summary = {currency: string; orders: number | null; sold: number | null; returns: number | null; revenue: number | null; profit: number | null; missing_costs: number; fees: number | null; low_stock: number | null};
 type Order = {id: string; sku: string; title: string; day: string; quantity: number; currency: string; price?: number; status: string};
@@ -40,6 +41,25 @@ function useAccounts() {
   return {accounts,error,load};
 }
 
+/** Reuses the Uzum UI-kit animation; progress comes from committed import sections. */
+function MarketplaceFirstSync({account}: {account: Account | undefined}) {
+  const progress = account?.first_sync;
+  if (!account?.account || !progress) return null;
+  const active = progress.state === "queued" || progress.state === "running";
+  const stage = progress.kind ? t(datasetNames[progress.kind] || progress.kind) : t("Готовим загрузку…");
+  const status = progress.state === "paused" ? t("Синхронизация приостановлена")
+    : progress.state === "waiting" ? t("Ожидание повторной попытки")
+    : progress.state === "error" ? t("Не удалось завершить первую загрузку") : stage;
+  const completed = formatMessage("Загружено разделов: {0} из {1}", num(progress.completed), num(progress.total));
+  const pages = active && progress.pages > 0 ? ` · ${formatMessage("Получено страниц: {0}", num(progress.pages))}` : "";
+  const note = progress.state === "paused" ? t("Возобновите синхронизацию, чтобы продолжить загрузку.")
+    : !active && progress.error ? t(errors[progress.error] || errors.schema)
+    : t("Первый импорт за 90 дней. Готовые разделы уже доступны.");
+  return <SyncBannerView title={formatMessage("Первая загрузка · {0}", names[account.market])}
+    detail={`${status} · ${completed}${pages}`} note={note}
+    percent={progress.completed / progress.total * 100} animated={active}/>;
+}
+
 export function MarketplaceConnections() {
   const {accounts,error,load}=useAccounts();
   const [connecting,setConnecting]=useState<Market | null>(null);
@@ -49,9 +69,10 @@ export function MarketplaceConnections() {
     <p className="mp-muted">{t("Подключите кабинет продавца: товары, заказы, продажи, остатки и финансовые отчёты.")}</p>
     {error && <p role="alert" className="form-error">{serverMessage(error)}</p>}
     <div className="ui-card-grid">
-      {(["wb","ozon"] as Market[]).map(m=>{const account=accounts?.find(a=>a.market===m)?.account; return <div className="mp-account" key={m}>
+      {(["wb","ozon"] as Market[]).map(m=>{const connection=accounts?.find(a=>a.market===m); const account=connection?.account; return <div className="mp-account" key={m}>
         <div className="heading-row"><Heading level={3}>{names[m]}</Heading><Badge tone={account?"success":"neutral"}>{t(account?"Подключено":"Не подключено")}</Badge></div>
         <p>{account?.name || t(m==="ozon"?"Client ID и API-ключ":"API-ключ продавца")}</p>
+        <MarketplaceFirstSync account={connection}/>
         {owner && <Button variant={account?"outline":"primary"} onClick={()=>setConnecting(m)}><KeyRound/>{t(account?"Заменить подключение":"Подключить")}</Button>}
       </div>;})}
     </div>
@@ -108,6 +129,7 @@ export default function MarketplacesPage() {
           {canEdit&&<Button variant="outline" loading={busy} disabled={!account.account.enabled||account.datasets.some(d=>["queued","running","waiting"].includes(d.state))} onClick={()=>run(()=>api(`/api/birla/marketplaces/${market}/sync`,{method:"POST"}))}><RefreshCw/>{t("Синхронизировать")}</Button>}
           {owner&&<><Button variant="text" disabled={busy} onClick={()=>run(()=>api(`/api/birla/marketplaces/${market}`,{method:"PATCH",body:{enabled:!account.account!.enabled}}))}>{t(account.account.enabled?"Приостановить":"Возобновить")}</Button><Button variant="text" onClick={()=>setConnecting(true)}>{t("Заменить подключение")}</Button></>}
         </div>
+        <MarketplaceFirstSync account={account}/>
         <details open={account.datasets.some(d=>d.error)}><summary>{t("Состояние загрузки данных")}</summary><div className="mp-datasets">{account.datasets.map(d=><div key={d.kind}><strong>{t(datasetNames[d.kind]||d.kind)}</strong><Badge tone={d.error?"warning":d.state==="ready"?"success":"neutral"}>{t(states[d.state]||d.state)}</Badge><small>{when(d.last_success)}</small>{d.error&&<p role="status">{t(errors[d.error]||errors.schema)}</p>}</div>)}</div></details>
       </Card>
       <Card className="mp-toolbar"><Segments label={t("Период")} value={days} onChange={setDays} items={[["1","Сегодня"],["7","7 дней"],["30","30 дней"],["90","90 дней"]]}/>{currencies.length>0&&<Select label={t("Валюта")} value={currency} onChange={setCur} options={currencies.map(c=>({value:c,label:c}))}/>}</Card>

@@ -3622,5 +3622,11 @@
   "Удержания за товар": "Tovar ushlanmalari",
   "Разница между выручкой и выплатой за товар. Прочие услуги — в финансах.": "Tushum va tovar to‘lovi farqi. Boshqa xizmatlar Moliya bo‘limida.",
   "Укажите название, API-ключ не короче 16 символов и числовой Client ID для Ozon.": "Nom, kamida 16 belgili API kalit va Ozon uchun raqamli Client ID kiriting.",
-  "В резерве": "Band qilingan"
+  "В резерве": "Band qilingan",
+  "Первая загрузка · {0}": "Birinchi yuklash · {0}",
+  "Загружено разделов: {0} из {1}": "Yuklangan bo‘limlar: {1} tadan {0} ta",
+  "Получено страниц: {0}": "Olingan sahifalar: {0}",
+  "Не удалось завершить первую загрузку": "Birinchi yuklash yakunlanmadi",
+  "Возобновите синхронизацию, чтобы продолжить загрузку.": "Yuklashni davom ettirish uchun sinxronlashni yoqing.",
+  "Первый импорт за 90 дней. Готовые разделы уже доступны.": "Birinchi yuklash 90 kunni qamrab oladi. Tayyor bo‘limlardan foydalanishingiz mumkin."
 }

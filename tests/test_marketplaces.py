@@ -217,3 +217,73 @@ def test_http_failures_are_safe_and_retryable(monkeypatch,status,code,retry):
     with pytest.raises(src.ImportError) as exc:src.request('wb',{'api_key':'PRIVATE-KEY'},'statistics','/api/v1/supplier/orders',params={})
     assert (exc.value.code,exc.value.retry)==(code,retry)
     assert 'PRIVATE' not in str(exc.value)
+
+
+@pytest.mark.parametrize('market', ['wb', 'ozon'])
+def test_first_import_progress_survives_pages_reload_pause_and_refresh(client, owner, monkeypatch, market):
+    cid = connect(client, monkeypatch, market)
+    def progress():
+        return next(a for a in client.get('/api/birla/marketplaces').json() if a['market'] == market)['first_sync']
+    assert progress()['completed'] == 0
+    assert progress()['total'] == 6
+    assert progress()['state'] == 'queued'
+    # A successful page is not a completed dataset, even after a restart.
+    monkeypatch.setattr(src, 'step', lambda *a: ([], {'offset': 100}))
+    mp.process(job(cid, 'products'))
+    mp.init()
+    assert progress()['completed'] == 0
+    assert progress()['pages'] == 1
+    # Completing the products import advances exactly one section, even if empty.
+    monkeypatch.setattr(src, 'step', lambda *a: ([], None))
+    with db() as c:
+        c.execute('UPDATE mp_jobs SET next_run=0 WHERE connection_id=?', (cid,))
+    mp.process(job(cid, 'products'))
+    assert progress()['completed'] == 1
+    assert client.patch('/api/birla/marketplaces/'+market, json={'enabled': False}).status_code == 200
+    assert progress()['state'] == 'paused'
+    assert progress()['completed'] == 1
+    client.patch('/api/birla/marketplaces/'+market, json={'enabled': True})
+    assert progress()['state'] == 'queued'
+    for kind in src.KINDS[market]:
+        if kind != 'products':
+            mp.process(job(cid, kind))
+    assert progress() is None
+    # Routine full-window refreshes must not replay the first-import banner.
+    mp.enqueue(owner['tenant_id'], market, cid)
+    assert progress() is None
+    # Replacing the account starts its own first import, without inherited progress.
+    connect(client, monkeypatch, market)
+    assert progress()['completed'] == 0
+
+
+def test_first_import_waits_for_failed_sections(client, owner, monkeypatch):
+    cid = connect(client, monkeypatch)
+    with db() as c:
+        c.execute("UPDATE mp_jobs SET state='ready',last_success=123 WHERE connection_id=?", (cid,))
+        c.execute("UPDATE mp_jobs SET state='waiting',last_success=NULL,error='rate_limit',pages=3 WHERE connection_id=? AND kind='finance'", (cid,))
+    p = client.get('/api/birla/marketplaces').json()[0]['first_sync']
+    assert p == {'state': 'waiting', 'completed': 5, 'total': 6, 'kind': 'finance', 'pages': 3, 'error': 'rate_limit'}
+    with db() as c:
+        c.execute("UPDATE mp_jobs SET state='error',error='permission' WHERE connection_id=? AND kind='finance'", (cid,))
+    p = client.get('/api/birla/marketplaces').json()[0]['first_sync']
+    assert p['state'] == 'error'
+    assert p['completed'] == 5
+    assert p['error'] == 'permission'
+    # A not-yet-created job must not make an incomplete import look complete.
+    with db() as c:
+        c.execute("DELETE FROM mp_jobs WHERE connection_id=? AND kind='finance'", (cid,))
+    assert client.get('/api/birla/marketplaces').json()[0]['first_sync']['completed'] == 5
+
+
+@pytest.mark.parametrize('kind', ['stock_wb', 'stock_seller'])
+def test_wb_stock_uses_documented_data_envelope(monkeypatch, kind):
+    item = {'nmId': 47254354, 'chrtId': 91663228, 'warehouseId': 123456, 'quantity': 43}
+    monkeypatch.setattr(src, 'request', lambda *a, **kw: {'data': {'items': [item]}})
+    result, cursor = src.step('wb', kind, {}, '2026-12-15', '2026-12-16', {})
+    assert result == [src.record('47254354:91663228:123456', '', item)]
+    assert cursor is None
+    monkeypatch.setattr(src, 'request', lambda *a, **kw: {'data': {'items': []}})
+    assert src.step('wb', kind, {}, '2026-12-15', '2026-12-16', {}) == ([], None)
+    monkeypatch.setattr(src, 'request', lambda *a, **kw: {'data': {}})
+    with pytest.raises(KeyError):
+        src.step('wb', kind, {}, '2026-12-15', '2026-12-16', {})

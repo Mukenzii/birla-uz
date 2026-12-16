@@ -235,8 +235,13 @@
   to { transform: translateX(100%); }
 }
 @keyframes sync-slide {
-  from { left: -30%; }
-  to { left: 100%; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(334%); }
+}
+.sync-banner.is-stopped .sync-banner-icon svg,
+.sync-banner.is-stopped .sync-banner-track i,
+.sync-banner.is-stopped .sync-banner-track i::after {
+  animation: none;
 }
 @media (max-width: 560px) {
   .sync-banner {
@@ -261,6 +266,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .sync-banner-track i { transition: none; }
   .sync-banner-icon svg,
   .sync-banner-track i::after,
   .sync-banner-track.is-waiting i {

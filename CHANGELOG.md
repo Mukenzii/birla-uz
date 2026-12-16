@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 — 2026-12-16
+
+- Reused the existing Uzum sync animation for the first Wildberries and Ozon imports, visible in the marketplace workspace and Settings → Stores. Progress shows completed import sections and received pages, using saved job state instead of simulated timers.
+- First-import progress survives reloads and restarts; incomplete or failed sections never count as finished. Paused, retrying and blocked imports show their status without a spinning animation. Routine refreshes do not replay the first-import banner; replacement accounts start their own progress.
+- Preserved Birla UI-kit styling, added English/Russian/Uzbek copy and retained reduced-motion support.
+- Fixed WB warehouse stock parsing to read the documented `data.items` response. Retried only the failed seller-stock job in the connected account: nine stock records imported and all six first-import sections completed. No credentials or completed imports were reset; no Telegram test messages were sent.
+- Validation: 24 marketplace tests, 16 localization tests and production build passed. Verified the banner in Dia in Russian, English and Uzbek and under Settings. Ozon first-import behavior is covered by isolated integration tests; no Ozon account is connected for live verification.
+
 ## 0.6.0 — 2026-12-16
 
 - Added a Marketplaces workspace and Ozon/Wildberries API-key forms under Settings → Stores. Reuses encrypted publishing credentials; connection changes require an owner. Existing Uzum views and UZS accounting stay separate.

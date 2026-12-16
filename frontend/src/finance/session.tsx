@@ -278,21 +278,28 @@ const syncPercent = (p: SyncProgress | null | undefined) => (p ? Math.max(1, Mat
 
 /** Wide banner above the overview while Uzum data loads: a spinning sync icon, the current stage and a bar that fills up.
     Without progress yet, the bar runs as an indeterminate stripe. */
-export function SyncBannerView({ progress }: { progress: SyncProgress | null | undefined }) {
-  const pct = syncPercent(progress);
+export function SyncBannerView({ progress, title, detail, note, percent, animated = true }: {
+  progress?: SyncProgress | null;
+  title?: string;
+  detail?: string;
+  note?: string;
+  percent?: number;
+  animated?: boolean;
+}) {
+  const pct = percent === undefined ? syncPercent(progress) : Math.max(0, Math.min(100, Math.round(percent)));
   return (
-    <section className="sync-banner" aria-label={translate("Синхронизация данных")}>
+    <section className={`sync-banner${animated ? "" : " is-stopped"}`} aria-label={translate("Синхронизация данных")}>
       <span className="sync-banner-icon" aria-hidden="true">
         <RefreshCw />
       </span>
       <div className="sync-banner-body">
         <div className="sync-banner-head">
-          <b>{translate("Идёт синхронизация с\u00a0Uzum")}</b>
+          <b>{title ?? translate("Идёт синхронизация с\u00a0Uzum")}</b>
           <span className="sync-banner-pct">{pct === null ? "…" : `${pct}%`}</span>
         </div>
         <p>
-          {progress ? syncDetail(progress) : translate("Готовим загрузку…")}
-          <span className="sync-banner-note">{translate("Цифры обновятся, когда загрузка закончится.")}</span>
+          {detail ?? (progress ? syncDetail(progress) : translate("Готовим загрузку…"))}
+          <span className="sync-banner-note">{note ?? translate("Цифры обновятся, когда загрузка закончится.")}</span>
         </p>
         <span
           className={`sync-banner-track${pct === null ? " is-waiting" : ""}`}

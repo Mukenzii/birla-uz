@@ -122,6 +122,23 @@ def connection(tenant, market):
     return dict(r)
 
 
+def first_sync_progress(market, jobs, enabled):
+    """Durable first-import progress; a page or a failed dataset is not completion."""
+    by_kind = {j['kind']: j for j in jobs}
+    kinds = source.KINDS[market]
+    completed = sum(bool(by_kind.get(k, {}).get('last_success')) for k in kinds)
+    if completed == len(kinds):
+        return None
+    pending = [by_kind[k] for k in kinds if k in by_kind and not by_kind[k]['last_success']]
+    priority = {'running': 0, 'queued': 1, 'waiting': 2, 'error': 3}
+    current_job = min(pending, key=lambda j: priority.get(j['state'], 4)) if pending else None
+    state = current_job['state'] if current_job else 'queued'
+    return {'state': state if enabled else 'paused', 'completed': completed, 'total': len(kinds),
+            'kind': current_job['kind'] if current_job else None,
+            'pages': current_job['pages'] if current_job else 0,
+            'error': current_job['error'] if current_job else ''}
+
+
 @router.get('')
 def accounts(u=Depends(current)):
     with db() as c:
@@ -130,7 +147,8 @@ def accounts(u=Depends(current)):
             a = c.execute('''SELECT mc.id,mc.name,COALESCE(a.enabled,1) enabled FROM marketplace_connections mc
  LEFT JOIN mp_accounts a ON a.connection_id=mc.id WHERE mc.tenant_id=? AND mc.market=?''', (u['tenant_id'],market)).fetchone()
             jobs = [dict(r) for r in c.execute('SELECT kind,state,error,last_success,next_run,coverage_start,coverage_end,pages FROM mp_jobs WHERE tenant_id=? AND connection_id=?', (u['tenant_id'],a['id']))] if a else []
-            result.append({'market':market,'account':dict(a) if a else None,'datasets':jobs})
+            result.append({'market':market,'account':dict(a) if a else None,'datasets':jobs,
+                           'first_sync':first_sync_progress(market,jobs,a['enabled']) if a else None})
         return result
 
 

@@ -89,7 +89,7 @@ def step(market, kind, cred, start, end, cursor):
         elif kind.startswith('stock_'):
             suffix = 'wb-warehouses' if kind == 'stock_wb' else 'seller-warehouses'
             data = q('analytics', '/api/analytics/v1/stocks-report/' + suffix, {'limit': 250000, 'offset': cursor.get('offset', 0)})
-            items = [] if data is None else array(data['items'])
+            items = [] if data is None else array(data['data']['items'])
             if any(amount(x.get('quantity')) is None for x in items): raise ImportError()
             rows = [record(':'.join(required(x, k) for k in ('nmId','chrtId','warehouseId')), '', x) for x in items]
             if len(items) == 250000: next_cursor = {'offset': cursor.get('offset', 0)+len(items)}

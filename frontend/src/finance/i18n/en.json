@@ -3622,5 +3622,11 @@
   "Удержания за товар": "Product deductions",
   "Разница между выручкой и выплатой за товар. Прочие услуги — в финансах.": "Difference between revenue and product payout. Other services are shown in Finance.",
   "Укажите название, API-ключ не короче 16 символов и числовой Client ID для Ozon.": "Enter a name, an API key of at least 16 characters, and a numeric Client ID for Ozon.",
-  "В резерве": "Reserved"
+  "В резерве": "Reserved",
+  "Первая загрузка · {0}": "First import · {0}",
+  "Загружено разделов: {0} из {1}": "Sections loaded: {0} of {1}",
+  "Получено страниц: {0}": "Pages received: {0}",
+  "Не удалось завершить первую загрузку": "First import could not finish",
+  "Возобновите синхронизацию, чтобы продолжить загрузку.": "Resume syncing to continue the import.",
+  "Первый импорт за 90 дней. Готовые разделы уже доступны.": "First import covers 90 days. Completed sections are already available."
 }
