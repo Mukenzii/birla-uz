@@ -12,27 +12,38 @@ ZERO = Decimal(0)
 def currency(value):
     return value if isinstance(value,str) and re.fullmatch('[A-Z]{3}',value) else 'RUB'
 
-def number(value):
-    return amount(value) or ZERO
+def market_zone(market):
+    return ZoneInfo("Europe/Moscow" if market == "wb" else "UTC")
+
+
+def market_today(market):
+    return datetime.now(market_zone(market)).date()
 
 
 def build(market, rows, costs, jobs, days, today=None):
-    today = today or datetime.now(ZoneInfo('Europe/Moscow')).date()
+    today = today or market_today(market)
     end = today.isoformat(); start = (today-timedelta(days=days-1)).isoformat()
     raw = defaultdict(list)
     for r in rows: raw[r['kind']].append({**json.loads(r['payload']), '_id':r['id'], '_day':r['day']})
     available = lambda kind: bool(jobs.get(kind,{}).get('last_success'))
-    catalog, stock, reserved, aliases = {}, defaultdict(int), defaultdict(int), {}
+    catalog, stock, reserved = {}, defaultdict(int), defaultdict(int)
+    owners, legacy_costs = defaultdict(set), defaultdict(set)
     stock_ready = available('products') and all(available(k) for k in (('stock_wb','stock_seller') if market=='wb' else ('stock',)))
     for p in raw['products']:
         sku = str(p.get('nmID') if market=='wb' else p.get('id'))
         if market=='ozon':
-            aliases[str(p.get('sku') or p.get('id'))] = sku
+            if p.get('sku'): owners[str(p['sku'])].add(sku)
             for item in p.get('sources',[]):
-                if item.get('sku'): aliases[str(item['sku'])] = sku
+                if item.get('sku'): owners[str(item['sku'])].add(sku)
         catalog[sku] = {'sku':sku,'title':p.get('title') or p.get('name') or p.get('vendorCode') or p.get('offer_id') or sku,
                         'article':p.get('vendorCode') or p.get('offer_id') or sku,'currency':currency(p.get('currency_code')),'stock':None}
         if market=='ozon': catalog[sku]['product_id'] = str(p.get('id'))
+    # Only an unambiguous SKU can supply a historical cost. Never import
+    # another product's canonical price, even if its ID matches a SKU.
+    aliases = {alias: next(iter(ids)) for alias, ids in owners.items() if len(ids) == 1}
+    for (alias, cur), cost in costs.items():
+        if alias in aliases and alias not in catalog and cost is not None:
+            legacy_costs[aliases[alias], cur].add(cost)
     if market=='wb':
         for kind in ('stock_wb','stock_seller'):
             for r in raw[kind]: stock[str(r['nmId'])] += int(r.get('quantity',0))
@@ -47,12 +58,12 @@ def build(market, rows, costs, jobs, days, today=None):
     if market=='wb':
         for o in raw['orders']:
             if start<=o['_day']<=end:
-                lines.append({'id':o['srid'],'sku':str(o['nmId']),'day':o['_day'],'quantity':1,'price':number(o.get('priceWithDisc')),
+                lines.append({'id':o['srid'],'sku':str(o['nmId']),'day':o['_day'],'quantity':1,'price':amount(o.get('priceWithDisc')),
                               'currency':'RUB','status':'cancelled' if o.get('isCancel') else 'ordered','title':o.get('supplierArticle',''), 'type':'order'})
         for s in raw['sales']:
             if start<=s['_day']<=end:
                 returned = str(s.get('saleID','')).startswith('R')
-                row = {'id':s['saleID'],'sku':str(s['nmId']),'day':s['_day'],'quantity':1,'price':number(s.get('priceWithDisc')),
+                row = {'id':s['saleID'],'sku':str(s['nmId']),'day':s['_day'],'quantity':1,'price':amount(s.get('priceWithDisc')),
                        'payout':amount(s.get('forPay')),'currency':'RUB','status':'returned' if returned else 'delivered',
                        'title':s.get('supplierArticle',''),'type':'sale','returned':returned}
                 lines.append(row)
@@ -65,7 +76,7 @@ def build(market, rows, costs, jobs, days, today=None):
                 for p in o.get('products',[]):
                     f = financial.get(str(p.get('sku')), {})
                     lines.append({'id':o['posting_number'],'sku':aliases.get(str(p['sku']),str(p['sku'])),'title':p.get('name',''), 'day':o['_day'],
-                                  'quantity':int(p.get('quantity',0)), 'price':number(p.get('price')),
+                                  'quantity':int(p.get('quantity',0)), 'price':amount(p.get('price')),
                                   'currency':currency(p.get('currency_code') or f.get('currency_code')),
                                   'payout':amount(f.get('payout')),'status':o.get('status','unknown'),'type':'order'})
         for r in raw['returns']:
@@ -79,7 +90,10 @@ def build(market, rows, costs, jobs, days, today=None):
         key=(sku,cur)
         if key not in products:
             p=catalog.get(sku,{'sku':sku,'title':title or sku,'article':sku,'stock':None,'reserved':None})
-            products[key]={**p,'currency':cur,'ordered':0,'sold':0,'returned':0,'revenue':ZERO,'payout':ZERO,'payout_known':True,'cost':costs.get(key),'profit':None,'abc':'C'}
+            cost = costs.get(key)
+            if key not in costs and len(legacy_costs.get(key, ())) == 1:
+                cost = next(iter(legacy_costs[key]))
+            products[key]={**p,'currency':cur,'ordered':0,'sold':0,'returned':0,'revenue':ZERO,'payout':ZERO,'payout_known':True,'cost':cost,'profit':None,'abc':'C'}
         return products[key]
     for p in catalog.values(): product(p['sku'],p['currency'])
     trend=defaultdict(lambda:defaultdict(lambda:{'orders':0,'revenue':ZERO}))
@@ -91,9 +105,13 @@ def build(market, rows, costs, jobs, days, today=None):
             sign=-1 if line.get('returned') else 1
             if sign<0: p['returned']+=qty
             else: p['sold']+=qty
-            p['revenue']+=sign*qty*line['price']; trend[cur][line['day']]['revenue']+=sign*qty*line['price']
+            for bucket in (p, trend[cur][line['day']]):
+                if line['price'] is None:
+                    bucket['revenue'] = None
+                elif bucket['revenue'] is not None:
+                    bucket['revenue'] += sign * qty * line['price']
             # A zero preliminary payout for a non-free sale is unknown, not zero profit.
-            if line.get('payout') is None or (line['payout']==0 and line['price']>0): p['payout_known']=False
+            if line.get('payout') is None or (line['payout']==0 and line['price']!=0): p['payout_known']=False
             else: p['payout']+=sign*qty*line['payout']
     if market=='ozon':
         for r in returns: product(r['sku'],r['currency'],r['title'])['returned']+=r['quantity']
@@ -102,14 +120,16 @@ def build(market, rows, costs, jobs, days, today=None):
     operations_ready=all(available(k) for k in (('orders','sales') if market=='wb' else ('orders_fbo','orders_fbs')))
     for cur in currencies:
         ps=[p for p in products.values() if p['currency']==cur]
-        ranked=sorted(ps,key=lambda p:p['revenue'],reverse=True)
-        total=sum((max(ZERO,p['revenue']) for p in ranked),ZERO); running=ZERO
+        complete = all(p['revenue'] is not None for p in ps)
+        ranked=sorted(ps,key=lambda p:p['revenue'] or ZERO,reverse=True)
+        total=sum((max(ZERO,p['revenue'] or ZERO) for p in ranked),ZERO); running=ZERO
         for p in ranked:
             p['abc']='A' if total and running/total<Decimal('.8') else 'B' if total and running/total<Decimal('.95') else 'C'
-            running+=max(ZERO,p['revenue'])
+            if not complete: p['abc']='—'
+            running+=max(ZERO,p['revenue'] or ZERO)
             if p['cost'] is not None and p['payout_known'] and not (market=='ozon' and p['returned']):
                 p['profit']=p['payout']-p['cost']*(p['sold']-p['returned'])
-            p['margin']=p['profit']/p['revenue']*100 if p['profit'] is not None and p['revenue']>0 else None
+            p['margin']=p['profit']/p['revenue']*100 if p['profit'] is not None and p['revenue'] is not None and p['revenue']>0 else None
             velocity=p['sold']/days
             p['stock_days']=round(p['stock']/velocity,1) if p['stock'] is not None and velocity>0 else None
             p['low_stock']=p['stock'] is not None and (p['stock']==0 or p['stock_days'] is not None and p['stock_days']<7)
@@ -117,12 +137,12 @@ def build(market, rows, costs, jobs, days, today=None):
         summaries.append({'currency':cur,'orders':sum(p['ordered'] for p in ps) if operations_ready else None,
                           'sold':sum(p['sold'] for p in ps) if operations_ready else None,
                           'returns':sum(p['returned'] for p in ps) if available('sales' if market=='wb' else 'returns') else None,
-                          'revenue':sum((p['revenue'] for p in ps),ZERO) if operations_ready else None,
+                          'revenue':sum((p['revenue'] for p in ps),ZERO) if operations_ready and complete else None,
                           'profit':sum((p['profit'] for p in sold),ZERO) if operations_ready and all(p['profit'] is not None for p in sold) else None,
                           'missing_costs':sum(p['cost'] is None for p in sold), 'low_stock':sum(p['low_stock'] for p in ps) if stock_ready else None,
-                          'fees':sum((p['revenue']-p['payout'] for p in sold),ZERO) if operations_ready and all(p['payout_known'] for p in sold) else None})
+                          'fees':sum((p['revenue']-p['payout'] for p in sold),ZERO) if operations_ready and complete and all(p['payout_known'] for p in sold) else None})
     for p in products.values():
-        p['fees'] = p['revenue']-p['payout'] if p['payout_known'] and operations_ready else None
+        p['fees'] = p['revenue']-p['payout'] if p['payout_known'] and operations_ready and p['revenue'] is not None else None
         if not operations_ready:
             for key in ('ordered','sold','revenue','profit','margin'): p[key]=None
             p['abc']='—'
@@ -154,7 +174,7 @@ def build(market, rows, costs, jobs, days, today=None):
         if isinstance(value,dict): return {k:serial(v) for k,v in value.items()}
         if isinstance(value,list): return [serial(v) for v in value]
         return value
-    return serial({'start':start,'end':end,'timezone':'Europe/Moscow' if market=='wb' else 'UTC', 'summaries':summaries,
+    return serial({'start':start,'end':end,'timezone':market_zone(market).key, 'summaries':summaries,
                    'products':sorted(products.values(),key=lambda p:p['revenue'] or ZERO,reverse=True),
                    'orders':sorted([l for l in lines if l['type']=='order'],key=lambda l:l['day'],reverse=True),
                    'returns':sorted(returns,key=lambda r:r['day'],reverse=True),

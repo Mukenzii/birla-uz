@@ -287,3 +287,59 @@ def test_wb_stock_uses_documented_data_envelope(monkeypatch, kind):
     monkeypatch.setattr(src, 'request', lambda *a, **kw: {'data': {}})
     with pytest.raises(KeyError):
         src.step('wb', kind, {}, '2026-12-15', '2026-12-16', {})
+
+
+def test_report_and_import_use_market_day(client, owner, monkeypatch):
+    from datetime import datetime, timezone
+    from backend import marketplace_report
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 16, 22, 30, tzinfo=timezone.utc).astimezone(tz)
+
+    monkeypatch.setattr(marketplace_report, "datetime", Frozen)
+    for market, zone, day in [("ozon", "UTC", "2026-12-16"), ("wb", "Europe/Moscow", "2026-12-17")]:
+        report = build(market, [], {}, {}, 1)
+        assert report["timezone"] == zone and report["start"] == report["end"] == day
+        mp.enqueue(owner["tenant_id"], market, market)
+        with db() as c:
+            assert c.execute("SELECT end FROM mp_jobs WHERE connection_id=?", (market,)).fetchone()[0] == day
+
+
+@pytest.mark.parametrize("missing", [None, "", "NaN", "invalid"])
+def test_unknown_revenue_survives_aggregation_independently_of_payout(missing):
+    rows = [record("sales","1","2026-12-16",saleID="S1",nmId=1,forPay=80,priceWithDisc=missing),
+            record("sales","2","2026-12-16",saleID="S2",nmId=1,forPay=60,priceWithDisc=70),
+            record("sales","3","2026-12-15",saleID="S3",nmId=2,forPay=0,priceWithDisc=0)]
+    jobs = {k:{"last_success":1} for k in src.KINDS["wb"]}
+    report = build("wb", rows, {("1","RUB"):Decimal(30),("2","RUB"):Decimal(0)}, jobs, 2, date(2026,12,16))
+    summary = report["summaries"][0]
+    assert summary["revenue"] is summary["fees"] is None and summary["profit"] == 80
+    products = {p["sku"]:p for p in report["products"]}
+    p = products["1"]
+    assert p["payout"] == 140 and p["profit"] == 80 and p["abc"] == "—"
+    assert p["revenue"] is p["fees"] is p["margin"] is None
+    assert products["2"]["revenue"] == products["2"]["profit"] == 0
+    assert [day["revenue"] for day in report["trend"]["RUB"]] == [0, None]
+
+
+def test_ozon_cost_alias_is_scoped_and_unambiguous():
+    rows = [record("products",7,"",id=7,sku=700,sources=[{"sku":701}],currency_code="RUB"),
+            record("orders_fbo","x","2026-12-16",posting_number="x",status="delivered",
+                   products=[{"sku":700,"quantity":1,"price":"100","currency_code":"RUB"}],
+                   financial_data={"products":[{"product_id":700,"payout":80}]})]
+    jobs = {k:{"last_success":1} for k in src.KINDS["ozon"]}
+
+    def sold(costs):
+        result = build("ozon", rows, costs, jobs, 1, date(2026,12,16))
+        return next(p for p in result["products"] if p["sold"])
+
+    legacy = {("700","RUB"):Decimal(30)}
+    p = sold(legacy)
+    assert (p["sku"],p["cost"],p["profit"]) == ("7",30,50)
+    assert sold({**legacy, ("7","RUB"):Decimal(0)})["profit"] == 80
+    assert sold({("700","USD"):Decimal(30)})["cost"] is None
+    assert sold({**legacy, ("701","RUB"):Decimal(40)})["cost"] is None
+    rows.append(record("products",700,"",id=700,sku=900,currency_code="RUB"))
+    assert sold(legacy)["cost"] is None

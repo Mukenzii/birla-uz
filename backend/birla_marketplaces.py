@@ -2,7 +2,8 @@
 import json
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
+from .marketplace_report import market_today
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ConfigDict
@@ -39,8 +40,9 @@ CREATE TABLE IF NOT EXISTS mp_costs(
 
 
 def enqueue(tenant, market, cid):
-    end = date.today().isoformat()
-    start = (date.today()-timedelta(days=89)).isoformat()
+    today = market_today(market)
+    end = today.isoformat()
+    start = (today-timedelta(days=89)).isoformat()
     with db() as c:
         c.execute('INSERT OR IGNORE INTO mp_accounts(connection_id) VALUES(?)', (cid,))
         for kind in source.KINDS[market]:

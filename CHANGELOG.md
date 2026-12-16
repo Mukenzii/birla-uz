@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 — 2026-12-16
+
+- Uzum News is a read-only seller feed. The six-hour monitor automatically publishes new articles in English, Russian and Latin-script Uzbek together after validation. The reviewer allowlist, editing API and approval interface have been removed. Previously unpublished material remains hidden. Summaries link to Uzum and can contain errors.
+- The monitor retains nested article paragraphs, ignores hidden build data and saves successful news changes even if a different article fails. Failed items retry independently with their last successful evidence intact.
+- Ozon reporting and import dates use UTC. Wildberries keeps Moscow time. Missing sale prices now leave revenue, fees and margins unknown, preserving real zeroes and independently known payouts. Ozon product costs fall back to unambiguous prior SKU costs in the same currency, with explicit product costs taking precedence.
+- Verified in disposable storage and an isolated browser. All 458 repository backend tests, 70 frontend tests, the UI audit and production build passed. The QA run did not restart or deploy the existing service, publish live news or send Telegram messages.
+
 ## 0.9.0 — 2026-12-16
 
 - Replaced manual announcements and built-in posts with a read-only Uzum News feed. Only explicitly configured news reviewers can see unpublished articles, compare source text, edit translations, approve, dismiss or withdraw. Workspace ownership no longer grants editorial access.
