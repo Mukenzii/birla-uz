@@ -1,8 +1,19 @@
+import { ChevronRight, ExternalLink, Compare } from "@/icons";
+import { Disclosure } from "./ui/disclosure";
+import { Modal } from "./ui/dialog";
 import { useRef, useState } from "react";
 import { api } from "./api";
 import { t, formatMessage, serverMessage } from "./i18n";
 import { getLocale } from "./locale";
-import { Badge, Button, Card, Field, Heading, Text } from "./ui/primitives";
+import {
+  ActionLink,
+  Badge,
+  Button,
+  Card,
+  Field,
+  Heading,
+  Text,
+} from "./ui/primitives";
 import { cardGuidance, compareCard, type CardBenchmark } from "./card-guidance";
 import type { Product } from "./listing-model";
 
@@ -17,22 +28,24 @@ export function CardAdvice({
   const missing = checks.filter((x) => !x.done).slice(0, 3);
   return (
     <Card className="listing-stack">
-      <Heading>{t("Как улучшить карточку")}</Heading>
+      <Heading>{t("Советы по карточке")}</Heading>
       {missing.length ? (
         <>
           <Text size="label" tone="muted">
             {t("Сначала заполните")}
           </Text>
-          {missing.map((x) => (
-            <Button
-              variant="row"
-              key={x.label}
-              onClick={() => jump(x.step, x.anchor)}
-            >
-              {t(x.label)}
-              <span aria-hidden="true">→</span>
-            </Button>
-          ))}
+          <div className="ui-action-list">
+            {missing.map((x) => (
+              <Button
+                variant="row"
+                key={x.label}
+                onClick={() => jump(x.step, x.anchor)}
+              >
+                <span>{t(x.label)}</span>
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            ))}
+          </div>
         </>
       ) : (
         <Text size="label" tone="muted">
@@ -47,7 +60,8 @@ export function CardAdvice({
           key={x.text}
           onClick={() => jump(x.step, x.anchor)}
         >
-          {t(x.text)}
+          <Text as="span" size="label">{t(x.text)}</Text>
+          <ChevronRight aria-hidden="true" />
         </Button>
       ))}
       <Text size="caption" tone="muted">
@@ -79,9 +93,10 @@ export function CardComparisonResult({
   return (
     <div className="listing-stack">
       <Text>{benchmark.title}</Text>
-      <a href={benchmark.url} target="_blank" rel="noreferrer">
+      <ActionLink href={benchmark.url} target="_blank" rel="noreferrer">
+        <ExternalLink aria-hidden="true" />
         {t("Открыть карточку конкурента")}
-      </a>
+      </ActionLink>
       <Badge
         tone={
           result.verdict === "stronger"
@@ -103,22 +118,36 @@ export function CardComparisonResult({
       <Text size="caption" tone="muted">
         {formatMessage("Сравнимых показателей: {0} из 3", result.available)}
       </Text>
-      {result.rows.map((row) => (
-        <div key={row.key} className="listing-stack">
-          <Text size="label">{t(labels[row.key])}</Text>
-          <Text size="caption" tone="muted">
-            {row.rival === null
-              ? t("Нет данных конкурента")
-              : formatMessage(
-                  "Вы: {0}/100 · Конкурент: {1}/100",
-                  row.mine,
-                  row.rival,
-                )}
-          </Text>
-        </div>
-      ))}
-      <details>
-        <summary>{t("Как считается сравнение")}</summary>
+      <div className="table-wrap">
+        <table
+          className="ui-comparison-table"
+          aria-label={t("Сравнение контента")}
+        >
+          <thead>
+            <tr>
+              <th scope="col">{t("Показатель")}</th>
+              <th scope="col">{t("Ваша карточка")}</th>
+              <th scope="col">{t("Конкурент")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.rows.map((row) => (
+              <tr key={row.key}>
+                <td>{t(labels[row.key])}</td>
+                <td>{row.mine}/100</td>
+                <td>
+                  {row.rival === null ? (
+                    <span aria-label={t("Нет данных конкурента")}>—</span>
+                  ) : (
+                    `${row.rival}/100`
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Disclosure label={t("Как считается сравнение")}>
         <Text size="caption" tone="muted">
           {t(
             "Название: от 3 слов и 20–90 знаков. Описание: до 200 знаков. Фото: до 3 разных снимков. Более длинный текст и дополнительные фото сверх этих ориентиров не повышают оценку.",
@@ -129,7 +158,7 @@ export function CardComparisonResult({
             "Оцениваем полноту контента, а не качество товара, фотографии, продажи или позицию в поиске. Для вывода нужны минимум 2 показателя и совпадение категории.",
           )}
         </Text>
-      </details>
+      </Disclosure>
       <Text size="caption" tone="muted">
         {t(
           benchmark.source === "public_page"
@@ -144,6 +173,7 @@ export function CardComparisonResult({
   );
 }
 export function CardCompetitor({ product }: { product: Product }) {
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<
     { id: string; title: string; shop: string | null }[]
@@ -213,59 +243,76 @@ export function CardCompetitor({ product }: { product: Product }) {
     }
   };
   return (
-    <Card className="listing-stack">
-      <Heading>{t("Сравнить с конкурентом")}</Heading>
-      <Text size="label" tone="muted">
-        {t("Выберите похожий товар из той же категории.")}
-      </Text>
-      <Field
-        label={t("Ссылка, ID или название товара")}
-        value={query}
-        maxLength={300}
-        onChange={(e) => {
-          serial.current++;
-          setQuery(e.target.value);
-          setBusy(false);
-          setBenchmark(null);
-          setRows([]);
-          setError("");
-          setSearched(false);
-        }}
-      />
-      <Button
-        variant="secondary"
-        disabled={busy || query.trim().length < 2}
-        loading={busy}
-        onClick={search}
-      >
-        {t("Сравнить карточку")}
-      </Button>
-      {error && <Text role="alert">{serverMessage(error)}</Text>}
-      {rows.map((row) => (
-        <Button variant="row" key={row.id} onClick={() => load(row.id)}>
-          <span>
-            {row.title}
-            <small>{row.shop}</small>
-          </span>
+    <>
+      <Card className="listing-stack">
+        <Heading>{t("Сравнить с конкурентом")}</Heading>
+        <Text size="label" tone="muted">
+          {t("Выберите похожий товар из той же категории.")}
+        </Text>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
+          <Compare aria-hidden="true" />
+          {t("Сравнить карточку")}
         </Button>
-      ))}
-      {searched && !rows.length && !benchmark && !busy && !error && (
-        <Text tone="muted" size="label">
-          {t(
-            "В собранных данных товар не найден. Вставьте ссылку на карточку Uzum.",
+      </Card>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("Сравнить с конкурентом")}
+      >
+        <div className="listing-stack">
+          <Text size="label" tone="muted">
+            {t("Выберите похожий товар из той же категории.")}
+          </Text>
+          <Field
+            label={t("Ссылка, ID или название товара")}
+            value={query}
+            maxLength={300}
+            onChange={(e) => {
+              serial.current++;
+              setQuery(e.target.value);
+              setBusy(false);
+              setBenchmark(null);
+              setRows([]);
+              setError("");
+              setSearched(false);
+            }}
+          />
+          <Button
+            variant="secondary"
+            disabled={busy || query.trim().length < 2}
+            loading={busy}
+            onClick={search}
+          >
+            {t("Сравнить карточку")}
+          </Button>
+          {error && <Text role="alert">{serverMessage(error)}</Text>}
+          {rows.map((row) => (
+            <Button variant="row" key={row.id} onClick={() => load(row.id)}>
+              <span>
+                {row.title}
+                <small>{row.shop}</small>
+              </span>
+            </Button>
+          ))}
+          {searched && !rows.length && !benchmark && !busy && !error && (
+            <Text tone="muted" size="label">
+              {t(
+                "В собранных данных товар не найден. Вставьте ссылку на карточку Uzum.",
+              )}
+            </Text>
           )}
-        </Text>
-      )}
-      {benchmark && (
-        <CardComparisonResult product={product} benchmark={benchmark} />
-      )}
-      {!benchmark && (
-        <Text tone="muted" size="caption">
-          {t(
-            "Название ищем в собранных данных. Ссылку проверяем по публичной странице, без публикации вашего черновика.",
+          {benchmark && (
+            <CardComparisonResult product={product} benchmark={benchmark} />
           )}
-        </Text>
-      )}
-    </Card>
+          {!benchmark && (
+            <Text tone="muted" size="caption">
+              {t(
+                "Название ищем в собранных данных. Ссылку проверяем по публичной странице, без публикации вашего черновика.",
+              )}
+            </Text>
+          )}
+        </div>
+      </Modal>
+    </>
   );
 }

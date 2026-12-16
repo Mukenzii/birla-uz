@@ -1,3 +1,4 @@
+import { Disclosure } from "./ui/disclosure";
 import { cardGuidance } from "./card-guidance";
 import { CardAdvice, CardCompetitor } from "./card-assistant";
 import { CompletionMeter } from "./ui/completion-meter";
@@ -10,6 +11,7 @@ import { t } from "./i18n";
 import { useState } from "react";
 import {
   Button,
+  Badge,
   Card,
   Field,
   Heading,
@@ -563,16 +565,9 @@ export function UzumCardForm({
           <Card className="listing-stack">
             <div className="uc-count">
               <Heading>{uiText("Основные поля")}</Heading>
-              <Text tone="muted">
-                {uiMessage("{0} из {1}", done, checks.length)}
-              </Text>
+              <Badge>{done} / {checks.length}</Badge>
             </div>
-            <progress
-              value={done}
-              max={checks.length}
-              aria-label={uiText("Основные поля")}
-            />
-            <details><summary>{uiText("Показать все поля")}</summary>
+            <Disclosure label={uiText("Показать все поля")}>
               {checks.map(({label, done: ok, step: key, anchor: id}) => (
                 <Button
                   variant="text"
@@ -589,7 +584,7 @@ export function UzumCardForm({
                   {uiText(label)}
                 </Button>
               ))}
-            </details>
+            </Disclosure>
             <div className="uc-actions">
               <Button variant="primary" onClick={onSave}>
                 {uiText("Сохранить черновик")}

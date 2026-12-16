@@ -36,6 +36,9 @@ export function Button({
     </button>
   );
 }
+export function ActionLink({className = "", children, ...props}: ComponentPropsWithRef<"a">) {
+  return <a {...props} className={`ui-action-link ${className}`}>{translate(children)}</a>;
+}
 export function Input({
   className = "",
   ...props

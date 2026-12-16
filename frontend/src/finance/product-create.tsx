@@ -11,6 +11,7 @@ import { useSession } from "./session";
 import { goTo } from "./routes";
 import { Modal } from "./parts";
 import {
+  ActionLink,
   Badge,
   Button,
   Card,
@@ -476,14 +477,14 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                       {uiText("Проверить статус")}
                     </Button>
                   )}
-                  <a
+                  <ActionLink
                     className="ui-button"
                     href={product.market === "uzum" && draft.external_id && product.uzum_shop_id ? `https://seller.uzum.uz/seller/${product.uzum_shop_id}/products/all/id/${draft.external_id}/main` : cabinet[product.market]}
                     target="_blank"
                     rel="noreferrer"
                   >
                     {uiText("Открыть кабинет")} <ExternalLink />
-                  </a>
+                  </ActionLink>
                 </div>
               )}
             </Card>
@@ -506,7 +507,7 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   options={[{value: "", label: uiText("Выберите магазин")}, ...uzumPublishing.shops.map(x => ({value: x.id, label: x.name}))]}
                   onChange={id => change({uzum_shop_id: id})} disabled={busy || !!draft?.external_id}/>
                 <Button variant="primary" disabled={busy || !product.uzum_shop_id} loading={busy} onClick={() => saveClick(true)}>{uiText(draft?.external_id ? "Обновить карточку в Uzum Seller" : "Создать карточку в Uzum Seller")}</Button>
-              </> : <Text><a href="/reviews">{uiText("Подключите аккаунт Uzum Seller в разделе отзывов.")}</a></Text>}
+              </> : <Text><ActionLink href="/reviews">{uiText("Подключите аккаунт Uzum Seller в разделе отзывов.")}</ActionLink></Text>}
             </Card>
           )}
           <fieldset
@@ -713,14 +714,14 @@ export default function ProductCreatePage({ backRef }: { backRef: Ref<() => void
                   >
                     {uiText("Скачать данные товара")}
                   </Button>
-                  <a
+                  <ActionLink
                     className="ui-button"
                     href={cabinet.uzum}
                     target="_blank"
                     rel="noreferrer"
                   >
                     {uiText("Открыть Uzum")} <ExternalLink />
-                  </a>
+                  </ActionLink>
                 </>
               )}
             </div>

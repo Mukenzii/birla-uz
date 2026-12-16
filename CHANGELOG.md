@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — 2026-12-16
+
+- Aligned product-card guidance with the Birla UI kit: shared disclosure buttons, Jiggicons navigation arrows, consistent action links and aligned comparison columns. Removed the duplicate sidebar progress bar.
+- Moved competitor search and results into the existing shared dialog to keep the editor compact. Completion calculations, suggestions and competitor data remain unchanged.
+- Added the actual comparison result and disclosure controls to the UI-kit catalog; retained English, Russian and Uzbek copy.
+- Fixed the comparison table's inherited desktop minimum width and kept numeric scores on one line at 320 px. Used the shared compact badge for the basic-field count.
+- Validation: unchanged UI audit, 70 frontend tests and production build pass. Isolated browser checks covered RU/EN/UZ, keyboard disclosure and dialog focus return, plus comparison containment at 320/768/1024/1440 px. No marketplace or Telegram writes were performed during verification.
+
 ## 0.7.0 — 2026-12-16
 
 - Added live Uzum product-card completion across 11 basic fields, including bilingual content, photos, brand, SKU, price, package dimensions and IKPU. All generated variants must be filled; optional media do not inflate completion. Category validation remains separate.

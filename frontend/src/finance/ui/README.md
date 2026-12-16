@@ -63,3 +63,9 @@ Use `Button` variants `row`/`picker` for category rows and dialog triggers, and 
 The `kit-marketplace-sync` catalog section uses the production marketplace banner with fixed running, paused, retrying, error and completed states for WB/Ozon, without querying accounts. Completion renders no banner; reduced-motion follows the shared sync CSS.
 
 `CompletionMeter` presents a bounded, labelled percentage and explanatory note. Its catalog examples cover empty, partial and complete states. Completion is separate from marketplace validation.
+
+### Card assistant presentation
+
+Keep the product-card form primary. Show one CompletionMeter, compact advice rows with shared Jiggicons, and open competitor search/results in the existing Modal. Use Disclosure for optional checklist/methodology text, ActionLink for navigation (including visited state), and the token-based ui-comparison-table for aligned score columns. Preserve calculation rules and data fetching. The kit-card-assistant catalog example exercises the production result component with missing competitor data.
+
+Layout regression gate: open a populated comparison dialog at 320/768/1024/1440 px. The table must fit its wrapper (`scrollWidth <= clientWidth`), each score cell must fit, and `100/100` must stay on one line. Do not inherit the legacy global table minimum width. Verify the method disclosure with Enter and Escape returning focus to the comparison trigger. Check labels in RU/EN/UZ.

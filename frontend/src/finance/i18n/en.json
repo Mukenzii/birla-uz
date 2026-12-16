@@ -3678,5 +3678,8 @@
   "Заполнение карточки": "Card completion",
   "Заполнено {0} из {1} основных полей. Свойства категории проверяются отдельно.": "{0} of {1} basic fields complete. Category properties are checked separately.",
   "Показать все поля": "Show all fields",
-  "Прогресс карточки": "Card progress"
+  "Прогресс карточки": "Card progress",
+  "Советы по карточке": "Card tips",
+  "Сравнение контента": "Content comparison",
+  "Ваша карточка": "Your card"
 }

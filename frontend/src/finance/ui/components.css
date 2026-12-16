@@ -508,3 +508,24 @@ button.ui-button.ui-file-picker[data-over="true"]:not(:disabled) {
 @media (max-width: 700px) {
   .ui-step-navigation > button.ui-button { font-size: var(--text-caption); flex-direction: column; text-align: center; padding: var(--space-8) var(--space-4); gap: var(--space-6); }
 }
+
+/* Navigation links share the kit's action color, icons and focus contract. */
+.ui-action-link,
+.ui-action-link:visited { display: inline-flex; align-items: center; gap: var(--space-8); color: var(--color-brand); font-size: var(--text-label); line-height: var(--leading-body); text-decoration: none; border-radius: var(--radius-8); overflow-wrap: anywhere; }
+.ui-action-link:hover { text-decoration: underline; }
+.ui-action-link > svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
+.ui-disclosure { min-width: 0; }
+button.ui-button.ui-disclosure-trigger { width: 100%; justify-content: space-between; text-align: left; white-space: normal; padding-inline: 0; }
+.ui-disclosure-trigger > svg { width: var(--icon-sm); height: var(--icon-sm); flex: none; }
+.ui-disclosure-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.ui-disclosure-content { display: grid; gap: var(--space-12); padding-top: var(--space-12); }
+.ui-action-list { display: grid; gap: var(--space-4); min-width: 0; }
+.ui-action-list .ui-button[data-variant="row"] { font-size: var(--text-label); }
+table.ui-comparison-table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; font-size: var(--text-label); }
+.ui-comparison-table :is(th,td) { padding: var(--space-12) var(--space-8); border-bottom: var(--stroke) solid var(--color-border); white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+.ui-comparison-table th { color: var(--color-muted); font-size: var(--text-caption); font-weight: var(--weight-regular); }
+.ui-comparison-table :is(th,td):first-child { text-align: left; width: 40%; padding-left: 0; }
+.ui-comparison-table :is(th,td):not(:first-child) { text-align: right; }
+.ui-comparison-table td:not(:first-child) { white-space: nowrap; }
+.ui-comparison-table :is(th,td):last-child { padding-right: 0; }
+.ui-comparison-table tbody tr:last-child td { border-bottom: 0; }

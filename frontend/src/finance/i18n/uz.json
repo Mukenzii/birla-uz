@@ -3678,5 +3678,8 @@
   "Заполнение карточки": "Kartaning to‘ldirilishi",
   "Заполнено {0} из {1} основных полей. Свойства категории проверяются отдельно.": "{1} ta asosiy maydondan {0} tasi to‘ldirildi. Toifa xususiyatlari alohida tekshiriladi.",
   "Показать все поля": "Barcha maydonlarni ko‘rsatish",
-  "Прогресс карточки": "Karta jarayoni"
+  "Прогресс карточки": "Karta jarayoni",
+  "Советы по карточке": "Karta bo‘yicha tavsiyalar",
+  "Сравнение контента": "Kontentni taqqoslash",
+  "Ваша карточка": "Sizning kartangiz"
 }

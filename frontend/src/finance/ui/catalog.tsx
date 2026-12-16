@@ -1,3 +1,6 @@
+import { Disclosure } from "./disclosure";
+import { CardComparisonResult } from "../card-assistant";
+import { emptyProduct } from "../listing-model";
 import { CompletionMeter } from "./completion-meter";
 import { t as uiText } from "../i18n";
 import { FilePicker } from "./file-picker";
@@ -319,6 +322,11 @@ export default function UICatalog() {
       <SyncBannerDemo />
       <MarketplaceSyncDemo />
       <ProductControlsDemo />
+      <Card className="ui-kit-stack" id="kit-card-assistant">
+        <Heading>{translate("Советы по карточке")}</Heading>
+        <Disclosure label={translate("Показать все поля")}><Text size="label">{translate("Название товара")}</Text></Disclosure>
+        <CardComparisonResult product={{...emptyProduct(),category_id:1,title:"Книга об истории Самарканда",title_uz:"Samarqand tarixi haqida kitob",description:"Описание",images:[]}} benchmark={{id:"123",category_id:1,title:"Книга об истории Самарканда",description:"",photo_count:null,price:null,observed_at:"",source:"saved_observation",url:"https://uzum.uz/ru/product/item-123"}}/>
+      </Card>
       <section id="kit-metrics">
         <Heading>{translate("Показатели с одинаковой сеткой")}</Heading>
         <Text tone="muted">{translate("Значение и сравнение остаются на одной высоте даже при переносе пояснения.")}</Text>
