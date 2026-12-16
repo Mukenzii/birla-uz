@@ -68,7 +68,7 @@ export function RichTextField({
             aria-pressed={editor?.isActive("bold") || false}
             onClick={() => editor?.chain().focus().toggleBold().run()}
           >
-            <strong>{uiText("Ж")}</strong>
+            <strong aria-hidden="true" translate="no">B</strong>
           </Button>
           <Button
             size="sm"
@@ -77,7 +77,7 @@ export function RichTextField({
             aria-pressed={editor?.isActive("italic") || false}
             onClick={() => editor?.chain().focus().toggleItalic().run()}
           >
-            <em>{uiText("К")}</em>
+            <em aria-hidden="true" translate="no">I</em>
           </Button>
           <Select
             label={formatMessage("Стиль текста: {0}", label)}

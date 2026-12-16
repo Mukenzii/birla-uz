@@ -1,7 +1,8 @@
-import { useRef } from "react";
 import { Plus, Star, Upload, X } from "@/icons";
 import { Tooltip, TooltipProvider } from "./ui/tooltip";
 import { t } from "./i18n";
+import { Button } from "./ui/primitives";
+import { FilePicker } from "./ui/file-picker";
 import "./listing-gallery.css";
 
 export function ListingGallery({
@@ -19,29 +20,15 @@ export function ListingGallery({
   onChange: (urls: string[]) => void;
   add: (files: File[]) => void;
 }) {
-  const picker = useRef<HTMLInputElement>(null);
   const empty = images.length === 0;
   return (
     <TooltipProvider delayDuration={200}>
-      <input
-        hidden
-        type="file"
-        ref={picker}
-        disabled={disabled}
-        multiple={limit > 1}
-        accept="image/jpeg,image/png,image/webp"
-        onChange={(e) => {
-          const files = Array.from(e.target.files || []);
-          e.target.value = "";
-          add(files);
-        }}
-      />
       <div
         className="photo-strip"
         data-empty={empty}
         onDragOver={(e) => {
           e.preventDefault();
-          if (!picker.current?.matches(":disabled"))
+          if (!disabled && !e.currentTarget.closest("fieldset:disabled"))
             e.currentTarget.dataset.over = "true";
         }}
         onDragLeave={(e) => {
@@ -51,7 +38,7 @@ export function ListingGallery({
         onDrop={(e) => {
           e.preventDefault();
           delete e.currentTarget.dataset.over;
-          if (!picker.current?.matches(":disabled"))
+          if (!disabled && !e.currentTarget.closest("fieldset:disabled"))
             add(Array.from(e.dataTransfer.files));
         }}
       >
@@ -65,7 +52,9 @@ export function ListingGallery({
               />
             </a>
             <Tooltip label={t("Удалить фото")}>
-              <button
+              <Button
+                variant="outline"
+                size="icon"
                 className="photo-remove"
                 type="button"
                 disabled={disabled}
@@ -73,13 +62,15 @@ export function ListingGallery({
                 onClick={() => onChange(images.filter((_, j) => i !== j))}
               >
                 <X />
-              </button>
+              </Button>
             </Tooltip>
             {i === 0 ? (
               <span className="photo-cover">{t("Главное")}</span>
             ) : (
               <Tooltip label={t("Сделать главным")}>
-                <button
+                <Button
+                  variant="outline"
+                  size="icon"
                   className="photo-star"
                   type="button"
                   disabled={disabled}
@@ -89,26 +80,22 @@ export function ListingGallery({
                   }
                 >
                   <Star />
-                </button>
+                </Button>
               </Tooltip>
             )}
           </div>
         ))}
         {images.length < limit && (
-          <button
+          <FilePicker
             className="photo-add"
-            type="button"
             disabled={disabled}
-            onClick={() => picker.current?.click()}
-          >
-            {empty ? <Upload /> : <Plus />}
-            <span>{empty ? t("Загрузить фото") : t("Добавить фото")}</span>
-            {empty && (
-              <small>
-                {t("Перетащите файлы сюда или выберите на устройстве")}
-              </small>
-            )}
-          </button>
+            multiple={limit > 1}
+            accept="image/jpeg,image/png,image/webp"
+            onFiles={add}
+            icon={empty ? <Upload /> : <Plus />}
+            label={empty ? t("Загрузить фото") : t("Добавить фото")}
+            hint={empty ? t("Перетащите файлы сюда или выберите на устройстве") : undefined}
+          />
         )}
       </div>
       <small className="photo-hint">{hint}</small>

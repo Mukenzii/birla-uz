@@ -55,3 +55,11 @@ Chart updates use the UI motion token (200 ms) with reduced-motion support. Hori
 ### Switches
 
 Use `Switch` for immediate on/off settings. It uses the shared Button focus and disabled behavior with `role="switch"`, a stable accessible label and `aria-checked`. Keep its interactive example in the catalogue. Hidden notification options are removed from keyboard navigation when the master switch is off.
+
+### Product-card controls
+
+Use `Button` variants `row`/`picker` for category rows and dialog triggers, and `size="icon"` for compact labelled photo actions. `FilePicker` owns the hidden shared Input, file-dialog trigger, file reset, and disabled-aware drop handling; the caller owns validation and uploading. `StepNavigation` owns wizard button layout and current-step semantics. These controls inherit shared focus and disabled behavior. Interactive and disabled examples are under `kit-product-controls`.
+
+The `kit-marketplace-sync` catalog section uses the production marketplace banner with fixed running, paused, retrying, error and completed states for WB/Ozon, without querying accounts. Completion renders no banner; reduced-motion follows the shared sync CSS.
+
+`CompletionMeter` presents a bounded, labelled percentage and explanatory note. Its catalog examples cover empty, partial and complete states. Completion is separate from marketplace validation.

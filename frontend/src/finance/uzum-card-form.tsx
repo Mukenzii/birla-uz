@@ -1,3 +1,7 @@
+import { cardGuidance } from "./card-guidance";
+import { CardAdvice, CardCompetitor } from "./card-assistant";
+import { CompletionMeter } from "./ui/completion-meter";
+import { StepNavigation } from "./ui/step-navigation";
 import { getLocale } from "./locale";
 import { formatMessage as uiMessage } from "./i18n";
 import { t as uiText } from "./i18n";
@@ -100,40 +104,14 @@ export function UzumCardForm({
       document.getElementById(id)?.scrollIntoView({ block: "start" }),
     );
   };
-  const checks = [
-    ["Категория", !!p.category_id, "content", "uc-category"],
-    [
-      "Название на двух языках",
-      !!(p.title.trim() && p.title_uz.trim()),
-      "content",
-      "uc-title",
-    ],
-    [
-      "Описание на двух языках",
-      !!(p.description.trim() && p.description_uz.trim()),
-      "content",
-      "uc-description",
-    ],
-    ["Фотографии", p.images.some(Boolean), "content", "uc-media"],
-    ["SKU товара", !!p.offer_id.trim(), "sku", "uc-code"],
-    ["Цена продажи", p.price > c.discount, "sku", "uc-price"],
-  ] as const;
-  const done = checks.filter((x) => x[1]).length;
+  const {checks, done, percent} = cardGuidance(p);
   return (
     <>
-      <nav id="uc-steps" aria-label={uiText("Шаг создания карточки")}>
-        {steps.map(([key, label], i) => (
-          <button
-            key={key}
-            type="button"
-            aria-current={step === key ? "step" : undefined}
-            onClick={() => jump(key)}
-          >
-            <span>{i + 1}</span>
-            {uiText(label)}
-          </button>
-        ))}
-      </nav>
+      <Card><CompletionMeter value={percent} label={uiText("Заполнение карточки")} note={uiMessage("Заполнено {0} из {1} основных полей. Свойства категории проверяются отдельно.", done, checks.length)}/></Card>
+      <StepNavigation id="uc-steps" label={uiText("Шаг создания карточки")}
+        steps={steps.map(([value, label]) => ({value, label: uiText(label)}))}
+        value={step} onChange={jump}/>
+
       <div className="uc-editor">
         <div className="uc-content">
           {step === "content" && (
@@ -205,7 +183,7 @@ export function UzumCardForm({
                 </Text>
               </Card>
               {p.category_id > 0 && (
-                <Card className="listing-stack">
+                <Card id="uc-brand" className="listing-stack">
                   <Heading>{uiText("Производство и бренд")}</Heading>
                   <div className="listing-fields">
                     <div className="listing-stack">
@@ -586,7 +564,7 @@ export function UzumCardForm({
             <div className="uc-count">
               <Heading>{uiText("Основные поля")}</Heading>
               <Text tone="muted">
-                {done}{uiText(" из ")}{checks.length}
+                {uiMessage("{0} из {1}", done, checks.length)}
               </Text>
             </div>
             <progress
@@ -594,11 +572,11 @@ export function UzumCardForm({
               max={checks.length}
               aria-label={uiText("Основные поля")}
             />
-            <div>
-              {checks.map(([label, ok, key, id]) => (
-                <button
-                  type="button"
-                  key={id}
+            <details><summary>{uiText("Показать все поля")}</summary>
+              {checks.map(({label, done: ok, step: key, anchor: id}) => (
+                <Button
+                  variant="text"
+                  key={label}
                   className="uc-link"
                   onClick={() => jump(key, id)}
                 >
@@ -609,9 +587,9 @@ export function UzumCardForm({
                     {ok && <Check />}
                   </span>
                   {uiText(label)}
-                </button>
+                </Button>
               ))}
-            </div>
+            </details>
             <div className="uc-actions">
               <Button variant="primary" onClick={onSave}>
                 {uiText("Сохранить черновик")}
@@ -624,6 +602,8 @@ export function UzumCardForm({
               {uiText(dirty ? "Есть несохранённые изменения. " : "")}{uiText("Черновик сохраняется в Birla. Для передачи используйте «Создать карточку в Uzum Seller».")}
             </Text>
           </Card>
+          <CardAdvice product={p} jump={jump}/>
+          <CardCompetitor product={p}/>
         </aside>
       </div>
     </>

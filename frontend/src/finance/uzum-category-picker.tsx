@@ -102,9 +102,8 @@ export function UzumCategoryPicker({
   return (
     <div className="listing-stack">
       <Heading>{uiText("Категория товара *")}</Heading>
-      <button
-        type="button"
-        className="uc-pick"
+      <Button
+        variant="picker"
         aria-haspopup="dialog"
         onClick={() => {
           setOpen(true);
@@ -114,7 +113,7 @@ export function UzumCategoryPicker({
         }}
       >
         {selected ? displayPath(selected) : product.category_name || uiText("Выберите категорию")} <ChevronRight />
-      </button>
+      </Button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
@@ -161,10 +160,9 @@ export function UzumCategoryPicker({
               )}
               <div key={parent?.id + query} className="uc-list">
                 {(query.trim() ? results.slice(0, 100) : results).map((r) => (
-                  <button
-                    type="button"
+                  <Button
+                    variant="row"
                     key={r.id}
-                    className="uc-option"
                     onClick={() => choose(r)}
                   >
                     <CategoryIcon root={r.chain[0].name.ru} />
@@ -173,7 +171,7 @@ export function UzumCategoryPicker({
                       {query.trim() && <small>{displayPath(r)}</small>}
                     </span>
                     {!r.leaf && <ChevronRight />}
-                  </button>
+                  </Button>
                 ))}
                 {!failed && !rows.length && <Skeleton shape="list" />}
                 {!results.length && (failed || rows.length > 0) && (

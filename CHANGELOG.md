@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.7.0 — 2026-12-16
+
+- Added live Uzum product-card completion across 11 basic fields, including bilingual content, photos, brand, SKU, price, package dimensions and IKPU. All generated variants must be filled; optional media do not inflate completion. Category validation remains separate.
+- Added focused, clickable content advice while editing. The existing UI kit and Russian, English and Uzbek translations are preserved.
+- Added competitor lookup by product link/ID or collected product name. Public content is read without Seller credentials or publishing the draft; blocked or missing pages fall back to dated saved observations with unknown content explicitly marked.
+- Compares title detail, description coverage and photo count using disclosed editorial rules. A verdict requires the same category and at least two known indicators. This measures content completeness, not photo quality, sales performance or search rank.
+- Includes the pending 0.6.2 UI-kit repairs below. No product publication or Telegram test messages are part of this change.
+- Validation: 70 frontend tests, 71 targeted backend tests, unchanged UI audit and production build passed. Synthetic browser checks covered live completion, advice links, comparison states and three languages at 320 px. Local health reports 0.7.0. A read-only live public-card check returned category, description and three photos; no listing was created or changed.
+
+## 0.6.2 — 2026-12-16 (local QA candidate)
+
+- Replaced product-card category, wizard, gallery and file-upload controls with shared UI-kit primitives and token-based spacing. Preserved category navigation, cover ordering, file limits and disabled states.
+- Added reusable file-picker and step-navigation components, documented button variants and deterministic marketplace first-sync examples for running, paused, retrying, error and completed states. Completed imports hide the banner.
+- Kept rich-text Bold/Italic glyphs as stable B/I symbols across locales, with translated accessible labels and preserved formatting toggles.
+- Fixed complete file-selection labels and media-format hints in English and Uzbek; Russian remains supported. Updated the navigation regression expectation to include Marketplaces.
+- This candidate is not deployed or pushed. Verification uses isolated synthetic data; live uploads, marketplace writes and Telegram delivery are outside this repair. Existing untranslated category taxonomy and separately reported financial-test failures remain outside this change.
+
 ## 0.6.1 — 2026-12-16
 
 - Reused the existing Uzum sync animation for the first Wildberries and Ozon imports, visible in the marketplace workspace and Settings → Stores. Progress shows completed import sections and received pages, using saved job state instead of simulated timers.

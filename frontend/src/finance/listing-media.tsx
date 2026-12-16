@@ -1,9 +1,9 @@
 import { formatMessage as localeMessage } from "./i18n";
 import { t as uiText } from "./i18n";
 import { Skeleton } from "./ui/skeleton";
+import { FilePicker } from "./ui/file-picker";
 import { ListingGallery } from "./listing-gallery";
-import { Upload } from "@/icons";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button, Field, Text, Heading } from "./ui/primitives";
 
 export function ListingMedia({
@@ -26,7 +26,6 @@ export function ListingMedia({
   onError: (message: string) => void;
 }) {
   const [link, setLink] = useState("");
-  const picker = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const accept =
     kind === "video"
@@ -117,48 +116,20 @@ export function ListingMedia({
       ) : (
         <>
           {value.length < limit && (
-            <>
-              <input
-                hidden
-                ref={picker}
-                type="file"
-                accept={accept}
-                multiple={limit > 1}
-                onChange={(e) => {
-                  const files = Array.from(e.target.files || []);
-                  e.target.value = "";
-                  void upload(files);
-                }}
-              />
-              <button
-                type="button"
-                className="uc-drop"
-                onClick={() => picker.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.currentTarget.dataset.over = "true";
-                }}
-                onDragLeave={(e) => delete e.currentTarget.dataset.over}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  delete e.currentTarget.dataset.over;
-                  if (!e.currentTarget.matches(":disabled"))
-                    void upload(Array.from(e.dataTransfer.files));
-                }}
-              >
-                <Upload />
-                {uiText("Выбрать")} {limit > 1 ? "файлы" : "файл"}
-                <small>
-                  {kind === "video"
-                    ? "MP4 до 3 МБ, 1080 × 1440 px"
-                    : kind === "photo360"
-                      ? "P3D или ZIP до 10 МБ"
-                      : kind === "description"
-                        ? "JPG или WebP до 3 МБ"
-                        : "JPG или PNG до 5 МБ. Для PDF загрузите скриншоты страниц."}
-                </small>
-              </button>
-            </>
+            <FilePicker
+              accept={accept}
+              multiple={limit > 1}
+              disabled={loading}
+              onFiles={upload}
+              label={uiText(limit > 1 ? "Выбрать файлы" : "Выбрать файл")}
+              hint={uiText(kind === "video"
+                ? "MP4 до 3 МБ, 1080 × 1440 px"
+                : kind === "photo360"
+                  ? "P3D или ZIP до 10 МБ"
+                  : kind === "description"
+                    ? "JPG или WebP до 3 МБ"
+                    : "JPG или PNG до 5 МБ. Для PDF загрузите скриншоты страниц.")}
+            />
           )}
           {value.map((url, i) => (
             <div className="uc-count" key={url + i}>
@@ -167,6 +138,7 @@ export function ListingMedia({
               </a>
               <Button
                 variant="text"
+                disabled={loading}
                 size="sm"
                 onClick={() => onChange(value.filter((_, n) => n !== i))}
               >
@@ -187,7 +159,7 @@ export function ListingMedia({
             />
             <Button
               variant="secondary"
-              disabled={!link || value.length >= limit}
+              disabled={loading || !link || value.length >= limit}
               onClick={() => {
                 try {
                   const url = new URL(link);

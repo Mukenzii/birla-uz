@@ -1,0 +1,30 @@
+.ui-completion-meter {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.ui-completion-meter > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ui-completion-meter progress {
+  width: 100%;
+  height: var(--space-6);
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-circle);
+  overflow: hidden;
+  background: var(--color-ocean);
+  accent-color: var(--color-brand);
+}
+.ui-completion-meter progress::-webkit-progress-bar {
+  background: var(--color-ocean);
+}
+.ui-completion-meter progress::-webkit-progress-value {
+  background: var(--color-brand);
+}
+.ui-completion-meter progress::-moz-progress-bar {
+  background: var(--color-brand);
+}

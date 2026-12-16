@@ -42,7 +42,7 @@ function useAccounts() {
 }
 
 /** Reuses the Uzum UI-kit animation; progress comes from committed import sections. */
-function MarketplaceFirstSync({account}: {account: Account | undefined}) {
+export function MarketplaceFirstSync({account}: {account: Account | undefined}) {
   const progress = account?.first_sync;
   if (!account?.account || !progress) return null;
   const active = progress.state === "queued" || progress.state === "running";

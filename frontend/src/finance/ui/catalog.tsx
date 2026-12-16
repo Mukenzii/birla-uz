@@ -1,9 +1,14 @@
+import { CompletionMeter } from "./completion-meter";
 import { t as uiText } from "../i18n";
+import { FilePicker } from "./file-picker";
+import { StepNavigation } from "./step-navigation";
+import { MarketplaceFirstSync } from "../marketplaces";
+import { formatMessage } from "../i18n";
 import { Switch } from "./switch";
 import { RichTextField } from "./rich-text-field";
 import { t as translate } from "../i18n";
 import { useEffect, useState } from "react";
-import { Check, Download, Plus } from "@/icons";
+import { Check, Download, Plus, ChevronRight, X } from "@/icons";
 import * as Icons from "@/icons";
 import {
   Button,
@@ -75,6 +80,7 @@ export default function UICatalog() {
   }, [saving]);
   return (
     <div className="ui-catalog">
+      <Card className="ui-kit-stack"><Heading>{translate("Прогресс карточки")}</Heading>{[0,55,100].map(value=><CompletionMeter key={value} value={value} label={translate("Заполнение карточки")} note={formatMessage("Заполнено {0} из {1} основных полей. Свойства категории проверяются отдельно.",Math.round(value/100*11),11)}/>)}</Card>
       <Card className="ui-kit-header">
         <div>
           <Text size="label" tone="muted">
@@ -311,6 +317,8 @@ export default function UICatalog() {
         </div>
       </Card>
       <SyncBannerDemo />
+      <MarketplaceSyncDemo />
+      <ProductControlsDemo />
       <section id="kit-metrics">
         <Heading>{translate("Показатели с одинаковой сеткой")}</Heading>
         <Text tone="muted">{translate("Значение и сравнение остаются на одной высоте даже при переносе пояснения.")}</Text>
@@ -364,4 +372,41 @@ function SyncBannerDemo() {
       <SyncBannerView progress={progress} />
     </section>
   );
+}
+
+
+/** Fixed, isolated states: never queries or changes a marketplace account. */
+function MarketplaceSyncDemo() {
+  const [state, setState] = useState("running");
+  const [market, setMarket] = useState<"wb" | "ozon">("wb");
+  return <Card id="kit-marketplace-sync" className="ui-kit-stack">
+    <Heading>{translate("Первая загрузка маркетплейса")}</Heading>
+    <Text tone="muted">{translate("Примеры состояний интерфейса. Подключения и данные магазинов не изменяются.")}</Text>
+    <Segments<"wb" | "ozon"> label={translate("Маркетплейс")} value={market} onChange={setMarket} items={[["wb", "Wildberries"], ["ozon", "Ozon"]]}/>
+    <Select label={translate("Состояние загрузки данных")} value={state} onChange={setState}
+      options={[["running", "Синхронизация…"], ["paused", "Синхронизация приостановлена"], ["waiting", "Ожидание повторной попытки"], ["error", "Ошибка"], ["completed", "Обновлено"]].map(([value,label]) => ({value,label:translate(label)}))}/>
+    <MarketplaceFirstSync account={{market, account:{id:"catalog-only", name:market, enabled:state!=="paused"}, datasets:[],
+      first_sync:state==="completed" ? null : {state, completed:3, total:6, kind:"products", pages:12,
+        error:state==="waiting" ? "rate_limit" : state==="error" ? "permission" : ""}}}/>
+    {state==="completed" && <Text role="status">{translate("Загрузка завершена. Баннер скрыт.")}</Text>}
+  </Card>;
+}
+
+function ProductControlsDemo() {
+  const [step, setStep] = useState("content");
+  const [files, setFiles] = useState(0);
+  const [disabled, setDisabled] = useState(false);
+  return <Card id="kit-product-controls" className="ui-kit-stack">
+    <Heading>{translate("Элементы карточки товара")}</Heading>
+    <Text tone="muted">{translate("Примеры состояний интерфейса. Подключения и данные магазинов не изменяются.")}</Text>
+    <Switch checked={disabled} onChange={setDisabled} label={translate("Отключить элементы")}/>
+    <StepNavigation label={translate("Шаг создания карточки")} value={step} onChange={setStep}
+      steps={[["content","Карточка товара"],["sku","SKU и цены"],["properties","Свойства товара"]].map(([value,label]) => ({value,label:translate(label),disabled}))}/>
+    <Button variant="picker" disabled={disabled} onClick={() => setStep("content")}>{translate("Выберите категорию")}<ChevronRight/></Button>
+    <Button variant="row" disabled={disabled} onClick={() => setStep("content")}><span>{translate("Книги")}<small>{translate("Категория товара")}</small></span><ChevronRight/></Button>
+    <div><Button variant="outline" size="icon" disabled={disabled} aria-label={translate("Удалить фото")} onClick={() => setFiles(0)}><X/></Button></div>
+    <FilePicker label={translate("Выбрать файлы")} hint={translate("Файлы остаются на устройстве и не загружаются.")}
+      accept="image/jpeg,image/png,image/webp" multiple disabled={disabled} onFiles={selected=>setFiles(selected.length)}/>
+    <Text role="status">{formatMessage("Выбрано файлов: {0}", files)}</Text>
+  </Card>;
 }

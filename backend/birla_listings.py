@@ -126,6 +126,12 @@ def attribute_list(market: Literal['wb', 'ozon'], category_id: int = Query(gt=0)
     return seller.attributes(market, cred, category_id, type_id)
 
 
+@router.get('/card-benchmark')
+def card_benchmark(product_id: str = Query(pattern=r'^[1-9]\d{0,11}$'), u=Depends(current)):
+    from .card_benchmark import benchmark
+    return benchmark(product_id)
+
+
 @router.get('/uzum-schema')
 def uzum_schema(category_id: int = Query(gt=0), u=Depends(current)):
     credentials(u['tenant_id'], 'uzum')

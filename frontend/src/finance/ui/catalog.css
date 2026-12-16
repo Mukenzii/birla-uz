@@ -168,3 +168,5 @@
 }
 .ui-kit-icon svg { flex-shrink: 0; }
 .ui-kit-icon .ui-text { overflow-wrap: anywhere; text-align: center; }
+
+.ui-kit-stack { display: grid; gap: var(--space-16); min-width: 0; }

@@ -461,3 +461,50 @@ input.ui-input[type="file"]::file-selector-button {
 
 .ui-field-label-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-8); }
 .ui-field-label-row > .ui-button { flex-shrink: 0; }
+
+/* Category/picker rows use the same Button focus and disabled contract. */
+button.ui-button[data-variant="row"],
+button.ui-button[data-variant="picker"] {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-width: 0; gap: var(--space-12);
+  white-space: normal; overflow-wrap: anywhere; text-align: left;
+  padding: var(--space-12); color: var(--color-ink); background: transparent;
+  border-radius: var(--radius-12);
+}
+button.ui-button[data-variant="picker"] {
+  padding: var(--space-14) var(--space-16);
+  background: var(--color-surface); border: var(--stroke) solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+button.ui-button[data-variant="row"]:hover,
+button.ui-button[data-variant="picker"]:hover { background: var(--color-surface-hover); }
+button.ui-button[data-variant="row"] > span { min-width: 0; flex: 1; }
+button.ui-button[data-variant="row"] small { display: block; font-size: var(--text-caption); color: var(--color-muted); margin-top: var(--space-4); }
+button.ui-button[data-variant="row"] svg,
+button.ui-button[data-variant="picker"] svg { flex: none; width: var(--icon-md); height: var(--icon-md); color: var(--color-icon-secondary); }
+button.ui-button[data-size="icon"] {
+  width: var(--control-sm); height: var(--control-sm); min-height: var(--control-sm);
+  padding: 0; border-radius: var(--radius-circle); flex: none;
+}
+button.ui-button[data-size="icon"] > svg { width: var(--icon-sm); height: var(--icon-sm); }
+.ui-input[hidden] { display: none; }
+button.ui-button.ui-file-picker {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 0; gap: var(--space-8); padding: var(--space-20);
+  white-space: normal; text-align: center; font-size: var(--text-label);
+  border-style: dashed; border-color: var(--color-border-strong);
+  border-radius: var(--radius-16); color: var(--color-brand);
+}
+button.ui-button.ui-file-picker:hover:not(:disabled),
+button.ui-button.ui-file-picker[data-over="true"]:not(:disabled) {
+  background: var(--color-brand-soft); border-color: var(--color-brand);
+}
+.ui-file-picker small { font-size: var(--text-caption); color: var(--color-muted); font-weight: var(--weight-regular); }
+.ui-step-navigation { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--color-island); border-radius: var(--radius-card); padding: var(--space-8); scroll-margin-top: var(--space-16); }
+.ui-step-navigation > button.ui-button { min-width: 0; white-space: normal; gap: var(--space-12); padding: var(--space-12); color: var(--color-muted); border-radius: var(--radius-16); font-weight: var(--weight-medium); }
+.ui-step-navigation > button.ui-button[aria-current] { color: var(--color-brand); background: var(--color-brand-soft); }
+.ui-step-navigation > button > span { width: var(--space-28); height: var(--space-28); border-radius: var(--radius-circle); display: grid; place-items: center; background: var(--color-ocean); flex: none; font-size: var(--text-label); }
+.ui-step-navigation > button[aria-current] > span { background: var(--color-brand-fill); color: var(--color-on-brand); }
+@media (max-width: 700px) {
+  .ui-step-navigation > button.ui-button { font-size: var(--text-caption); flex-direction: column; text-align: center; padding: var(--space-8) var(--space-4); gap: var(--space-6); }
+}
