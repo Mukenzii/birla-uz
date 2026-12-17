@@ -43,7 +43,27 @@ def patterns(lang):
         out.append((len(re.sub(r'\{\d+\}', '', key)), re.compile(regex, re.S), fields, dictionary(lang)[key]))
     return sorted(out, key=lambda row: -row[0])
 
+# Customer data (workspace names, SKUs, marketplace reasons) is wrapped with data()
+# where a message is built. message() never translates it and always removes the
+# markers, in Russian too. Each span is hidden behind one private-use character so
+# no dictionary key, number capture or template can match inside it.
+DATA_OPEN, DATA_CLOSE, SLOT = '\ue000', '\ue001', 0xe100
+DATA = re.compile('\ue000(.*?)\ue001', re.S)
+
+def data(value):
+    return f'{DATA_OPEN}{value}{DATA_CLOSE}'
+
 def message(value, lang=None):
+    if not isinstance(value, str) or DATA_OPEN not in value:
+        return translate(value, lang)
+    spans = []
+    def hide(match):
+        spans.append(match[1])
+        return chr(SLOT + len(spans) - 1)
+    out = translate(DATA.sub(hide, value), lang)
+    return re.sub(f'[{chr(SLOT)}-{chr(SLOT + len(spans) - 1)}]', lambda m: spans[ord(m[0]) - SLOT], out)
+
+def translate(value, lang=None):
     lang = lang or language.get()
     if lang == 'ru' or not isinstance(value, str) or not value:
         return value
@@ -52,20 +72,25 @@ def message(value, lang=None):
         return table[value]
     # Never let a placeholder swallow the remaining lines of a report.
     if '\n' in value:
-        return '\n'.join(message(line, lang) for line in value.split('\n'))
+        return '\n'.join(translate(line, lang) for line in value.split('\n'))
     stripped = value.strip()
     if stripped != value:
-        return value[:len(value) - len(value.lstrip())] + message(stripped, lang) + value[len(value.rstrip()):]
+        return value[:len(value) - len(value.lstrip())] + translate(stripped, lang) + value[len(value.rstrip()):]
     if value.endswith(':') and value[:-1] in table:
         return table[value[:-1]] + ':'
     # Generated task rows contain two independently translated system fields.
     action = re.fullmatch(r'(\d+\. )(.*?)(<b>)(.*?)(</b> — )(.*)', value)
     if action:
         a, marker, opening, title, closing, detail = action.groups()
-        return a + message(marker, lang) + opening + message(title, lang) + closing + message(detail, lang)
+        return a + translate(marker, lang) + opening + translate(title, lang) + closing + translate(detail, lang)
     action = re.fullmatch(r'(\d+\. )([^<]+) — (.*)', value)
     if action and action[2] in table:
-        return action[1] + message(action[2], lang) + ' — ' + message(action[3], lang)
+        return action[1] + translate(action[2], lang) + ' — ' + translate(action[3], lang)
+    # Product alert details ("SKU <sku> · остаток 0 шт."): translate the detail on its
+    # own so no template captures the SKU. The SKU itself is data().
+    detail = re.fullmatch(r'(SKU [^ <]+ · )(.*)', value)
+    if detail:
+        return detail[1] + translate(detail[2], lang)
     # Order status rows ("↩️ Возврат: <title> <i><store></i>"): translate the system
     # label on its own, then reattach product and store text untouched.
     status = re.fullmatch(r'([^<:]+): (.* <i>[^<]*</i>)', value)

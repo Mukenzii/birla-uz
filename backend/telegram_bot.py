@@ -481,7 +481,7 @@ def product_alerts(tenant, old, names):
         "paid_storage": ("⚠️ <b>Товар на платном хранении</b>", lambda p, s: (
             f"{money(p.get('paid_amount'))} сум в день · {money(p.get('paid_price'))} сум за шт. · {money(p.get('fbo'))} шт. на складе"
             if p.get("paid_amount") else f"{money(p.get('fbo'))} шт. на складе Uzum")),
-        "blocked": ("⛔️ <b>Товар заблокирован</b>", lambda p, s: esc(p.get("block_reason") or "причина не указана")),
+        "blocked": ("⛔️ <b>Товар заблокирован</b>", lambda p, s: nl.data(esc(p["block_reason"])) if p.get("block_reason") else "причина не указана"),
         "lost": ("📦 <b>Потерянные и бракованные</b>", lambda p, s: f"+{money(s['added'])} шт., всего {money(s['lost'])} шт."),
     }
     for kind, rows in found.items():
@@ -493,7 +493,7 @@ def product_alerts(tenant, old, names):
             title, detail = head[kind]
             broadcast(tenant, kind, listing(title, rows, lambda r: (
                 f"• {esc(short(r[0].get('title')))} <i>{esc(names.get(r[0].get('store_id'), ''))}</i>\n"
-                f"  SKU {esc(r[0].get('article') or r[0].get('sku'))} · {detail(*r)}")))
+                f"  SKU {nl.data(esc(r[0].get('article') or r[0].get('sku')))} · {detail(*r)}")))
 
 
 def dims_alert(tenant, since_id):
@@ -697,7 +697,7 @@ def _handle(update):
     if command in ("/today", BUTTON_TODAY.lower()) or text == BUTTON_TODAY:
         if not links:
             return send(chat["id"], HELP)
-        return send(chat["id"], "\n\n".join((f"<b>{esc(l['name'])}</b>\n" if len(links) > 1 else "") + today_text(l["tenant_id"]) for l in links))
+        return send(chat["id"], "\n\n".join((f"<b>{nl.data(esc(l['name']))}</b>\n" if len(links) > 1 else "") + today_text(l["tenant_id"]) for l in links))
     if command in ("/stock",) or text == BUTTON_STOCK:
         if not links:
             return send(chat["id"], HELP)
@@ -709,7 +709,7 @@ def _handle(update):
             return send(chat["id"], HELP)
         from . import telegram_reports as reports
         build = reports.weekly_text if command == "/week" else (lambda t: reports.plan_text(t))
-        return send(chat["id"], "\n\n".join((f"<b>{esc(l['name'])}</b>\n" if len(links) > 1 else "") + build(l["tenant_id"]) for l in links))
+        return send(chat["id"], "\n\n".join((f"<b>{nl.data(esc(l['name']))}</b>\n" if len(links) > 1 else "") + build(l["tenant_id"]) for l in links))
     if command == "/stop":
         with db() as c:
             c.execute("DELETE FROM telegram_links WHERE chat_id=?", (chat["id"],))
