@@ -131,7 +131,7 @@ def test_ambiguous_or_rate_limited_send_never_replays_without_icons(transport, f
 
 
 # QA-014 / QA-015: system labels inside generated order rows follow the chat language.
-STORES = {"s1": "Лавка Север"}
+STORES = {"s1": "Лавка Север", "s2": "Магазин"}  # "Магазин" is also a dictionary word (QA-016)
 STATUS_LABELS = {
     "ru": ("Возврат", "Выкуплен", "Отменён"),
     "en": ("Return", "Purchased", "Canceled"),
@@ -139,27 +139,29 @@ STATUS_LABELS = {
 }
 STATUS_ICONS = ("5267139663210005951", "5267282775815272542", "5267275031989235840")
 LOGISTICS_DETAIL = {
-    "ru": "Заказ 120: 100 → <b>150 сум/шт.</b> (+50, +50.0%)",
-    "en": "Order 120: 100 → <b>150 UZS per unit</b> (+50, +50.0%)",
-    "uz": "Buyurtma 120: 100 → <b>150 so‘m/dona</b> (+50, +50.0%)",
+    "ru": "Заказ {0}: 100 → <b>150 сум/шт.</b> (+50, +50.0%)",
+    "en": "Order {0}: 100 → <b>150 UZS per unit</b> (+50, +50.0%)",
+    "uz": "Buyurtma {0}: 100 → <b>150 so‘m/dona</b> (+50, +50.0%)",
 }
 DENIED = {"ok": False, "error_code": 400, "description": "Bad Request: CUSTOM_EMOJI_NOT_ALLOWED"}
 
 
-def status_source():
+def status_source(store="s1"):
     before = {1: ("PROCESSING", 0, 0, 1), 2: ("PROCESSING", 0, 0, 1), 3: ("PROCESSING", 0, 0, 1)}
-    orders = [{"id": 1, "status": "PROCESSING", "returned": 1, "title": "Чайник 2000", "store_id": "s1"},
-              {"id": 2, "status": "TO_WITHDRAW", "title": "Кружка: синяя", "store_id": "s1"},
-              {"id": 3, "status": "CANCELED", "title": "Ложка", "store_id": "s1"}]
+    orders = [{"id": 1, "status": "PROCESSING", "returned": 1, "title": "Чайник 2000", "store_id": store},
+              {"id": 2, "status": "TO_WITHDRAW", "title": "Кружка: синяя", "store_id": store},
+              {"id": 3, "status": "CANCELED", "title": "Ложка", "store_id": store}]
     new, moved = tg.changes(before, orders)
     assert not new and [label for label, _ in moved] == ["↩️ Возврат", "✅ Выкуплен", "❌ Отменён"]
     return tg.moved_text(moved, STORES)
 
 
-def logistics_source():
-    before = {7: ("PROCESSING", 0, 100, 1)}
-    rises = tg.logistics_rises(before, [{"id": 7, "order_id": 120, "logistics": 150, "ordered": 1,
-                                         "title": "Чайник 2000", "store_id": "s1"}])
+def logistics_source(store="s1"):
+    # QA-015 used order 120 at "Лавка Север"; QA-016 used order 121 at "Магазин".
+    order_id, title = (120, "Чайник 2000") if store == "s1" else (121, "Чайник")
+    before = {9: ("PROCESSING", 0, 100, 1)}
+    rises = tg.logistics_rises(before, [{"id": 9, "order_id": order_id, "logistics": 150, "ordered": 1,
+                                         "title": title, "store_id": store}])
     return tg.logistics_text(rises, STORES)
 
 
@@ -178,29 +180,45 @@ def delivered(calls, responses, lang, source, path):
     return sent[0], sent[-1]
 
 
+@pytest.mark.parametrize("store", ["s1", "s2"])
 @pytest.mark.parametrize("lang", ["ru", "en", "uz"])
 @pytest.mark.parametrize("path", ["direct", "generated", "fallback"])
-def test_order_status_rows_translate_label_before_product_and_store(transport, lang, path):
+def test_order_status_rows_translate_label_before_product_and_store(transport, lang, path, store):
     calls, responses = transport
-    first, text = delivered(calls, responses, lang, status_source(), path)
+    first, text = delivered(calls, responses, lang, status_source(store), path)
     titles = ("Чайник 2000", "Кружка: синяя", "Ложка")
     glyphs = ("↩️", "✅", "❌")
     rows = zip(first.split("\n")[1:], text.split("\n")[1:], STATUS_LABELS[lang], titles, glyphs, STATUS_ICONS)
     for iconic, row, label, title, glyph, doc in rows:
-        body = f"{label}: {title} <i>Лавка Север</i>"
+        body = f"{label}: {title} <i>{STORES[store]}</i>"
         assert iconic == f'<tg-emoji emoji-id="{doc}">{glyph}</tg-emoji> {body}'
         assert row == (body if path == "fallback" else iconic)
     if lang != "ru":
         assert not {"Возврат", "Выкуплен", "Отменён"} & set(re.findall(r"\w+", text))
 
 
+@pytest.mark.parametrize("store", ["s1", "s2"])
 @pytest.mark.parametrize("lang", ["ru", "en", "uz"])
 @pytest.mark.parametrize("path", ["direct", "generated", "fallback"])
-def test_logistics_detail_line_follows_chat_language(transport, lang, path):
+def test_logistics_detail_line_follows_chat_language(transport, lang, path, store):
     calls, responses = transport
-    first, text = delivered(calls, responses, lang, logistics_source(), path)
+    first, text = delivered(calls, responses, lang, logistics_source(store), path)
     assert first.startswith('<tg-emoji emoji-id="5267332580256033823">📈</tg-emoji> <b>')
     head, title, detail = text.split("\n")
     assert head.startswith("<b>" if path == "fallback" else "<tg-emoji")
-    assert title.startswith("• Чайник 2000 <i>")
-    assert detail == LOGISTICS_DETAIL[lang]
+    if store == "s1":
+        assert (title, detail) == ("• Чайник 2000 <i>Лавка Север</i>", LOGISTICS_DETAIL[lang].format(120))
+    else:
+        assert (title, detail) == ("• Чайник <i>Магазин</i>", LOGISTICS_DETAIL[lang].format(121))
+
+
+@pytest.mark.parametrize("lang", ["ru", "en", "uz"])
+def test_product_alert_and_new_order_rows_keep_store_names(lang):
+    # Product alerts share the "• <title> <i><store></i>" row with logistics (QA-016).
+    alert = "🚫 <b>Товар закончился</b>\n• Магазин <i>Магазин</i>\n  SKU 77 · остаток 0 шт."
+    assert nl.telegram(alert, lang).split("\n")[1] == "• Магазин <i>Магазин</i>"
+    new = [{"id": 5, "title": "Чайник", "ordered": 2, "price": 1000, "store_id": "s2"}]
+    row = nl.telegram(tg.new_orders_text(new, STORES), lang).split("\n")[1]
+    assert row.startswith("• Чайник × 2 · 2 000 ") and row.endswith(" <i>Магазин</i>")
+    if lang != "ru":
+        assert "сум" not in row

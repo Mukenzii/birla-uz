@@ -83,6 +83,9 @@ def message(value, lang=None):
         if found:
             captures = dict(zip(fields, found.groups()))
             return re.sub(r'\{\d+\}', lambda m: captures.get(m[0], m[0]), translated)
+    # Product rows ("• <title> <i><store></i>") hold only customer data: never translate them.
+    if re.fullmatch(r'• [^<]* <i>[^<]*</i>', value):
+        return value
     # Translate presentation labels inside HTML without changing tags/URLs.
     if '<' in value:
         return ''.join(part if part.startswith('<') else table.get(part, part)

@@ -1,16 +1,31 @@
 import os
+import shutil
+import tempfile
 os.environ["BIRLA_SCHEDULER"]="0"
 os.environ["BIRLA_COLLECTOR"]="0"
 os.environ["BIRLA_TELEGRAM"]="0"
+# Before any backend import: tests never read or write the real data/ folder (or a
+# BIRLA_DATA_DIR from the shell). Each run gets its own disposable, initialized database.
+TEST_DATA = tempfile.mkdtemp(prefix="birla-tests-")
+os.environ["BIRLA_DATA_DIR"]=TEST_DATA
 import pytest
 from fastapi.testclient import TestClient
 from cryptography.fernet import Fernet
 from backend import db as database
 from backend.main import app
 
+assert database.DATA == database.Path(TEST_DATA), "backend was imported before tests/conftest.py set BIRLA_DATA_DIR"
+database.init()  # tests without the `client` fixture still find every table
+
+
+@pytest.fixture(scope="session", autouse=True)
+def disposable_data_dir():
+    yield
+    shutil.rmtree(TEST_DATA, ignore_errors=True)
+
 @pytest.fixture(autouse=True)
 def no_real_telegram(monkeypatch):
-    """Tests share the real data folder: never read the real bot token or reach Telegram."""
+    """Never read a real bot token or reach Telegram."""
     # Existing module suites cover the full retained product; MVP gating has its own tests.
     from backend import features
     monkeypatch.setattr(features, "FEATURES", {key: True for key in features.FEATURES})
