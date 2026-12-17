@@ -66,6 +66,11 @@ def message(value, lang=None):
     action = re.fullmatch(r'(\d+\. )([^<]+) — (.*)', value)
     if action and action[2] in table:
         return action[1] + message(action[2], lang) + ' — ' + message(action[3], lang)
+    # Order status rows ("↩️ Возврат: <title> <i><store></i>"): translate the system
+    # label on its own, then reattach product and store text untouched.
+    status = re.fullmatch(r'([^<:]+): (.* <i>[^<]*</i>)', value)
+    if status and icons.MARKER.match(status[1]) and status[1] in table:
+        return table[status[1]] + ': ' + status[2]
     numbers = []
     def capture_number(match):
         numbers.append(match[0])

@@ -3705,5 +3705,6 @@
   "Готовим переводы…": "Tarjimalar tayyorlanmoqda…",
   "Прочитать оригинал": "Asl matnni o‘qish",
   "Стало": "Hozir",
-  "Текст удалён.": "Matn olib tashlangan."
+  "Текст удалён.": "Matn olib tashlangan.",
+  "Заказ {0}: {1} → <b>{2} сум/шт.</b> (+{3}, +{4}%)": "Buyurtma {0}: {1} → <b>{2} so‘m/dona</b> (+{3}, +{4}%)"
 }

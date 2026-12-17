@@ -128,3 +128,79 @@ def test_ambiguous_or_rate_limited_send_never_replays_without_icons(transport, f
     responses.append(failure)
     assert not tg.send("ru", "⚙️ Уведомления")
     assert len(calls) == 1
+
+
+# QA-014 / QA-015: system labels inside generated order rows follow the chat language.
+STORES = {"s1": "Лавка Север"}
+STATUS_LABELS = {
+    "ru": ("Возврат", "Выкуплен", "Отменён"),
+    "en": ("Return", "Purchased", "Canceled"),
+    "uz": ("Qaytarish", "Xarid qilindi", "Bekor qilindi"),
+}
+STATUS_ICONS = ("5267139663210005951", "5267282775815272542", "5267275031989235840")
+LOGISTICS_DETAIL = {
+    "ru": "Заказ 120: 100 → <b>150 сум/шт.</b> (+50, +50.0%)",
+    "en": "Order 120: 100 → <b>150 UZS per unit</b> (+50, +50.0%)",
+    "uz": "Buyurtma 120: 100 → <b>150 so‘m/dona</b> (+50, +50.0%)",
+}
+DENIED = {"ok": False, "error_code": 400, "description": "Bad Request: CUSTOM_EMOJI_NOT_ALLOWED"}
+
+
+def status_source():
+    before = {1: ("PROCESSING", 0, 0, 1), 2: ("PROCESSING", 0, 0, 1), 3: ("PROCESSING", 0, 0, 1)}
+    orders = [{"id": 1, "status": "PROCESSING", "returned": 1, "title": "Чайник 2000", "store_id": "s1"},
+              {"id": 2, "status": "TO_WITHDRAW", "title": "Кружка: синяя", "store_id": "s1"},
+              {"id": 3, "status": "CANCELED", "title": "Ложка", "store_id": "s1"}]
+    new, moved = tg.changes(before, orders)
+    assert not new and [label for label, _ in moved] == ["↩️ Возврат", "✅ Выкуплен", "❌ Отменён"]
+    return tg.moved_text(moved, STORES)
+
+
+def logistics_source():
+    before = {7: ("PROCESSING", 0, 100, 1)}
+    rises = tg.logistics_rises(before, [{"id": 7, "order_id": 120, "logistics": 150, "ordered": 1,
+                                         "title": "Чайник 2000", "store_id": "s1"}])
+    return tg.logistics_text(rises, STORES)
+
+
+def delivered(calls, responses, lang, source, path):
+    """Return (text with icons, text actually delivered) for the direct, generated and retry paths."""
+    if path == "direct":
+        text = nl.telegram(source, lang)
+        return text, text
+    if path == "fallback":
+        responses.append(DENIED)
+    assert tg.send(lang, source)
+    sent = [request["json"]["text"] for method, request in calls if method == "sendMessage"]
+    assert len(sent) == (2 if path == "fallback" else 1)
+    if path == "fallback":
+        assert sent[1] == icons.TAG.sub("", sent[0])  # the retry only drops the icon tags
+    return sent[0], sent[-1]
+
+
+@pytest.mark.parametrize("lang", ["ru", "en", "uz"])
+@pytest.mark.parametrize("path", ["direct", "generated", "fallback"])
+def test_order_status_rows_translate_label_before_product_and_store(transport, lang, path):
+    calls, responses = transport
+    first, text = delivered(calls, responses, lang, status_source(), path)
+    titles = ("Чайник 2000", "Кружка: синяя", "Ложка")
+    glyphs = ("↩️", "✅", "❌")
+    rows = zip(first.split("\n")[1:], text.split("\n")[1:], STATUS_LABELS[lang], titles, glyphs, STATUS_ICONS)
+    for iconic, row, label, title, glyph, doc in rows:
+        body = f"{label}: {title} <i>Лавка Север</i>"
+        assert iconic == f'<tg-emoji emoji-id="{doc}">{glyph}</tg-emoji> {body}'
+        assert row == (body if path == "fallback" else iconic)
+    if lang != "ru":
+        assert not {"Возврат", "Выкуплен", "Отменён"} & set(re.findall(r"\w+", text))
+
+
+@pytest.mark.parametrize("lang", ["ru", "en", "uz"])
+@pytest.mark.parametrize("path", ["direct", "generated", "fallback"])
+def test_logistics_detail_line_follows_chat_language(transport, lang, path):
+    calls, responses = transport
+    first, text = delivered(calls, responses, lang, logistics_source(), path)
+    assert first.startswith('<tg-emoji emoji-id="5267332580256033823">📈</tg-emoji> <b>')
+    head, title, detail = text.split("\n")
+    assert head.startswith("<b>" if path == "fallback" else "<tg-emoji")
+    assert title.startswith("• Чайник 2000 <i>")
+    assert detail == LOGISTICS_DETAIL[lang]
