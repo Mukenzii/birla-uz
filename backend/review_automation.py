@@ -6,7 +6,7 @@ import time
 from collections import defaultdict
 from datetime import datetime
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AliasChoices, BaseModel, Field, SecretStr
 from . import uzum_employee as seller
 from .db import db
@@ -344,10 +344,24 @@ def sync_now(u=Depends(current)):
     return {'ok': True}
 
 
+OPEN_STATES = ('pending', 'uncertain', 'sending', 'rejected')
+
+
 @router.get('/reviews')
-def inbox(u=Depends(current)):
+def inbox(u=Depends(current), page: int | None = Query(None, ge=0), size: int = Query(20, ge=1, le=100),
+          filter: Literal['all', 'pending'] = 'all'):
+    cols = 'id,shop,product,rating,body,state,answer,message,created'
+    where, args = 'tenant_id=?', [u['tenant_id']]
+    if filter == 'pending':
+        where += f" AND state IN ({','.join('?' * len(OPEN_STATES))})"
+        args += OPEN_STATES
     with db() as c:
-        return [dict(r) for r in c.execute('SELECT id,shop,product,rating,body,state,answer,message,created FROM uzum_review_queue WHERE tenant_id=? ORDER BY created DESC LIMIT 300', (u['tenant_id'],))]
+        if page is None:  # Legacy unpaged shape.
+            return [dict(r) for r in c.execute(f'SELECT {cols} FROM uzum_review_queue WHERE {where} ORDER BY created DESC LIMIT 300', args)]
+        total = c.execute(f'SELECT COUNT(*) FROM uzum_review_queue WHERE {where}', args).fetchone()[0]
+        page = min(page, max(0, (total - 1) // size))
+        rows = c.execute(f'SELECT {cols} FROM uzum_review_queue WHERE {where} ORDER BY created DESC, id LIMIT ? OFFSET ?', [*args, size, page * size])
+        return {'items': [dict(r) for r in rows], 'total': total, 'page': page, 'size': size}
 
 
 @router.get('/reviews/{rid}')

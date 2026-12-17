@@ -1,7 +1,7 @@
 import { serverMessage as diagnosticText } from "./i18n";
 import { getLocale } from "./locale";
 import { t as uiText } from "./i18n";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { t } from './i18n';
 import { Badge, Button, Card, Field, Heading, TextareaField } from './ui/primitives';
@@ -9,12 +9,14 @@ import { Checkbox } from './ui/checkbox';
 import { Switch } from './ui/switch';
 import { Segments } from './ui/segments';
 import { Rating } from './ui/rating';
-import { ToolState, useToolData } from './tools-shared';
+import { Pager, ToolState, useToolData } from './tools-shared';
 
 type Templates = Record<'ru'|'uz',Record<string,string>>;
 type Connection = {connected:boolean;login?:string;phone?:string;shops?:{id:string;name:string}[];selected?:string[];ratings?:number[];language?:'ru'|'uz';enabled?:boolean;error?:string;checked?:number;templates?:Templates;telegram_notify?:boolean;telegram_ready?:boolean};
+type Inbox = {items:Review[];total:number;page:number;size:number};
 type Review = {id:string;shop:string;shop_name?:string;product:string;rating:number;body:string;state:string;answer:string;message:string;created:number};
 const endpoint='/api/birla/review-automation';
+const PAGE_SIZE=4;
 const stateLabels:Record<string,string>={rejected:'Отклонён модерацией',pending:'Ожидает ответа',sending:'Проверяется отправка',uncertain:'Нужна проверка в Uzum',answered:'Ответ уже есть',published:'Опубликован',moderation:'На модерации'};
 
 function SellerReview({review,canEdit,refresh}:{review:Review;canEdit:boolean;refresh:()=>void}) {
@@ -39,11 +41,12 @@ export function ReviewAutomation(props:{owner:boolean;canEdit:boolean}) {
 }
 
 function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean}) {
-  const connection=useToolData<Connection>(endpoint,true), inbox=useToolData<Review[]>(`${endpoint}/reviews`,true);
+  const [filter,setFilter]=useState('pending'),[page,setPage]=useState(0),listTop=useRef<HTMLDivElement>(null);
+  const connection=useToolData<Connection>(endpoint,true), inbox=useToolData<Inbox>(`${endpoint}/reviews?filter=${filter}&page=${page}&size=${PAGE_SIZE}`,true);
   const [login,setLogin]=useState(''),[password,setPassword]=useState(''),[showPassword,setShowPassword]=useState(false);
   const [selected,setSelected]=useState<string[]>([]),[ratings,setRatings]=useState<number[]>([4,5]),[language,setLanguage]=useState<'ru'|'uz'>('ru');
   const [templates,setTemplates]=useState<Templates|null>(null),[notify,setNotify]=useState(true);
-  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[reconnect,setReconnect]=useState(false),[filter,setFilter]=useState('pending');
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[reconnect,setReconnect]=useState(false);
   const saved=connection.data;
   useEffect(()=>{if(!message)return;const timer=window.setTimeout(()=>setMessage(''),6000);return()=>window.clearTimeout(timer);},[message]);
   useEffect(()=>{if(saved){setSelected(saved.selected||[]);setRatings(saved.ratings||[4,5]);setLanguage(saved.language||'ru');}},[JSON.stringify(saved?.selected),JSON.stringify(saved?.ratings),saved?.language]);
@@ -57,7 +60,9 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
   async function act(fn:()=>Promise<void>){setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(e instanceof Error?e.message:'Ошибка');}finally{setBusy(false);}}
   function refresh(){connection.reload();inbox.reload();}
   useEffect(()=>{const timer=window.setInterval(refresh,30000);return()=>window.clearInterval(timer);},[]);
-  const reviews=(inbox.data||[]).filter(r=>filter==='all'||['pending','uncertain','sending','rejected'].includes(r.state));
+  const reviews=inbox.data?.items||[], total=inbox.data?.total||0;
+  useEffect(()=>{if(inbox.data&&inbox.data.page!==page)setPage(inbox.data.page);},[inbox.data?.page]);
+  function goTo(next:number){setPage(next);listTop.current?.scrollIntoView({block:'start',behavior:'smooth'});}
   return <>
     <ToolState {...connection}/>
     <Card><div className="heading-row"><Heading level={2}>{t('Аккаунт Uzum')}</Heading><Badge tone={saved?.connected?'success':undefined}>{t(saved?.connected?'Подключён':'Не подключён')}</Badge></div>
@@ -100,8 +105,9 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         <Button variant="primary" loading={busy} disabled={!owner||!dirty} onClick={()=>act(async()=>{await saveRules();setMessage('Ответы и правила сохранены. Можно включить автоответы.');refresh();})}>{t('Сохранить ответы и правила')}</Button>
         {!!saved.checked&&<p className="tool-muted">{t('Последняя проверка')}: {new Date(saved.checked*1000).toLocaleString(getLocale())}</p>}
       </Card>
-      <Card><div className="heading-row"><Heading level={2}>{t('Отзывы из Uzum')}</Heading><Button loading={busy} disabled={!canEdit||!saved.selected?.length||dirty} onClick={()=>act(async()=>{await api(`${endpoint}/sync`,{method:'POST'});setMessage('Отзывы обновлены.');refresh();})}>{t('Обновить отзывы')}</Button></div><Segments label={uiText("Состояние отзывов")} value={filter} items={ [['pending','Нужен ответ'],['all','Все отзывы']] } onChange={setFilter}/><p>{t('Обновление списка не отправляет ответы. Отзывы с неизвестным результатом отправки проверьте в Uzum.')}</p></Card>
-      <ToolState {...inbox}/>{reviews.length?reviews.map(r=><SellerReview key={`${r.id}:${r.state}`} review={r} canEdit={canEdit&&!busy} refresh={refresh}/>):inbox.loading || inbox.error ? null : <Card><p>{t('Отзывов пока нет. Нажмите «Обновить отзывы».')}</p></Card>}
+      <Card><div className="heading-row"><Heading level={2}>{t('Отзывы из Uzum')}</Heading><Button loading={busy} disabled={!canEdit||!saved.selected?.length||dirty} onClick={()=>act(async()=>{await api(`${endpoint}/sync`,{method:'POST'});setMessage('Отзывы обновлены.');refresh();})}>{t('Обновить отзывы')}</Button></div><Segments label={uiText("Состояние отзывов")} value={filter} items={ [['pending','Нужен ответ'],['all','Все отзывы']] } onChange={v=>{setFilter(v);setPage(0);}}/><p>{t('Обновление списка не отправляет ответы. Отзывы с неизвестным результатом отправки проверьте в Uzum.')}</p></Card>
+      <div ref={listTop}/>
+      <ToolState {...inbox}/>{reviews.length?<>{reviews.map(r=><SellerReview key={`${r.id}:${r.state}`} review={r} canEdit={canEdit&&!busy} refresh={refresh}/>)}{total>PAGE_SIZE&&<Pager page={inbox.data?.page??page} total={total} pageSize={PAGE_SIZE} onChange={goTo}/>}</>:inbox.loading || inbox.error ? null : <Card><p>{t('Отзывов пока нет. Нажмите «Обновить отзывы».')}</p></Card>}
     </>}
   </>;
 }

@@ -286,6 +286,23 @@ def test_pagination_and_moderation_reconciliation(client,owner,remote,monkeypatc
     assert not remote.sent
 
 
+def test_inbox_pages_filters_and_clamps(client,owner,remote,monkeypatch):
+    tenant=setup(client,owner)
+    monkeypatch.setattr(seller,'reviews',lambda s,shops,page=0:[item(100+i) for i in range(20)] if page==0 else [item(200+i) for i in range(5)] if page==1 else [])
+    auto.sync(tenant)
+    with auto.db() as c:c.execute("UPDATE uzum_review_queue SET state='published' WHERE tenant_id=? AND id IN ('100','101')",(tenant,))
+    first=client.get(URL+'/reviews',params={'page':0,'size':10}).json()
+    second=client.get(URL+'/reviews',params={'page':1,'size':10}).json()
+    assert first['total']==25 and len(first['items'])==10 and first['page']==0
+    assert not {r['id'] for r in first['items']}&{r['id'] for r in second['items']}
+    open_=client.get(URL+'/reviews',params={'page':0,'size':100,'filter':'pending'}).json()
+    assert open_['total']==23 and not {'100','101'}&{r['id'] for r in open_['items']}
+    last=client.get(URL+'/reviews',params={'page':99,'size':10}).json()
+    assert last['page']==2 and len(last['items'])==5
+    assert client.get(URL+'/reviews',params={'size':101,'page':0}).status_code==422
+    assert isinstance(client.get(URL+'/reviews').json(),list)
+
+
 def test_restart_claim_and_changed_rating_block_send(client,owner,remote,monkeypatch):
     tenant=setup(client,owner);client.post(URL+'/enabled',json={'enabled':True})
     remote.items=[item()];auto.sync(tenant)

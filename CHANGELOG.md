@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.4 — 2026-12-17
+
+- The Uzum review inbox under Reviews and replies → Automation now shows 4 reviews per page with Back/Next buttons instead of one long list. Switching between “Needs a reply” and “All reviews” returns to the first page. The 30-second refresh reloads only the current page.
+- The review list is now filtered and paged on the server with a total count, so reviews older than the previous 300-item limit can be reached. Requests without a page number keep the old list format. Other paged tools still show 20 rows per page.
+- Backend tests cover paging, the filter, totals and the page-size cap. Not checked in a signed-in browser session with live Uzum reviews.
+
 ## 0.10.3 — 2026-12-17
 
 - Switched all 55 Telegram icons to the BirlaBlueMotion video pack for reports, alerts, bot replies and keyboard buttons in all three languages. Report timing and the single photo with caption are unchanged.
