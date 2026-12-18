@@ -47,6 +47,9 @@ async def lifespan(app):
         threading.Thread(target=review_automation.worker,args=(stop,),daemon=True).start()
         if features.enabled("forecast"):
             threading.Thread(target=birla_forecast.history_worker,args=(stop,),daemon=True).start()
+        if os.getenv("BIRLA_BACKUP","1")!="0":
+            from . import backup
+            threading.Thread(target=backup.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0" and os.getenv("BIRLA_TELEGRAM_REPORTS","1")!="0":

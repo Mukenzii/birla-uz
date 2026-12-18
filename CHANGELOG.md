@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1 — 2026-12-18
+
+- Added daily backups. Once a day, at or after 04:00 Tashkent time, the backend writes `backups/birla-<time>.tar.gz` with a consistent snapshot of the live database, the encryption key, the Telegram bot token and listing media. Archives are private (0600) and gitignored. It keeps 5 daily and 4 weekly archives, about a month in under 2 GB.
+- A run is skipped instead of attempted when it would leave less than 1 GB of free disk space. The result of the last run is in `backups/status.json`. `python -m backend.backup` backs up on demand, `--list` lists archives and `--restore` restores one with the server stopped, keeping the replaced files.
+- Verified on the live 1.2 GB database: a 186 MB archive in 44 seconds that passes SQLite's integrity check and matches the live workspace, connection, review and Telegram counts, key and token. Restore was tested on disposable copies only. Archives sit on the same disk as the data until `BIRLA_BACKUP_DIR` points elsewhere.
+
 ## 0.11.0 — 2026-12-18
 
 - Added **Answer older reviews too** under Reviews and replies → Automation. Automatic replies still cover only reviews left after they were turned on, until the owner presses the button and confirms. Birla then also answers older unanswered reviews in the selected shops and ratings, using the same templates and safety checks as new ones: an existing reply is never overwritten, each review is claimed before sending, every reply is verified, and an unconfirmed send is never repeated.

@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.11.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.11.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -18,6 +18,7 @@ Analytics and automation for marketplace sellers, built first for **Uzum** selle
 - [Product areas](#product-areas)
 - [Telegram](#telegram)
 - [Uzum review auto-replies](#uzum-review-auto-replies)
+- [Backups](#backups)
 - [Configuration](#configuration)
 - [Working on Birla](#working-on-birla)
 - [Documentation index](#documentation-index)
@@ -71,6 +72,7 @@ Frontend hot reload during development: `cd frontend && npm run dev`, which serv
 | Listing submissions | `birla_listings.worker` | queued explicit submissions only | `BIRLA_SCHEDULER` |
 | Review auto-replies + Telegram receipts | `review_automation.worker` | every 10 min per workspace | `BIRLA_SCHEDULER` |
 | Forecast history | `birla_forecast.history_worker` | daily snapshots | `BIRLA_SCHEDULER` |
+| Backups | `backup.worker` | daily at or after 04:00 Tashkent | `BIRLA_SCHEDULER`, `BIRLA_BACKUP` |
 | Public Uzum collector | `collector.worker` | idle until started in the UI | `BIRLA_COLLECTOR` |
 | Telegram bot (long polling) | `telegram_bot.poller` | continuous | `BIRLA_TELEGRAM` |
 | Scheduled Telegram reports | `telegram_reports.reporter` | 30 s tick, Asia/Tashkent time | `BIRLA_TELEGRAM_REPORTS` |
@@ -96,7 +98,7 @@ The preview needs no restart after `npm run build`, because it serves the files 
 
 ### Data
 
-`data/` (gitignored) holds the SQLite database `analytics.sqlite3`, the development encryption key `local.key`, the Telegram token file and media. Back it up privately and never commit it. Schema changes are additive migrations in `backend/db.py`: `CREATE TABLE IF NOT EXISTS` plus guarded `ALTER TABLE ... ADD COLUMN`, applied on startup.
+`data/` (gitignored) holds the SQLite database `analytics.sqlite3`, the development encryption key `local.key`, the Telegram token file and media. It is backed up daily into `backups/` (see [Backups](#backups)). Never commit either folder. Schema changes are additive migrations in `backend/db.py`: `CREATE TABLE IF NOT EXISTS` plus guarded `ALTER TABLE ... ADD COLUMN`, applied on startup.
 
 ## Repository map
 
@@ -104,6 +106,7 @@ The preview needs no restart after `npm run build`, because it serves the files 
 backend/            FastAPI app, workers and marketplace adapters (Python)
   main.py           app, routes for core data, startup of all workers, static frontend
   db.py             SQLite schema and additive migrations
+  backup.py         daily database/key backups, retention and restore
   security.py       sessions, roles (owner/editor/analyst), Fernet cipher, rate limits
   features.py       product feature flags from config/features.json
   locales/          notification-keys.json: Telegram templates that may be translated
@@ -167,6 +170,31 @@ Details are in [docs/uzum-coworker-replies.md](docs/uzum-coworker-replies.md). I
 - **Answer older reviews too** (0.11.0): an owner-confirmed opt-in that also answers older unanswered reviews through the same path, new reviews first. It is cleared by stopping it, pausing automation, saving rules or reconnecting.
 - The inbox under Отзывы и ответы → Автоматизация is paged on the server at 4 reviews per page (0.10.4).
 
+## Backups
+
+`backend/backup.py` makes one archive a day: `backups/birla-YYYYMMDD-HHMMSS.tar.gz`, mode 0600, gitignored. Added in 0.11.1.
+
+- **Contents:** a consistent `VACUUM INTO` snapshot of the live database (taken while the server keeps writing and checked with `PRAGMA quick_check`), `local.key`, `telegram.token`, `listing-media/` and a `manifest.json` with the time, version and workspace count.
+- **When:** the backend's worker checks every 10 minutes and backs up once per Tashkent day, at or after `BIRLA_BACKUP_HOUR` (04:00). A Mac that slept through 04:00 backs up when it wakes.
+- **Retention:** the newest `BIRLA_BACKUP_KEEP_DAILY` (5) archives plus the newest archive of each of the last `BIRLA_BACKUP_KEEP_WEEKLY` (4) weeks. That covers about a month in under 2 GB.
+- **Disk guard:** a run is skipped, not attempted, when it would leave less than `BIRLA_BACKUP_MIN_FREE_MB` (1024) free. The snapshot briefly needs about the database's size (1.2 GB) before it is compressed (about 190 MB).
+- **Result:** `backups/status.json` records the last run (`ok`, archive, size, or the reason it failed or was skipped). Failures are also logged as `Backup failed` in the backend log.
+
+```sh
+.venv/bin/python -m backend.backup            # back up now
+.venv/bin/python -m backend.backup --list     # list archives
+```
+
+**Restoring:** stop the backend first (`launchctl bootout gui/$(id -u)/io.birla.uz.backend`), then run:
+
+```sh
+.venv/bin/python -m backend.backup --restore backups/birla-YYYYMMDD-HHMMSS.tar.gz
+```
+
+Restore checks the archive's database before touching anything. It then replaces the database, key, token and media, keeps the current ones beside them with a `.before-restore-<time>` suffix, and deletes the old `-wal`/`-shm` files. Start the backend again with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.birla.uz.backend.plist`.
+
+**Limits:** archives sit on the same disk as the data, so they protect against corruption, bad migrations and mistakes, not against losing the machine. Copy them somewhere else, for example an external drive, by setting `BIRLA_BACKUP_DIR`. Each archive contains the encryption key next to the data it protects, so keep any copy private. In production, where `BIRLA_ENCRYPTION_KEY` is set as an environment variable, the key is not in the archive and must be backed up separately.
+
 ## Configuration
 
 Settings come from environment variables and the local `.env` file. Existing environment variables take precedence. See `.env.example`.
@@ -192,6 +220,11 @@ Settings come from environment variables and the local `.env` file. Existing env
 | `BIRLA_SHOP_SHARE` | `3` | Shop pages fetched per product page |
 | `BIRLA_PLATFORM_ADMINS` | empty | Emails allowed to start/pause the collector and use platform admin; empty means any owner in development and nobody in production |
 | `BIRLA_NEWS` | `1` | Uzum News monitor; has no effect while the `uzumNews` feature is off |
+| `BIRLA_BACKUP` | `1` | Daily backup worker (also needs `BIRLA_SCHEDULER`) |
+| `BIRLA_BACKUP_DIR` | `./backups` | Where archives are written |
+| `BIRLA_BACKUP_HOUR` | `4` | Earliest Tashkent hour for the daily backup |
+| `BIRLA_BACKUP_KEEP_DAILY` / `BIRLA_BACKUP_KEEP_WEEKLY` | `5` / `4` | Retention |
+| `BIRLA_BACKUP_MIN_FREE_MB` | `1024` | Free space a backup must leave, or it is skipped |
 
 Fonts: the UI kit and Telegram images use bundled Onest fonts under the SIL Open Font License (`backend/assets/reports/OFL.txt`).
 
@@ -213,7 +246,7 @@ The full rules are in [AGENTS.md](AGENTS.md). The essentials:
    ```
 
 5. **Restart and confirm:** restart the backend and check that `/api/health` and the built frontend report the new version.
-6. **Never commit** `data/`, `.env`, keys, tokens or personal instruction files such as `CLAUDE.md`. The GitHub repository is public.
+6. **Never commit** `data/`, `backups/`, `.env`, keys, tokens or personal instruction files such as `CLAUDE.md`. The GitHub repository is public.
 7. **Pushes notify the team:** `.github/workflows/telegram.yml` posts pushes, PRs, issues and releases to the team's Telegram group. Fetch before pushing, because other agents commit to the same branch. Tag each pushed release `vX.Y.Z` and never move a published tag.
 8. **Safety:** marketplace writes (replies, card submissions) are never blindly retried, and tests must use mocked transports. Do not post to live Uzum, WB, Ozon or Telegram while testing.
 
