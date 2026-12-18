@@ -9,6 +9,10 @@
 - Build the frontend and restart the local backend after updating the version. Confirm `/api/health` returns the expected version and the built frontend includes it.
 - Commit version changes with the implementation. When a GitHub push/release is authorized, push the changes and create a matching immutable `vX.Y.Z` tag for the release. Never move an existing published tag.
 
+## Documentation
+
+- Every change or addition must also update `README.md` (or the matching `docs/` page it links to) in the same commit, so other agents can understand the current state without reading the history. Keep the README's version line, worker table, configuration table and feature sections current.
+
 ## Existing product decisions
 
 - Preserve the Birla UI kit and established Overview design and reporting period.

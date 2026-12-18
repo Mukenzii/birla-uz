@@ -1,122 +1,248 @@
 # Birla
 
-Current release: **0.3.0**. See [release notes](CHANGELOG.md) and [current feature scope](docs/mvp-scope.md). The sidebar, About page and backend health endpoint use the same version from `frontend/package.json`.
+Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-Multi-business Uzum analytics: own-store reporting from the Uzum Seller API, plus a public-market collector that observes Uzum shop and product pages over time. FastAPI + SQLite backend, React + shadcn/Radix + Recharts frontend, Uzbek UI. Separate from FalaqSync: its own code, database and accounts.
+- **Current release: 0.11.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Working branch:** `feat/birla-buyouts-prototype`.
+- **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
+- **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
+- **Separate from FalaqSync:** its own code, database, accounts and environment. Never copy FalaqSync's `.env`.
 
-## How to run
+> **For agents:** read [AGENTS.md](AGENTS.md) before changing anything. Every change also updates this README (or the matching `docs/` page), `CHANGELOG.md` and the version, in the same commit.
 
-### Requirements
+## Contents
 
-- Python 3.11 or newer (developed on 3.14)
-- Node.js 22 or newer with npm
-- macOS or Linux shell (Windows: use WSL)
+- [Quick start](#quick-start)
+- [How it runs](#how-it-runs)
+- [Repository map](#repository-map)
+- [Product areas](#product-areas)
+- [Telegram](#telegram)
+- [Uzum review auto-replies](#uzum-review-auto-replies)
+- [Configuration](#configuration)
+- [Working on Birla](#working-on-birla)
+- [Documentation index](#documentation-index)
+- [Deliberate limits](#deliberate-limits)
+- [Data meaning](#data-meaning), [Public market collector](#public-market-collector), [Competitor analysis](#competitor-analysis-birla--конкуренты), [CSV files](#csv-files), [Production preparation](#production-preparation)
 
-### First run
+## Quick start
+
+Requirements: Python 3.11+ (developed on 3.14), Node.js 22+ with npm, and a macOS or Linux shell (on Windows, use WSL).
 
 ```sh
 git clone --branch feat/birla-buyouts-prototype https://github.com/Mukenzii/birla-uz.git
 cd birla-uz
+cp .env.example .env      # then fill in what you need; see Configuration
 sh run.sh
 ```
 
-`run.sh` creates `.venv`, installs `requirements.txt`, installs and builds the frontend (`frontend/dist`), then starts the server on http://127.0.0.1:8877.
+`run.sh` creates `.venv`, installs `requirements.txt`, installs and builds the frontend into `frontend/dist`, then starts the server at http://127.0.0.1:8877. Sign in through Telegram. Demo mode is clearly labelled and never touches live seller data.
 
-Open http://127.0.0.1:8877 and sign in through Telegram. Workspaces, connected stores and permissions are kept separate. Demo mode, when selected, is explicitly labelled and does not use live seller data.
-
-### Later starts
+Later starts:
 
 ```sh
 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8877 --workers 1
 ```
 
-Rebuild the UI after frontend changes, then restart the server:
+Always keep `--workers 1`. The schedulers run inside the server process, so a second worker would run every job twice.
+
+After frontend changes, rebuild and restart the backend:
 
 ```sh
 cd frontend && npm run build && cd ..
 ```
 
-Keep `--workers 1`: the own-store scheduler and the public collector run inside the server process.
+Frontend hot reload during development: `cd frontend && npm run dev`, which serves on http://127.0.0.1:5178 and proxies `/api` to port 8877. Start the backend with `BIRLA_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
 
-### Collect public Uzum market data
+## How it runs
 
-1. Sign in as a business owner and open **Bozor tadqiqoti → Bozor holati**.
-2. Press **Ishga tushirish**. The collector reads Uzum's sitemaps, then visits shop and product pages one at a time (default: one request every 2 seconds).
-3. Watch coverage on the same page; press **To‘xtatish** to pause. Progress is saved in the database and resumes after restart.
-4. To check a specific shop or product sooner, paste its `https://uzum.uz/uz/shop/...` or `/uz/product/...` link into **Navbatga qo‘shish**.
+### Ports
 
-Shops get orders-per-day and revenue estimates after a second visit (at least 20 hours later). A full pass over all shops takes about a day; products take weeks.
+| Port | What | Notes |
+| --- | --- | --- |
+| 8877 | FastAPI backend (`backend.main:app`) | Serves `/api/*` and the built frontend from `frontend/dist` |
+| 5178 | Vite dev server or `vite preview` of `frontend/dist` | Proxies `/api` to 8877. The preview serves the last build, so rebuild to see frontend changes |
 
-### Connect your own Uzum store
+### Background workers (all in the one backend process)
 
-Open **Ish maydoni → Do‘konlarni ulash**, enter a name and your Uzum Seller API key. The key is encrypted at rest and imports run every two hours while the server is up. CSV imports are available on the product, order and market pages (examples in `docs/`).
+| Worker | Module | When | Switch |
+| --- | --- | --- | --- |
+| Own-store Uzum sync | `uzum.py` via `main.scheduler` | every `BIRLA_SYNC_MINUTES` (30) per connection | `BIRLA_SCHEDULER` |
+| WB/Ozon imports | `birla_marketplaces.worker` | resumable pages | `BIRLA_SCHEDULER` |
+| Listing submissions | `birla_listings.worker` | queued explicit submissions only | `BIRLA_SCHEDULER` |
+| Review auto-replies + Telegram receipts | `review_automation.worker` | every 10 min per workspace | `BIRLA_SCHEDULER` |
+| Forecast history | `birla_forecast.history_worker` | daily snapshots | `BIRLA_SCHEDULER` |
+| Public Uzum collector | `collector.worker` | idle until started in the UI | `BIRLA_COLLECTOR` |
+| Telegram bot (long polling) | `telegram_bot.poller` | continuous | `BIRLA_TELEGRAM` |
+| Scheduled Telegram reports | `telegram_reports.reporter` | 30 s tick, Asia/Tashkent time | `BIRLA_TELEGRAM_REPORTS` |
+| Uzum News monitor | `news_monitor.worker` | off: `uzumNews` feature is disabled | `BIRLA_NEWS` |
 
-### Configuration
+A restart marks any running sync as interrupted and retries it. It does not count as a sync failure for Telegram alerts.
 
-Settings come from environment variables and the local `.env` file (existing environment variables take precedence; see `.env.example`):
+### Running as macOS services
+
+On the maintainer's Mac, both servers run as launchd agents that restart themselves:
+
+- `io.birla.uz.backend`: uvicorn on 127.0.0.1:8877. Its environment (for example `BIRLA_TELEGRAM_REPORTS=0`) is set in the plist.
+- `io.birla.uz.frontend`: `vite preview` of `frontend/dist` on port 5178.
+
+Plists live in `~/Library/LaunchAgents/` and logs in `~/Library/Logs/Birla/`. Restart the backend with its own settings, then check the version:
+
+```sh
+launchctl kickstart -k gui/$(id -u)/io.birla.uz.backend
+curl -s http://127.0.0.1:8877/api/health
+```
+
+The preview needs no restart after `npm run build`, because it serves the files from `dist` directly.
+
+### Data
+
+`data/` (gitignored) holds the SQLite database `analytics.sqlite3`, the development encryption key `local.key`, the Telegram token file and media. Back it up privately and never commit it. Schema changes are additive migrations in `backend/db.py`: `CREATE TABLE IF NOT EXISTS` plus guarded `ALTER TABLE ... ADD COLUMN`, applied on startup.
+
+## Repository map
+
+```
+backend/            FastAPI app, workers and marketplace adapters (Python)
+  main.py           app, routes for core data, startup of all workers, static frontend
+  db.py             SQLite schema and additive migrations
+  security.py       sessions, roles (owner/editor/analyst), Fernet cipher, rate limits
+  features.py       product feature flags from config/features.json
+  locales/          notification-keys.json: Telegram templates that may be translated
+frontend/           React + Vite app
+  src/finance/      the Birla app: pages, routes.ts, api.ts, ui/ (UI kit), i18n/ (en.json, uz.json)
+  index.html, finance.html   two build entry points
+tests/              pytest suite (isolated temp databases, mocked marketplace/Telegram transports)
+docs/               feature docs, method notes and synthetic CSV examples
+config/features.json  product scope switches shared by backend and frontend
+.github/            Telegram notification workflow for repository events
+AGENTS.md           rules every agent must follow (versions, languages, safety)
+CHANGELOG.md        dated release notes
+```
+
+Backend modules by area:
+
+| Area | Modules |
+| --- | --- |
+| Accounts, workspaces, roles | `birla_account.py`, `security.py`, `telegram_auth.py` (sign-in through the bot), `admin_api.py` (platform owners only) |
+| Own Uzum store | `uzum.py` (Seller API sync), `birla_api.py`, `birla_catalog.py`, `birla_ops.py` (returns, warehouse, FBS/DBS, losses), `birla_tools.py`, `skus.py`, `analytics.py` |
+| WB and Ozon | `birla_marketplaces.py`, `marketplace_data.py`, `marketplace_report.py` (currencies kept apart, settlements never shown as orders) |
+| Product cards | `birla_listings.py`, `marketplace_listing.py`, `uzum_card.py`, `uzum_publishing.py`, `uzum_listing_*.py`, `uzum_catalog.py`, `listing_media.py`, `listing_translation.py`, `card_benchmark.py` |
+| Reviews | `review_automation.py` (Uzum coworker session, inbox, auto-replies), `review_telegram.py` (receipts and edits through the bot), `uzum_employee.py` (seller-cabinet adapter) |
+| Telegram | `telegram_bot.py` (linking, alerts, commands), `telegram_reports.py` (scheduled reports), `report_image.py`, `telegram_icons.py`, `notification_locale.py` (offline translation) |
+| Forecasts and advice | `forecast_model.py`, `forecast_history.py`, `forecast_audit.py`, `store_forecast.py`, `birla_forecast.py` (optional OpenAI advice) |
+| Public market | `collector.py`, `public_state.py`, `public_market.py`, `birla_market.py`, `birla_store.py`, `shop_lookup.py`, `competitors.py`, `competitors_api.py`, `birla_growth.py` |
+| Retired | `news_monitor.py`, `uzum_news.py` (Uzum News, disabled since 0.10.1) |
+
+## Product areas
+
+Pages are defined in `frontend/src/finance/routes.ts`. Some are hidden by flags in `config/features.json`.
+
+| Group | Pages | Flag |
+| --- | --- | --- |
+| Overview | Обзор (`/overview`), Маркетплейсы (`/marketplaces`, WB/Ozon) | |
+| Sales and money | Аналитика, ABC-анализ, Финансы, Продажи и прибыль (`/buyouts`), Калькулятор | `advancedAbc` (ABC page), `advancedCalculator` (calculator extras) |
+| Products and stock | Товары и остатки, Создать карточку (`/products/new`), Закупки и поставки, FBS/DBS заказы, Возвраты, Неликвиды, Потери и компенсации, ВГХ и хранение | `deadStock` (Неликвиды), `claims` (Потери и компенсации), `warehouse` (ВГХ и хранение) |
+| Reviews | Отзывы и ответы (`/reviews`): Uzum inbox with auto-replies, templates, manual drafts | |
+| Planning | Прогноз и советы, Бизнес-план, Рост магазина | `forecast`, `businessPlanner`, `growth` |
+| Market research | Исследование рынка, Категории, Магазины рынка, Конкуренты, Сравнение товаров | `marketResearch` |
+| Workspace | Магазины, Команда, Настройки, Помощь | `team` |
+
+Current flags: `forecast`, `marketResearch`, `businessPlanner` and `team` are on. `advancedCalculator`, `advancedAbc`, `uzumNews`, `growth`, `deadStock`, `claims` and `warehouse` are off.
+
+## Telegram
+
+- **Sign-in and linking:** the site has one "Войти через Telegram" button and every step happens in the bot (`telegram_auth.py`). Each linked chat keeps its own language, quiet hours and per-kind switches ([docs/notification-settings.md](docs/notification-settings.md)).
+- **Alerts** (`telegram_bot.py`): new orders, buyouts/cancellations/returns, FBS/DBS orders to accept, logistics dearer than at order time, review receipts, low and out-of-stock, back in stock, paid storage, changed dimensions, blocked products, lost or defective units, market hits and rivals running out, and sync problems.
+- **Sync problems:** "Uzum sync failed" is sent only after a connection has kept failing for `BIRLA_SYNC_ALERT_MINUTES` (120), once per outage. Brief network drops and restarts stay silent, and recovery is never announced (0.10.5, 0.10.6).
+- **Scheduled reports** (`telegram_reports.py`): morning 08:00, yesterday 08:05, plan 09:00, evening 21:00 and weekly on Sunday at 19:00, Asia/Tashkent time. Each is one photo with a formatted caption ([docs/telegram-report-images.md](docs/telegram-report-images.md)). Turn the reporter off with `BIRLA_TELEGRAM_REPORTS=0`. The local service currently runs with reports **off**.
+- **Icons:** messages and buttons use the BirlaBlueMotion custom emoji pack (`telegram_icons.py`). Telegram retries without icons if it rejects them.
+- **Translation:** messages are written in Russian and translated offline per chat from `notification-keys.json` plus `frontend/src/finance/i18n/{en,uz}.json`. Customer text, product, store and workspace names are never translated.
+
+## Uzum review auto-replies
+
+Details are in [docs/uzum-coworker-replies.md](docs/uzum-coworker-replies.md). In short:
+
+- The owner connects an Uzum Seller account (owner or employee) with review permissions. The password is used once and only encrypted session tokens are stored.
+- Rules: selected shops, ratings (default 4–5), reply language and one saved template per rating. No AI text is sent.
+- By default only reviews left after automation is switched on are answered, at most 20 per 10-minute check. Every send checks for an existing reply, claims the review durably before posting, verifies the result and never repeats an uncertain send.
+- **Answer older reviews too** (0.11.0): an owner-confirmed opt-in that also answers older unanswered reviews through the same path, new reviews first. It is cleared by stopping it, pausing automation, saving rules or reconnecting.
+- The inbox under Отзывы и ответы → Автоматизация is paged on the server at 4 reviews per page (0.10.4).
+
+## Configuration
+
+Settings come from environment variables and the local `.env` file. Existing environment variables take precedence. See `.env.example`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `BIRLA_ENV` | `development` | `production` enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
-| `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Exact browser origin allowed to send changes |
-| `BIRLA_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored API keys |
-| `BIRLA_DATA_DIR` | `./data` | SQLite database and local key location |
-| `BIRLA_SCHEDULER` | `1` | Own-store import scheduler on/off |
-| `BIRLA_COLLECTOR` | `1` | Public collector worker on/off (it still waits for **Ishga tushirish**) |
+| `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Comma-separated browser origins allowed to send changes |
+| `BIRLA_PUBLIC_URL` | empty | App address used in Telegram links (for example a LAN address) |
+| `BIRLA_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored marketplace credentials and sessions |
+| `BIRLA_DATA_DIR` | `./data` | Database, key and media location |
+| `BIRLA_SCHEDULER` | `1` | Own-store sync, marketplace, listing, review and forecast workers |
+| `BIRLA_SYNC_MINUTES` | `30` | Minutes between own-store Uzum syncs |
+| `BIRLA_SYNC_ALERT_MINUTES` | `120` | How long sync must keep failing before the Telegram alert |
+| `BIRLA_TELEGRAM` | `1` | Telegram bot polling and alerts |
+| `BIRLA_TELEGRAM_TOKEN` | empty (`data/telegram.token`) | Bot token from @BotFather |
+| `BIRLA_TELEGRAM_REPORTS` | `1` | Scheduled Telegram reports |
+| `BIRLA_OPENAI_API_KEY` / `BIRLA_OPENAI_MODEL` | empty / `gpt-5.6` | Optional AI advice on the forecast page |
+| `BIRLA_PAYOUT_HOLD_DAYS` / `BIRLA_DELIVERY_DAYS` | `10` / `3` | Payout timing assumptions in finance views |
+| `BIRLA_COLLECTOR` | `1` | Public collector worker (still waits for **Ishga tushirish**) |
 | `BIRLA_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
 | `BIRLA_SHOP_REVISIT_HOURS` / `BIRLA_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
 | `BIRLA_SHOP_SHARE` | `3` | Shop pages fetched per product page |
-| `BIRLA_PLATFORM_ADMINS` | empty | Comma-separated emails allowed to start/pause the collector; empty = any owner in development, nobody in production |
+| `BIRLA_PLATFORM_ADMINS` | empty | Emails allowed to start/pause the collector and use platform admin; empty means any owner in development and nobody in production |
+| `BIRLA_NEWS` | `1` | Uzum News monitor; has no effect while the `uzumNews` feature is off |
 
-Example:
+Fonts: the UI kit and Telegram images use bundled Onest fonts under the SIL Open Font License (`backend/assets/reports/OFL.txt`).
 
-```sh
-BIRLA_COLLECT_INTERVAL=3 .venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8877 --workers 1
-```
+## Working on Birla
 
-`data/` holds the database and encryption key. It is gitignored; back it up privately and never commit it.
+The full rules are in [AGENTS.md](AGENTS.md). The essentials:
 
-### Fonts
+1. **Document as you go.** Every change or addition updates this README (or its `docs/` page) so the next agent can follow it.
+2. **Version and changelog.** Each user-visible change bumps the version (`cd frontend && npm version patch|minor --no-git-tag-version`) and adds a dated `CHANGELOG.md` entry describing what actually shipped and what was not verified.
+3. **Three languages.** Every user-facing string needs entries in `frontend/src/finance/i18n/en.json` and `uz.json`. Telegram templates with placeholders also go in `backend/locales/notification-keys.json`.
+4. **Check before committing:**
 
-Birla uses the shared UI kit with bundled Onest fonts. Telegram images use a bundled Onest font under the SIL Open Font License; see `backend/assets/reports/OFL.txt`.
+   ```sh
+   .venv/bin/python -m pytest -q                       # backend
+   node frontend/src/finance/i18n/i18n.test.cjs         # translations
+   for f in frontend/src/finance/*.test.cjs frontend/src/finance/ui/*.test.cjs; do node "$f"; done
+   node frontend/src/finance/ui/audit.mjs               # UI kit contract
+   cd frontend && npm run build                         # TypeScript + production build
+   ```
 
-### Frontend development
+5. **Restart and confirm:** restart the backend and check that `/api/health` and the built frontend report the new version.
+6. **Never commit** `data/`, `.env`, keys, tokens or personal instruction files such as `CLAUDE.md`. The GitHub repository is public.
+7. **Pushes notify the team:** `.github/workflows/telegram.yml` posts pushes, PRs, issues and releases to the team's Telegram group. Fetch before pushing, because other agents commit to the same branch. Tag each pushed release `vX.Y.Z` and never move a published tag.
+8. **Safety:** marketplace writes (replies, card submissions) are never blindly retried, and tests must use mocked transports. Do not post to live Uzum, WB, Ozon or Telegram while testing.
 
-```sh
-cd frontend && npm run dev
-```
+## Documentation index
 
-Run the backend with `BIRLA_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
-
-### Tests
-
-```sh
-.venv/bin/python -m pytest -q
-cd frontend && npm run build
-```
-
-## Working now
-
-- Telegram sign-in, expiring cookie sessions, tenant-scoped queries and owner/editor/analyst roles. Team management and Telegram invitations are enabled.
-- Uzum read-only connector: discover authorized shops, SKU catalog, finance orders and expenses. Queued in-process import every two hours while the server runs. API keys encrypted at rest; not returned to the browser.
-- Dashboard and SKU drilldown, daily/weekly/monthly/custom filters, equal elapsed-weekday comparison, sales, returns/cancellations, stock cover, replenishment suggestion, ABC and inactive inventory.
-- Expense entry, current SKU costs, contribution calculation, unit economics calculator.
-- Atomic CSV imports, CSV exports, import status and audit history.
-- Public Uzum market collector (shared dataset, see below): sitemap discovery, shop and product page observations, history, shop orders-counter growth and labelled revenue estimates, product radar, categories, rising shops/products, shop comparison, watchlist, manual URL queue.
-- CSV external-market observation import (kept separate from live collector data).
-- Connected Uzum reviews, configurable automatic reply templates, Telegram receipts including customer names, and confirmed manual replacements through the bot.
-- Localized UI, responsive sidebar, visible active filters, bundled Onest fonts, loading/error/empty states.
+| Doc | Topic |
+| --- | --- |
+| [docs/mvp-scope.md](docs/mvp-scope.md) | Original MVP scope |
+| [docs/uzum-coworker-replies.md](docs/uzum-coworker-replies.md) | Review auto-replies, older-review opt-in, Telegram receipts, seller-cabinet contract |
+| [docs/notification-settings.md](docs/notification-settings.md) | Telegram notification controls |
+| [docs/telegram-report-images.md](docs/telegram-report-images.md) | Report images |
+| [docs/MARKETPLACES.md](docs/MARKETPLACES.md) | Ozon and Wildberries analytics |
+| [docs/marketplace-products.md](docs/marketplace-products.md), [docs/listing-fields.md](docs/listing-fields.md), [docs/uzum-seller-form-api.md](docs/uzum-seller-form-api.md), [docs/product-card-translation.md](docs/product-card-translation.md) | Product creation, forms, translation |
+| [docs/forecast-method.md](docs/forecast-method.md) | Forecast method |
+| [docs/admin.md](docs/admin.md) | Platform administration |
+| `docs/*.csv` | Synthetic CSV import examples |
+| [AGENT_HANDOFF.md](AGENT_HANDOFF.md) | Historical handoff notes from early development (Dec 6); partly outdated |
 
 ## Deliberate limits
 
-This is a runnable first version, not a complete product or a public SaaS launch.
-- Public market coverage grows with collection time. At the default pace (1 request / 2 s, one worker) a full pass over ~35.7k shops takes ~20 h and ~1.6M products (49 sitemap shards, ~32k unique products each) takes weeks. There is no purchased historical dataset or third-party data access; history starts when collection starts. Estimates are not verified revenue or profit.
-- Own-store Uzum reporting is used with connected seller accounts. Automated tests use isolated databases and mocked marketplace transports; those checks are not proof that every external marketplace operation succeeds in production.
-- Uzum card creation prepares drafts and exports for the seller cabinet; it does not claim direct public-API publication. WB/Ozon listing adapters require marketplace credentials and validation; real publication remains subject to account permissions and moderation. See [marketplace scope](docs/marketplace-products.md).
-- Review replies require a connected Uzum Seller account with the necessary permissions. Automatic replies check every ten minutes and use saved templates; ambiguous writes are not automatically repeated.
-- SEO is phrase-presence checking, not search rank/volume. Seasonality and storage pricing explicitly show missing-data limitations.
-- No subscriptions/payment processing, email delivery, email verification, password reset, MFA, tenant deletion workflow or production recovery console yet.
-- SQLite and an in-process single-worker scheduler suit local evaluation. Before public SaaS launch, use durable job scheduling, production migrations/backups, monitored HTTPS deployment and a security review.
+This is a runnable product in active development, not a finished public SaaS.
+
+- Public market coverage grows with collection time. At the default pace (one request every 2 s, one worker), a full pass over about 35.7k shops takes about 20 h, and about 1.6M products takes weeks. History starts when collection starts. Estimates are not verified revenue or profit.
+- Automated tests use isolated databases and mocked marketplace and Telegram transports. They do not prove that every external operation succeeds in production.
+- Uzum card creation prepares drafts and submits only on an explicit action. WB/Ozon listing adapters need marketplace credentials, and real publication depends on account permissions and moderation ([marketplace scope](docs/marketplace-products.md)).
+- Review replies need a connected Uzum Seller account with review permissions and use internal seller-cabinet endpoints, which Uzum may change.
+- SEO checks phrase presence, not search rank or volume. Seasonality and storage pricing show missing-data limits explicitly.
+- Not built yet: subscriptions and payments, email delivery and verification, password reset, MFA, tenant deletion, a production recovery console.
+- SQLite and in-process single-worker scheduling suit local and small deployments. A public launch needs durable job scheduling, production migrations and backups, monitored HTTPS hosting and a security review.
 
 ## Data meaning
 
@@ -186,4 +312,4 @@ Tests cover the public-state parser (malicious input, size/complexity limits), s
 
 Keep this separate from FalaqSync's service, database, domains and environment. BIRLA_ENV=production requires BIRLA_ENCRYPTION_KEY (Fernet). Persist/back up both the database and encryption key privately. Losing the key prevents decrypting connections. Set BIRLA_ORIGIN to the exact HTTPS origin. Run one worker only until the scheduler is moved to a durable worker. Expose through an HTTPS proxy; do not expose the development port publicly. See the limits above before a multi-business public launch.
 
-The Uzum News page has been removed. The disabled `uzumNews` feature keeps the feed and monitor inactive while retaining existing articles in storage.
+The Uzum News page was removed in 0.10.1. The disabled `uzumNews` feature keeps the feed and monitor inactive while existing articles stay in storage.
