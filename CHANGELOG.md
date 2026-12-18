@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.6 — 2026-12-18
+
+- The Telegram “Uzum sync failed” alert now waits until sync has kept failing for 2 hours (about four 30-minute attempts) and is sent once per outage. Brief network drops and server restarts no longer reach users. A successful sync resets the clock silently. The delay is set by `BIRLA_SYNC_ALERT_MINUTES` (default 120).
+- Each store connection is tracked separately. The alert text is unchanged in all three languages. The error detail inside it can still be the generic Uzbek import message.
+- Also ships the Telegram translation fixes committed after 0.10.5 (QA-014 to QA-019): order status labels and the logistics fee line in English and Uzbek alerts, product-alert details translated apart from the SKU, and store and workspace names kept as written.
+
 ## 0.10.5 — 2026-12-18
 
 - Telegram no longer sends “Uzum synchronization is working again” after a sync recovers. The failure alert is unchanged and is still sent once when a working sync starts failing. Recovery is silent in all three languages.

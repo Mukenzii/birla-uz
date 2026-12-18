@@ -162,15 +162,30 @@ def test_sync_alerts_follow_prefs_and_stock_alert_once_a_day(client, owner, bot)
     assert not any("Новые заказы" in x for x in texts(bot))
 
 
-def test_sync_state_alerts_only_on_change(client, owner, bot):
+def test_sync_failure_alerts_once_only_after_it_persists(client, owner, bot, monkeypatch):
     t = owner["tenant_id"]
     link(client, bot)
-    tg.sync_state(t, True, "Uzum HTTP 401", was_failing=False)
-    tg.sync_state(t, True, "Uzum HTTP 401", was_failing=True)
-    tg.sync_state(t, False, was_failing=True)
-    tg.sync_state(t, False, was_failing=False)
+    bot.clear()
+    now = [1_000_000.0]
+    monkeypatch.setattr(tg.time, "time", lambda: now[0])
+    tg.sync_state(t, True, "Uzum HTTP 401", connection="c1")
+    now[0] += 90 * 60
+    tg.sync_state(t, True, "Uzum HTTP 401", connection="c1")
+    assert texts(bot) == []  # a short outage stays quiet
+    tg.sync_state(t, False, connection="c1")
+    now[0] += 60
+    tg.sync_state(t, True, "Uzum HTTP 401", connection="c1")
+    now[0] += 119 * 60
+    tg.sync_state(t, True, "Uzum HTTP 401", connection="c1")
+    assert texts(bot) == []  # recovery restarts the clock
+    now[0] += 60
+    tg.sync_state(t, True, "Uzum HTTP 401", connection="c1")
+    now[0] += 30 * 60
+    tg.sync_state(t, True, "Uzum HTTP 401", connection="c1")
     out = texts(bot)
-    assert len(out) == 1 and "не удалась" in out[0]
+    assert len(out) == 1 and "не удалась" in out[0] and "HTTP 401" in out[0]
+    tg.sync_state(t, False, connection="c1")
+    assert len(texts(bot)) == 1  # recovery is silent
 
 
 def test_run_sync_sends_new_orders_after_saving(client, owner, bot, monkeypatch):

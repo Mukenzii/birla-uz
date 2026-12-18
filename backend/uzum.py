@@ -362,7 +362,7 @@ def run_sync(connection_id):
         try:c.execute("INSERT INTO jobs VALUES(?,?,?,'running',?,NULL,NULL)",(jid,conn["tenant_id"],connection_id,stamp()))
         except sqlite3.IntegrityError:return
         c.execute("UPDATE connections SET state='running',error=NULL,progress=NULL,next_run=? WHERE id=?",(time.time()+SYNC_EVERY,connection_id))
-    tenant=conn["tenant_id"];was_failing=conn["state"]=="error"
+    tenant=conn["tenant_id"]
     try:
         report=Progress(connection_id)
         mode,days=sync_window(conn)
@@ -400,7 +400,7 @@ def run_sync(connection_id):
         # A shop's first import is history, not new orders: keep it out of the Telegram alerts.
         fresh=[o for o in orders if mode=="full" or o.get("store_id") in known]
         telegram_bot.run_safely(telegram_bot.sync_alerts,tenant,before,fresh)
-        telegram_bot.run_safely(telegram_bot.sync_state,tenant,False,was_failing=was_failing)
+        telegram_bot.run_safely(telegram_bot.sync_state,tenant,False,connection=connection_id)
         from . import birla_forecast
         try:
             birla_forecast.capture_forecasts(tenant)
@@ -418,4 +418,4 @@ def run_sync(connection_id):
         with db() as c:
             c.execute("UPDATE connections SET state='error',error=?,progress=NULL WHERE id=?",(message,connection_id))
             c.execute("UPDATE jobs SET state='error',finished_at=?,message=? WHERE id=?",(stamp(),message,jid))
-        telegram_bot.run_safely(telegram_bot.sync_state,tenant,True,message,was_failing)
+        telegram_bot.run_safely(telegram_bot.sync_state,tenant,True,message,connection=connection_id)

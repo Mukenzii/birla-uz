@@ -552,10 +552,24 @@ def sync_alerts(tenant, before, orders):
     fbs_alert(tenant)
 
 
-def sync_state(tenant, failed, message="", was_failing=False):
-    """Sync failed after working. Recovery is silent: users only need to hear about problems."""
-    if failed and not was_failing:
-        broadcast(tenant, "sync", f"⚠️ <b>Синхронизация Uzum не удалась</b>\n{esc(message)}\nBirla повторит попытку автоматически.")
+SYNC_ALERT_AFTER = int(os.getenv("BIRLA_SYNC_ALERT_MINUTES", "120")) * 60
+
+
+def sync_state(tenant, failed, message="", connection=""):
+    """Alert once per outage, only after sync has kept failing for SYNC_ALERT_AFTER.
+
+    Brief network drops and server restarts recover on their own, and recovery is
+    always silent: users only need to hear about problems that last."""
+    mark = f"sync-failing:{connection}"
+    with db() as c:
+        if not failed:
+            c.execute("DELETE FROM telegram_sent WHERE tenant_id=? AND (key=? OR key LIKE ?)", (tenant, mark, mark + ":%"))
+            return
+        c.execute("INSERT OR IGNORE INTO telegram_sent VALUES(?,?,?)", (tenant, mark, time.time()))
+        since = c.execute("SELECT at FROM telegram_sent WHERE tenant_id=? AND key=?", (tenant, mark)).fetchone()[0]
+    if time.time() - since < SYNC_ALERT_AFTER or not fresh(tenant, [f"{mark}:alerted:{int(since)}"]):
+        return
+    broadcast(tenant, "sync", f"⚠️ <b>Синхронизация Uzum не удалась</b>\n{esc(message)}\nBirla повторит попытку автоматически.")
 
 
 def run_safely(fn, *args, **kwargs):
