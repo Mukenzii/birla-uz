@@ -91,6 +91,48 @@ def test_auto_only_new_selected_ratings_once(client,owner,remote):
     assert {r['id']:r['state'] for r in data}=={'10':'published','11':'pending','12':'pending'}
 
 
+def test_older_reviews_only_after_explicit_opt_in(client,owner,remote):
+    tenant=setup(client,owner)
+    day=86400
+    assert client.post(URL+'/older',json={'enabled':True}).status_code==409  # automation must be on first
+    assert client.post(URL+'/enabled',json={'enabled':True}).status_code==200
+    old=[item(20+i,5,time.time()-(i+1)*day) for i in range(3)]
+    unknown=item(30,5);unknown['dateCreated']=None
+    remote.items=[item(10),*old,item(11,1,time.time()-day),unknown]
+    auto.sync(tenant,automatic=True)
+    assert [x[0] for x in remote.sent]==['10']  # older reviews wait for the opt-in
+    data=client.get(URL).json()
+    assert data['older'] is False and data['older_pending']==3  # unselected rating and unknown date excluded
+    with db() as c:c.execute('UPDATE uzum_employee SET checked=? WHERE tenant_id=?',(time.time(),tenant))
+    data=client.post(URL+'/older',json={'enabled':True}).json()
+    assert data['older'] is True
+    with db() as c:assert c.execute('SELECT checked FROM uzum_employee').fetchone()[0]==0  # worker starts within a minute
+    remote.items.append(item(13))
+    auto.sync(tenant,automatic=True)
+    assert [x[0] for x in remote.sent]==['10','13','20','21','22']  # new first, then older from most recent
+    assert client.get(URL).json()['older_pending']==0
+    auto.sync(tenant,automatic=True)
+    assert len(remote.sent)==5  # never twice, never the excluded ones
+    with db() as c:
+        assert c.execute("SELECT state FROM uzum_review_queue WHERE id='30'").fetchone()[0]=='pending'
+        assert any(r[0]=='review.automation.older.enabled' for r in c.execute('SELECT action FROM audit'))
+
+
+def test_older_opt_in_resets_on_pause_rules_and_roles(client,owner,remote):
+    tenant=setup(client,owner)
+    client.post(URL+'/enabled',json={'enabled':True});client.post(URL+'/older',json={'enabled':True})
+    assert client.post(URL+'/enabled',json={'enabled':False}).json()['older'] is False
+    client.post(URL+'/enabled',json={'enabled':True});client.post(URL+'/older',json={'enabled':True})
+    assert client.put(URL+'/settings',json={'selected':['1'],'ratings':[5],'language':'ru'}).json()['older'] is False
+    client.post(URL+'/enabled',json={'enabled':True});client.post(URL+'/older',json={'enabled':True})
+    assert client.post(URL+'/older',json={'enabled':False}).json()['older'] is False
+    with db() as c:c.execute("UPDATE members SET role='editor'")
+    assert client.post(URL+'/older',json={'enabled':True}).status_code==403
+    remote.items=[item(20,5,time.time()-86400)]
+    auto.sync(tenant,automatic=True)
+    assert remote.sent==[]
+
+
 def test_refresh_never_posts_and_manual_send_verifies(client,owner,remote):
     setup(client,owner);remote.items=[item()]
     assert client.post(URL+'/sync').status_code==200

@@ -12,7 +12,7 @@ import { Rating } from './ui/rating';
 import { Pager, ToolState, useToolData } from './tools-shared';
 
 type Templates = Record<'ru'|'uz',Record<string,string>>;
-type Connection = {connected:boolean;login?:string;phone?:string;shops?:{id:string;name:string}[];selected?:string[];ratings?:number[];language?:'ru'|'uz';enabled?:boolean;error?:string;checked?:number;templates?:Templates;telegram_notify?:boolean;telegram_ready?:boolean};
+type Connection = {connected:boolean;login?:string;phone?:string;shops?:{id:string;name:string}[];selected?:string[];ratings?:number[];language?:'ru'|'uz';enabled?:boolean;error?:string;checked?:number;templates?:Templates;telegram_notify?:boolean;telegram_ready?:boolean;older?:boolean;older_pending?:number};
 type Inbox = {items:Review[];total:number;page:number;size:number};
 type Review = {id:string;shop:string;shop_name?:string;product:string;rating:number;body:string;state:string;answer:string;message:string;created:number};
 const endpoint='/api/birla/review-automation';
@@ -33,6 +33,17 @@ function SellerReview({review,canEdit,refresh}:{review:Review;canEdit:boolean;re
 function FocusedReview({id,canEdit}:{id:string;canEdit:boolean}) {
   const review=useToolData<Review>(`${endpoint}/reviews/${encodeURIComponent(id)}`);
   return <><Card><div className="heading-row"><Heading level={2}>{t('Отзыв')} #{id}</Heading><a href="/reviews">{t('Все отзывы')}</a></div><Button onClick={review.reload}>{t('Обновить')}</Button></Card><ToolState {...review}/>{review.data&&<SellerReview key={`${review.data.id}:${review.data.state}:${review.data.answer}`} review={review.data} canEdit={canEdit} refresh={review.reload}/>}</>;
+}
+
+function OlderReviews({owner,busy,on,count,onChange}:{owner:boolean;busy:boolean;on:boolean;count:number;onChange:(on:boolean)=>void}) {
+  const [confirming,setConfirming]=useState(false);
+  return <>
+    <div className="heading-row"><Heading level={3}>{t('Старые отзывы')}</Heading>{on&&<Badge tone="success">{t('Включено')}</Badge>}</div>
+    <p>{on?t(`Birla отвечает и на старые отзывы: до 20 за проверку каждые 10 минут, сначала новые. Осталось: ${count}.`):t(`Старых отзывов без ответа: ${count}. Они оставлены до включения автоответов. Birla может ответить на них по тем же шаблонам и правилам.`)}</p>
+    {owner&&(on?<Button disabled={busy} onClick={()=>onChange(false)}>{t('Остановить ответы на старые отзывы')}</Button>
+      :confirming?<div role="alert"><p>{t(`Отправить ответы на старые отзывы (${count})? Ответы публикуются в Uzum, отменить отправку нельзя.`)}</p><div className="tool-toolbar"><Button variant="primary" loading={busy} onClick={()=>{setConfirming(false);onChange(true);}}>{t('Да, ответить')}</Button><Button disabled={busy} onClick={()=>setConfirming(false)}>{t('Отмена')}</Button></div></div>
+      :<Button variant="primary" disabled={busy||!count} onClick={()=>setConfirming(true)}>{t('Ответить и на старые отзывы')}</Button>)}
+  </>;
 }
 
 export function ReviewAutomation(props:{owner:boolean;canEdit:boolean}) {
@@ -88,6 +99,7 @@ function ReviewAutomationSettings({owner,canEdit}:{owner:boolean;canEdit:boolean
         <p>{t('Birla проверяет отзывы каждые 10 минут и отвечает по вашим шаблонам. Автоматически обрабатываются только отзывы, оставленные после включения.')}</p>
         {saved.error&&<p role="alert">{t(saved.error)}</p>}
         {saved.error&&saved.enabled&&<p role="status">{t('Автоответы включены. Следующая автоматическая проверка — через 10 минут.')}</p>}
+        {saved.enabled&&<OlderReviews owner={owner} busy={busy} on={!!saved.older} count={saved.older_pending||0} onChange={on=>act(async()=>{await api(`${endpoint}/older`,{method:'POST',body:{enabled:on}});setMessage(on?'Ответы на старые отзывы запущены.':'Ответы на старые отзывы остановлены.');refresh();})}/>}
         <div className="ui-card-grid">
           <div><Heading level={3}>{t('Магазины')}</Heading>{saved.shops?.map(shop=><label className="tool-check" key={shop.id}><Checkbox disabled={!owner||busy} checked={selected.includes(shop.id)} onChange={e=>setSelected(e.target.checked?[...selected,shop.id].sort():selected.filter(x=>x!==shop.id))}/><span>{shop.name}</span></label>)}</div>
           <div><Heading level={3}>{t('Оценки для автоответов')}</Heading>{[5,4,3,2,1].map(r=><label className="tool-check" key={r}><Checkbox disabled={!owner||busy} checked={ratings.includes(r)} onChange={e=>setRatings(e.target.checked?[...ratings,r].sort():ratings.filter(x=>x!==r))}/><Rating value={r}/></label>)}</div>

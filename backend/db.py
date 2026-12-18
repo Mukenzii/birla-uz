@@ -158,6 +158,9 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
         # Telegram notification switches beyond the four original columns, as JSON {kind: bool, "quiet": bool}.
         if "telegram_notify" not in {r[1] for r in c.execute("PRAGMA table_info(uzum_employee)")}:
             c.execute("ALTER TABLE uzum_employee ADD COLUMN telegram_notify INTEGER NOT NULL DEFAULT 1")
+        if "older" not in {r[1] for r in c.execute("PRAGMA table_info(uzum_employee)")}:
+            # Owner opt-in: also auto-answer reviews left before automation was enabled.
+            c.execute("ALTER TABLE uzum_employee ADD COLUMN older INTEGER NOT NULL DEFAULT 0")
         if "settings" not in {r[1] for r in c.execute("PRAGMA table_info(telegram_links)")}:
             c.execute("ALTER TABLE telegram_links ADD COLUMN settings TEXT")
         # One login may connect several Telegram chats (people sharing an account), each with its own switches.

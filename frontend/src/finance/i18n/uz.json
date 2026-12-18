@@ -3707,5 +3707,15 @@
   "Стало": "Hozir",
   "Текст удалён.": "Matn olib tashlangan.",
   "Заказ {0}: {1} → <b>{2} сум/шт.</b> (+{3}, +{4}%)": "Buyurtma {0}: {1} → <b>{2} so‘m/dona</b> (+{3}, +{4}%)",
-  "✅ Срочных задач нет.": "✅ Shoshilinch vazifalar yo‘q."
+  "✅ Срочных задач нет.": "✅ Shoshilinch vazifalar yo‘q.",
+  "Старые отзывы": "Eski sharhlar",
+  "Birla отвечает и на старые отзывы: до {0} за проверку каждые {1} минут, сначала новые. Осталось: {2}.": "Birla eski sharhlarga ham javob bermoqda: har {1} daqiqalik tekshiruvda {0} tagacha, avval yangilari. Qoldi: {2}.",
+  "Старых отзывов без ответа: {0}. Они оставлены до включения автоответов. Birla может ответить на них по тем же шаблонам и правилам.": "Javobsiz eski sharhlar: {0}. Ular avtojavoblar yoqilishidan oldin qoldirilgan. Birla ularga xuddi shu shablonlar va qoidalar bilan javob bera oladi.",
+  "Остановить ответы на старые отзывы": "Eski sharhlarga javob berishni to‘xtatish",
+  "Отправить ответы на старые отзывы ({0})? Ответы публикуются в Uzum, отменить отправку нельзя.": "Eski sharhlarga javoblar yuborilsinmi ({0})? Javoblar Uzumda e’lon qilinadi, yuborishni bekor qilib bo‘lmaydi.",
+  "Да, ответить": "Ha, javob berish",
+  "Ответить и на старые отзывы": "Eski sharhlarga ham javob berish",
+  "Ответы на старые отзывы запущены.": "Eski sharhlarga javob berish boshlandi.",
+  "Ответы на старые отзывы остановлены.": "Eski sharhlarga javob berish to‘xtatildi.",
+  "Сначала включите автоматические ответы.": "Avval avtomatik javoblarni yoqing."
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 — 2026-12-18
+
+- Added **Answer older reviews too** under Reviews and replies → Automation. Automatic replies still cover only reviews left after they were turned on, until the owner presses the button and confirms. Birla then also answers older unanswered reviews in the selected shops and ratings, using the same templates and safety checks as new ones: an existing reply is never overwritten, each review is claimed before sending, every reply is verified, and an unconfirmed send is never repeated.
+- Older reviews go out with new ones, up to 20 per 10-minute check, new reviews first and then older ones from the most recent. The first check starts within a minute. The card shows how many older reviews are left, and the owner can stop it at any time. Pausing auto-replies or saving changed rules turns it off again. Reviews with an unknown date are never answered automatically. Only reviews Uzum still lists in its latest 1,000 are reached.
+- The automatic batch now filters before taking 20 reviews, so reviews Uzum no longer lists cannot hold up the rest. Tested with a simulated Uzum seller API only; not run against live reviews.
+
 ## 0.10.6 — 2026-12-18
 
 - The Telegram “Uzum sync failed” alert now waits until sync has kept failing for 2 hours (about four 30-minute attempts) and is sent once per outage. Brief network drops and server restarts no longer reach users. A successful sync resets the clock silently. The delay is set by `BIRLA_SYNC_ALERT_MINUTES` (default 120).

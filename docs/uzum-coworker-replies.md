@@ -24,7 +24,17 @@ After a verified Uzum submission, a durable outbox delivers the receipt on the n
 
 Tap **Написать свой ответ**, reply to the bot's prompt, review the preview, then tap **Отправить в Uzum**. Text entry alone never publishes. Cancel leaves the existing reply unchanged. Drafts expire after one hour. Each confirmation rechecks chat/workspace membership, selected shop, Uzum update permission, the reply's `editable` flag and whether its text has changed since the receipt. If Uzum disallows an edit, the bot explains this and links to the seller cabinet. Confirmation is single use; unknown marketplace outcomes are never automatically retried.
 
-Birla checks every ten minutes while its backend is running (`BIRLA_SCHEDULER=1`). Only reviews created after the latest enable action qualify; older reviews and reviews received while paused remain manual. Refresh reviews never sends. Disconnect deletes saved session tokens and stops sending while keeping the review history. Direct replies made in Uzum are checked before sending from Birla.
+Birla checks every ten minutes while its backend is running (`BIRLA_SCHEDULER=1`). By default only reviews created after the latest enable action qualify; older reviews and reviews received while paused remain manual unless the owner opts in (see below). Refresh reviews never sends. Disconnect deletes saved session tokens and stops sending while keeping the review history. Direct replies made in Uzum are checked before sending from Birla.
+
+## Answering older reviews (0.11.0)
+
+While automatic replies are on, the Auto-replies card shows **Older reviews** with the number of unanswered reviews left before the latest enable action, counted for the selected shops and ratings. The owner presses **Answer older reviews too** and confirms that replies are published and cannot be withdrawn. `POST /api/birla/review-automation/older {enabled}` stores the opt-in in `uzum_employee.older` and resets `checked`, so the worker starts within a minute.
+
+- Older reviews use the same path as new ones (`send_one(..., automatic=True)`): current templates and rules, existing-reply check, durable claim before POST, verification afterwards, no blind retry.
+- Each check sends at most 20 replies. New reviews (created at or after `since`) go first in arrival order, then older ones from the most recent. Candidates are filtered (seen in this sync, selected shop, selected rating, qualifying date) before the 20-item cut, so reviews Uzum no longer lists cannot block the batch.
+- Only reviews in Uzum's latest 1,000 (50 pages × 20) are reached. Reviews with an unknown date (`created = 0`) never qualify.
+- The opt-in is cleared by **Stop answering older reviews**, by pausing automatic replies, by saving changed rules and by reconnecting the account. Each start and stop is written to the audit log as `review.automation.older.enabled` / `.paused`.
+- Owner only; editors and analysts get 403. Turning it on while automation is off returns 409.
 
 ## Verified source contract
 

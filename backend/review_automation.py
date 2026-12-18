@@ -87,11 +87,14 @@ def fail(tenant, error):
 @router.get('')
 def status(u=Depends(current)):
     with db() as c:
-        r = c.execute('SELECT phone,shops,selected,enabled,since,ratings,language,error,checked,telegram_notify FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
+        r = c.execute('SELECT phone,shops,selected,enabled,since,ratings,language,error,checked,telegram_notify,older FROM uzum_employee WHERE tenant_id=?', (u['tenant_id'],)).fetchone()
         names = {s['id']: s['name'] for s in c.execute('SELECT id,name FROM stores WHERE tenant_id=?', (u['tenant_id'],))}
+        if r:
+            backlog = sum(1 for x in c.execute("SELECT shop,rating,created FROM uzum_review_queue WHERE tenant_id=? AND state='pending'", (u['tenant_id'],))
+                          if x['shop'] in json.loads(r['selected']) and x['rating'] in json.loads(r['ratings']) and older_review(r, x))
     if not r:
         return {'connected': False}
-    out = dict(r)
+    out = dict(r) | {'older': bool(r['older']), 'older_pending': backlog}
     for key in ('shops', 'selected', 'ratings'):
         out[key] = json.loads(out[key])
     # Resolve existing connections too; seller sessions may cache only numeric labels.
@@ -140,7 +143,7 @@ def connect(a: Credentials, u=Depends(current)):
                 selected = [s for s in json.loads(old['selected']) if s in eligible] if old else []
                 c.execute('''INSERT INTO uzum_employee(tenant_id,secret,phone,shops) VALUES(?,?,?,?)
                     ON CONFLICT(tenant_id) DO UPDATE SET secret=excluded.secret,phone=excluded.phone,
-                    shops=excluded.shops,enabled=0,error='',since=0''',
+                    shops=excluded.shops,enabled=0,error='',since=0,older=0''',
                     (u['tenant_id'], secret, masked_login, json.dumps(shops)))
                 c.execute('UPDATE uzum_employee SET selected=? WHERE tenant_id=?', (json.dumps(selected), u['tenant_id']))
                 log(c, u['tenant_id'], u['email'], 'review.employee.connected')
@@ -183,7 +186,7 @@ def settings(a: Settings, u=Depends(current)):
             raise HTTPException(403, 'Магазин недоступен сотруднику.')
         with db() as c:
             # Changed rules require a fresh, explicit enable action.
-            c.execute('UPDATE uzum_employee SET selected=?,ratings=?,language=?,telegram_notify=?,enabled=0 WHERE tenant_id=?',
+            c.execute('UPDATE uzum_employee SET selected=?,ratings=?,language=?,telegram_notify=?,enabled=0,older=0 WHERE tenant_id=?',
                       (json.dumps(sorted(set(a.selected))), json.dumps(sorted(set(a.ratings))), a.language, int(a.telegram_notify), u['tenant_id']))
             if template_settings is not None:
                 c.execute('INSERT INTO birla_review_settings VALUES(?,?,?) ON CONFLICT(tenant_id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at',
@@ -212,10 +215,39 @@ def toggle(a: Toggle, u=Depends(current)):
                 fail(u['tenant_id'], e)
                 raise HTTPException(400, str(e)) from None
         with db() as c:
-            c.execute('UPDATE uzum_employee SET enabled=?,since=?,error=? WHERE tenant_id=?',
-                      (int(a.enabled), time.time() if a.enabled and not row['enabled'] else row['since'], '' if a.enabled else row['error'], u['tenant_id']))
+            c.execute('UPDATE uzum_employee SET enabled=?,since=?,error=?,older=? WHERE tenant_id=?',
+                      (int(a.enabled), time.time() if a.enabled and not row['enabled'] else row['since'], '' if a.enabled else row['error'],
+                       row['older'] if a.enabled else 0, u['tenant_id']))
             log(c, u['tenant_id'], u['email'], 'review.automation.enabled' if a.enabled else 'review.automation.paused')
     return status(u)
+
+
+@router.post('/older')
+def toggle_older(a: Toggle, u=Depends(current)):
+    """Explicit owner opt-in to answer unanswered reviews left before automation was enabled.
+
+    They go through the same automatic path as new ones (current rules and templates,
+    existing-reply check, durable claim, verification, no blind retry), 20 per check."""
+    permit(u, ('owner',))
+    with locks[u['tenant_id']]:
+        row = connection(u['tenant_id'])
+        if a.enabled and not row['enabled']:
+            raise HTTPException(409, 'Сначала включите автоматические ответы.')
+        with db() as c:
+            # checked=0 lets the worker start within a minute instead of waiting ten.
+            c.execute('UPDATE uzum_employee SET older=?,checked=CASE WHEN ? THEN 0 ELSE checked END WHERE tenant_id=?',
+                      (int(a.enabled), int(a.enabled), u['tenant_id']))
+            log(c, u['tenant_id'], u['email'], 'review.automation.older.enabled' if a.enabled else 'review.automation.older.paused')
+    return status(u)
+
+
+def older_review(row, item):
+    """Left before automation was enabled. Unknown dates (0) never qualify."""
+    return 0 < item['created'] < row['since']
+
+
+def qualifies(row, item):
+    return item['created'] >= row['since'] or (bool(row['older']) and older_review(row, item))
 
 
 def created_at(value):
@@ -255,7 +287,7 @@ def send_one(tenant, rid, answer, automatic=False, replace_answer=None):
         item = c.execute('SELECT * FROM uzum_review_queue WHERE tenant_id=? AND id=?', (tenant, rid)).fetchone()
     if not item or item['shop'] not in selected:
         raise HTTPException(404, 'Отзыв недоступен.')
-    if automatic and (not row['enabled'] or item['created'] < row['since'] or item['rating'] not in json.loads(row['ratings'])):
+    if automatic and (not row['enabled'] or not qualifies(row, item) or item['rating'] not in json.loads(row['ratings'])):
         return
     detail = read_with_refresh(tenant, session, seller.review, rid)
     if str((detail.get('shop') or {}).get('id')) != item['shop']:
@@ -321,11 +353,14 @@ def sync(tenant, automatic=False):
                 break
         if automatic:
             templates = review_settings(tenant)['templates'][row['language']]
+            ratings, seen = json.loads(row['ratings']), set(ids)
             with db() as c:
-                pending = c.execute("SELECT * FROM uzum_review_queue WHERE tenant_id=? AND state='pending' AND created>=? ORDER BY created LIMIT 20", (tenant, row['since'])).fetchall()
-            for item in pending:
-                if item['id'] not in ids or item['shop'] not in selected or item['rating'] not in json.loads(row['ratings']):
-                    continue
+                pending = c.execute("SELECT * FROM uzum_review_queue WHERE tenant_id=? AND state='pending'", (tenant,)).fetchall()
+            # Filter before the batch limit, so reviews Uzum no longer lists cannot block the rest.
+            due = [x for x in pending if x['id'] in seen and x['shop'] in selected and x['rating'] in ratings and qualifies(row, x)]
+            # New reviews first, in arrival order; then older ones, most recent first.
+            due.sort(key=lambda x: (0, x['created']) if x['created'] >= row['since'] else (1, -x['created']))
+            for item in due[:20]:
                 key = str(item['rating']) if item['rating'] >= 3 else 'low'
                 send_one(tenant, item['id'], templates[key], automatic=True)
         with db() as c:

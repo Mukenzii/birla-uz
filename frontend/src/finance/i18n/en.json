@@ -3707,5 +3707,15 @@
   "Стало": "After",
   "Текст удалён.": "Text removed.",
   "Заказ {0}: {1} → <b>{2} сум/шт.</b> (+{3}, +{4}%)": "Order {0}: {1} → <b>{2} UZS per unit</b> (+{3}, +{4}%)",
-  "✅ Срочных задач нет.": "✅ No urgent tasks."
+  "✅ Срочных задач нет.": "✅ No urgent tasks.",
+  "Старые отзывы": "Older reviews",
+  "Birla отвечает и на старые отзывы: до {0} за проверку каждые {1} минут, сначала новые. Осталось: {2}.": "Birla is also answering older reviews: up to {0} per check every {1} minutes, new reviews first. Left: {2}.",
+  "Старых отзывов без ответа: {0}. Они оставлены до включения автоответов. Birla может ответить на них по тем же шаблонам и правилам.": "Unanswered older reviews: {0}. They were left before auto-replies were turned on. Birla can answer them with the same templates and rules.",
+  "Остановить ответы на старые отзывы": "Stop answering older reviews",
+  "Отправить ответы на старые отзывы ({0})? Ответы публикуются в Uzum, отменить отправку нельзя.": "Send replies to older reviews ({0})? Replies are published on Uzum and sending cannot be undone.",
+  "Да, ответить": "Yes, answer them",
+  "Ответить и на старые отзывы": "Answer older reviews too",
+  "Ответы на старые отзывы запущены.": "Answering older reviews has started.",
+  "Ответы на старые отзывы остановлены.": "Answering older reviews has stopped.",
+  "Сначала включите автоматические ответы.": "Turn on automatic replies first."
 }
