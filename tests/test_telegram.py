@@ -170,7 +170,7 @@ def test_sync_state_alerts_only_on_change(client, owner, bot):
     tg.sync_state(t, False, was_failing=True)
     tg.sync_state(t, False, was_failing=False)
     out = texts(bot)
-    assert len(out) == 2 and "не удалась" in out[0] and "снова работает" in out[1]
+    assert len(out) == 1 and "не удалась" in out[0]
 
 
 def test_run_sync_sends_new_orders_after_saving(client, owner, bot, monkeypatch):

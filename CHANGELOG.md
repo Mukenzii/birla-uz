@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.5 — 2026-12-18
+
+- Telegram no longer sends “Uzum synchronization is working again” after a sync recovers. The failure alert is unchanged and is still sent once when a working sync starts failing. Recovery is silent in all three languages.
+
 ## 0.10.4 — 2026-12-17
 
 - The Uzum review inbox under Reviews and replies → Automation now shows 4 reviews per page with Back/Next buttons instead of one long list. Switching between “Needs a reply” and “All reviews” returns to the first page. The 30-second refresh reloads only the current page.
