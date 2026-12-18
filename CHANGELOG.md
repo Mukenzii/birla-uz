@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.2 — 2026-12-18
+
+- Replies to older reviews are now spaced out: Birla waits a random 5–10 seconds before each one, so a batch of 20 takes about 2.5 minutes instead of going out at once. Replies to new reviews are unchanged.
+- The wait does not block the Auto-replies settings, manual replies or the pause switch. Rules are checked again before each reply, so pressing **Stop answering older reviews** or pausing auto-replies stops the run before the next reply. Tested with a simulated Uzum seller API only.
+
 ## 0.11.1 — 2026-12-18
 
 - Added daily backups. Once a day, at or after 04:00 Tashkent time, the backend writes `backups/birla-<time>.tar.gz` with a consistent snapshot of the live database, the encryption key, the Telegram bot token and listing media. Archives are private (0600) and gitignored. It keeps 5 daily and 4 weekly archives, about a month in under 2 GB.

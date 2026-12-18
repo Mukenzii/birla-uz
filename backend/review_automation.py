@@ -1,5 +1,6 @@
 """Tenant-scoped coworker connection, review inbox and explicit auto-reply opt-in."""
 import json
+import random
 import re
 import threading
 import time
@@ -17,6 +18,11 @@ from .analytics import stamp
 router = APIRouter(prefix='/api/birla/review-automation')
 locks = defaultdict(threading.RLock)
 REVIEW_CHECK_INTERVAL = 10 * 60
+OLDER_REPLY_GAP = (5, 10)  # seconds between replies to older reviews, chosen at random each time
+
+
+def pause(seconds):
+    time.sleep(seconds)
 
 
 def log(c, tenant, actor, action):
@@ -360,11 +366,35 @@ def sync(tenant, automatic=False):
             due = [x for x in pending if x['id'] in seen and x['shop'] in selected and x['rating'] in ratings and qualifies(row, x)]
             # New reviews first, in arrival order; then older ones, most recent first.
             due.sort(key=lambda x: (0, x['created']) if x['created'] >= row['since'] else (1, -x['created']))
-            for item in due[:20]:
-                key = str(item['rating']) if item['rating'] >= 3 else 'low'
-                send_one(tenant, item['id'], templates[key], automatic=True)
+            batch = due[:20]
+            older = [x for x in batch if older_review(row, x)]
+            for item in batch:
+                if not older_review(row, item):
+                    send_one(tenant, item['id'], templates[reply_key(item)], automatic=True)
         with db() as c:
             c.execute("UPDATE uzum_employee SET checked=?,error='' WHERE tenant_id=?", (time.time(), tenant))
+    if automatic:
+        answer_older(tenant, older, after_send=len(batch) > len(older))
+
+
+def reply_key(item):
+    return str(item['rating']) if item['rating'] >= 3 else 'low'
+
+
+def answer_older(tenant, items, after_send=False):
+    """Reply to older reviews one at a time, OLDER_REPLY_GAP seconds apart.
+
+    The wait happens outside the tenant lock, so settings, manual replies and pausing stay
+    responsive. Rules are re-read before every reply: stopping, pausing or changing rules ends the run."""
+    for i, item in enumerate(items):
+        if i or after_send:
+            pause(random.uniform(*OLDER_REPLY_GAP))
+        with locks[tenant]:
+            row = connection(tenant)
+            if not row['enabled'] or not row['older']:
+                return
+            templates = review_settings(tenant)['templates'][row['language']]
+            send_one(tenant, item['id'], templates[reply_key(item)], automatic=True)
 
 
 @router.post('/sync')

@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.11.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.11.2.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -168,6 +168,7 @@ Details are in [docs/uzum-coworker-replies.md](docs/uzum-coworker-replies.md). I
 - Rules: selected shops, ratings (default 4–5), reply language and one saved template per rating. No AI text is sent.
 - By default only reviews left after automation is switched on are answered, at most 20 per 10-minute check. Every send checks for an existing reply, claims the review durably before posting, verifies the result and never repeats an uncertain send.
 - **Answer older reviews too** (0.11.0): an owner-confirmed opt-in that also answers older unanswered reviews through the same path, new reviews first. It is cleared by stopping it, pausing automation, saving rules or reconnecting.
+- Replies to older reviews are spaced a random 5–10 seconds apart (`OLDER_REPLY_GAP` in `review_automation.py`, 0.11.2). The wait happens outside the workspace lock, and the rules are re-read before each reply, so stopping or pausing takes effect before the next one.
 - The inbox under Отзывы и ответы → Автоматизация is paged on the server at 4 reviews per page (0.10.4).
 
 ## Backups

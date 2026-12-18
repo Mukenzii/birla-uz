@@ -8,6 +8,13 @@ from backend.security import cipher
 
 URL='/api/birla/review-automation'
 
+@pytest.fixture(autouse=True)
+def gaps(monkeypatch):
+    """Record the pauses between older-review replies instead of sleeping."""
+    waited=[]
+    monkeypatch.setattr(auto,'pause',waited.append)
+    return waited
+
 @pytest.fixture
 def remote(monkeypatch):
     class Remote:
@@ -116,6 +123,38 @@ def test_older_reviews_only_after_explicit_opt_in(client,owner,remote):
     with db() as c:
         assert c.execute("SELECT state FROM uzum_review_queue WHERE id='30'").fetchone()[0]=='pending'
         assert any(r[0]=='review.automation.older.enabled' for r in c.execute('SELECT action FROM audit'))
+
+
+def test_older_replies_wait_5_to_10_seconds_apart_outside_the_lock(client,owner,remote,gaps,monkeypatch):
+    tenant=setup(client,owner)
+    client.post(URL+'/enabled',json={'enabled':True});client.post(URL+'/older',json={'enabled':True})
+    remote.items=[item(20+i,5,time.time()-(i+1)*86400) for i in range(4)]
+    free=[]
+    def wait(seconds):
+        gaps.append(seconds)
+        got=[]
+        import threading
+        t=threading.Thread(target=lambda:got.append(auto.locks[tenant].acquire(blocking=False)) or (got[0] and auto.locks[tenant].release()))
+        t.start();t.join()
+        free.append(got[0])
+    monkeypatch.setattr(auto,'pause',wait)
+    auto.sync(tenant,automatic=True)
+    assert [x[0] for x in remote.sent]==['20','21','22','23']
+    assert len(gaps)==3 and all(5<=g<=10 for g in gaps)  # no wait before the first reply of a batch
+    assert all(free)  # settings and manual replies are never blocked while waiting
+    gaps.clear();remote.sent.clear()
+    remote.items=[item(30),item(31,5,time.time()-86400*9)]
+    auto.sync(tenant,automatic=True)
+    assert [x[0] for x in remote.sent]==['30','31'] and len(gaps)==1  # a new reply also gets a gap before the next older one
+
+
+def test_stopping_mid_run_sends_no_more_older_replies(client,owner,remote,gaps,monkeypatch):
+    tenant=setup(client,owner)
+    client.post(URL+'/enabled',json={'enabled':True});client.post(URL+'/older',json={'enabled':True})
+    remote.items=[item(20+i,5,time.time()-(i+1)*86400) for i in range(3)]
+    monkeypatch.setattr(auto,'pause',lambda s:client.post(URL+'/older',json={'enabled':False}))
+    auto.sync(tenant,automatic=True)
+    assert [x[0] for x in remote.sent]==['20']
 
 
 def test_older_opt_in_resets_on_pause_rules_and_roles(client,owner,remote):
