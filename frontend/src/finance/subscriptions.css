@@ -60,3 +60,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 640px) {
+  .billing-new-user {
+    gap: var(--space-12);
+  }
+  .billing-new-user .ui-segments.tabs button {
+    flex: 1 0 auto;
+    white-space: nowrap;
+    padding-inline: var(--space-4);
+  }
+}

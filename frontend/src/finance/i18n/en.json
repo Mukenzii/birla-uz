@@ -3806,5 +3806,20 @@
   "Отчёты и уведомления в Telegram": "Telegram reports and alerts",
   "Доступ для команды": "Team access",
   "Итого за месяц": "Monthly total",
-  "Купить «{0}» через Telegram": "Buy {0} via Telegram"
+  "Купить «{0}» через Telegram": "Buy {0} via Telegram",
+  "Пробный": "Trial",
+  "Добавить пользователя": "Add user",
+  "Для входа пользователь подтвердит этот номер в Telegram.": "The user will verify this number in Telegram to sign in.",
+  "Название магазина или компании": "Store or company name",
+  "Пробный период начнётся сразу и продлится 5 дней.": "The 5-day trial starts immediately.",
+  "Тариф начнёт действовать сразу на один месяц. Оплата не регистрируется.": "The plan starts immediately and lasts one month. No payment is recorded.",
+  "Аккаунт создан. {0} · подписка до {1}": "Account created. {0} · subscribed until {1}",
+  "Создан пользователь с пробным тарифом": "Created user on the trial plan",
+  "Создан пользователь с тарифом «Стандарт»": "Created user on Standard",
+  "Создан пользователь с тарифом «Бизнес»": "Created user on Business",
+  "Назначено администратором": "Assigned by an administrator",
+  "Введите имя пользователя.": "Enter the user’s name.",
+  "Этот номер уже занят. Проверьте список пользователей.": "This number is already in use. Check the user list.",
+  "Имя пользователя": "Full name",
+  "Необязательно": "Optional"
 }

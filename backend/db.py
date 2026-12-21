@@ -61,6 +61,10 @@ CREATE TABLE IF NOT EXISTS referrals(
 CREATE INDEX IF NOT EXISTS referred_by ON referrals(referrer_id);
 CREATE TABLE IF NOT EXISTS subscription_trials(
  user_id TEXT PRIMARY KEY REFERENCES users(id),started_at REAL NOT NULL,valid_until REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS subscription_grants(
+ user_id TEXT PRIMARY KEY REFERENCES users(id),granted_by TEXT NOT NULL REFERENCES users(id),
+ plan TEXT NOT NULL CHECK(plan IN ('standard','business')),valid_from REAL NOT NULL,valid_until REAL NOT NULL,
+ CHECK(valid_until>valid_from));
 CREATE TABLE IF NOT EXISTS subscription_orders(
  id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),tenant_id TEXT NOT NULL REFERENCES tenants(id),
  referrer_id TEXT REFERENCES users(id),plan TEXT NOT NULL,extra INTEGER NOT NULL DEFAULT 0,
@@ -72,6 +76,10 @@ CREATE TABLE IF NOT EXISTS subscription_orders(
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_subscription ON subscription_orders(user_id) WHERE state='pending';
 CREATE INDEX IF NOT EXISTS orders_by_user ON subscription_orders(user_id,state,valid_until);
 CREATE INDEX IF NOT EXISTS orders_by_referrer ON subscription_orders(referrer_id,state);
+CREATE VIEW IF NOT EXISTS subscription_periods AS
+ SELECT user_id,plan,valid_from,valid_until FROM subscription_orders WHERE state='paid'
+ UNION ALL SELECT user_id,plan,valid_from,valid_until FROM subscription_grants
+ UNION ALL SELECT user_id,'trial',started_at,valid_until FROM subscription_trials;
 CREATE TABLE IF NOT EXISTS referral_rewards(
  buyer_id TEXT PRIMARY KEY REFERENCES users(id),owner_id TEXT NOT NULL REFERENCES users(id),
  earned_order TEXT NOT NULL UNIQUE REFERENCES subscription_orders(id),

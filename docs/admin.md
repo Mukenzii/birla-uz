@@ -32,8 +32,14 @@ The activity view shows recorded events. Impersonation, user deletion and separa
 - `/subscriptions` creates one pending request and opens a localized Telegram draft with the stored total and order number. The buyer sends it. Reopen the draft or cancel on the same page. There is no payment gateway or automatic debit. Never rely on a chat message as proof. Match the order number and amount against independently received funds, then enter the amount and unique payment reference in the admin panel. Admins cannot approve their own orders. Paid terms start after any remaining trial or paid term, for one calendar month in Tashkent.
 - Each confirmed referred payment queues a private receipt for verified allowlisted admin accounts. Delivery is attempted immediately and retried with backoff. Renewals trigger a receipt without a second reward. Scheduled reports are independent.
 
+## Manual seller accounts
+
+In **Users → Add user** (`/admin/users`), enter a name, a Telegram phone number and optionally a store or company name. If omitted, the workspace uses the seller’s name. Select Trial, Standard or Business and create the account. The admin API (`POST /api/admin/users`) normalizes local nine-digit Uzbek numbers and rejects duplicates, reserved admin logins and unknown plans. It creates an independent workspace with the new seller as its owner and records the action in the audit log.
+
+The term starts at creation. Trial uses the standard five-day trial. Standard and Business are administrative grants for one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
+
 ## Checks
 
-`python -m pytest tests/test_admin.py tests/test_subscriptions.py -q`
+`python -m pytest tests/test_admin.py tests/test_admin_users.py tests/test_subscriptions.py -q`
 
 `cd frontend && npm run build && node src/finance/ui/audit.mjs`

@@ -1,5 +1,5 @@
 import { getLocale } from "./locale";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { t, formatMessage } from "./i18n";
 import { Badge, Button, Card, Field, Heading, Text } from "./ui/primitives";
@@ -24,6 +24,7 @@ type Person = {
   invited: number;
   converted: number;
   payments: number;
+  plan: InitialPlan | null;
   valid_until: number | null;
   sessions: number;
   last_login: number | null;
@@ -76,6 +77,114 @@ function Fact({
     </div>
   );
 }
+type InitialPlan = "trial" | Order["plan"];
+const initialPlanName = (plan: InitialPlan) =>
+  plan === "trial" ? t("Пробный") : planName(plan);
+
+function AddUser({
+  onCreated,
+  onClose,
+}: {
+  onCreated: (user: Pick<Person, "name" | "valid_until">) => void;
+  onClose: () => void;
+}) {
+  const [plan, setPlan] = useState<InitialPlan>("trial");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const created = await api<Pick<Person, "name" | "valid_until">>(
+        "/api/admin/users",
+        {
+          method: "POST",
+          body: {
+            name: fields.get("name"),
+            phone: fields.get("phone"),
+            workspace: fields.get("workspace"),
+            plan,
+          },
+        },
+      );
+      onCreated(created);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      title={t("Добавить пользователя")}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <form
+        className="billing-stack billing-new-user"
+        autoComplete="off"
+        onSubmit={submit}
+      >
+        <Field
+          required
+          name="name"
+          maxLength={100}
+          label={t("Имя пользователя")}
+          disabled={busy}
+        />
+        <Field
+          required
+          type="tel"
+          name="phone"
+          maxLength={32}
+          label={t("Номер телефона в Telegram")}
+          placeholder="+998 90 123 45 67"
+          hint={t("Для входа пользователь подтвердит этот номер в Telegram.")}
+          disabled={busy}
+        />
+        <Field
+          name="workspace"
+          maxLength={100}
+          label={t("Название магазина или компании")}
+          placeholder={t("Необязательно")}
+          disabled={busy}
+        />
+        <Text size="label">{t("Тариф")}</Text>
+        <Segments<InitialPlan>
+          label={t("Тариф")}
+          value={plan}
+          items={(["trial", "standard", "business"] as const).map(
+            (p) => [p, initialPlanName(p)] as const,
+          )}
+          onChange={(next) => {
+            if (!busy) setPlan(next);
+          }}
+        />
+        <Text size="label" tone="muted" aria-live="polite">
+          {t(
+            plan === "trial"
+              ? "Пробный период начнётся сразу и продлится 5 дней."
+              : "Тариф начнёт действовать сразу на один месяц. Оплата не регистрируется.",
+          )}
+        </Text>
+        {error && <Text role="alert">{error}</Text>}
+        <div className="admin-inline">
+          <Button type="submit" variant="primary" loading={busy}>
+            {t("Создать аккаунт")}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {t("Отмена")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function UserList({
   rows,
   openClient,
@@ -106,6 +215,10 @@ function UserList({
               value={u.workspaces.map((w) => w.name).join(", ") || "—"}
             />
             <Fact title={t("Пригласил")} value={u.referrer} />
+            <Fact
+              title={t("Тариф")}
+              value={u.plan ? initialPlanName(u.plan) : null}
+            />
             <Fact title={t("Подписка до")} value={day(u.valid_until)} />
           </div>
         </div>
@@ -131,7 +244,10 @@ function UserList({
                 title={t("Номер подтверждён")}
                 value={isoDay(person.verified_at)}
               />
-              <Fact title={t("Последний вход")} value={day(person.last_login)} />
+              <Fact
+                title={t("Последний вход")}
+                value={day(person.last_login)}
+              />
               <Fact title={t("Активные сеансы")} value={person.sessions} />
               <Fact title={t("Реферальный код")} value={person.code} />
               <Fact title={t("Пригласил")} value={person.referrer_login} />
@@ -142,6 +258,10 @@ function UserList({
               <Fact title={t("Приглашено")} value={person.invited} />
               <Fact title={t("Оплатили по ссылке")} value={person.converted} />
               <Fact title={t("Платежи")} value={person.payments} />
+              <Fact
+                title={t("Тариф")}
+                value={person.plan ? initialPlanName(person.plan) : null}
+              />
               <Fact title={t("Подписка до")} value={day(person.valid_until)} />
             </div>
             <Heading level={3}>{t("Рабочие пространства")}</Heading>
@@ -363,13 +483,17 @@ function PaymentList({
 export function BillingAdmin({
   section,
   revision,
+  refreshOverview,
   openClient,
 }: {
   section: "users" | "subscriptions";
   revision: string;
+  refreshOverview: () => void;
   openClient: (id: string) => void;
 }) {
   const users = section === "users";
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Result<Person | Payment>>();
@@ -403,6 +527,7 @@ export function BillingAdmin({
   const stats = result?.counts;
   function change(value: string) {
     setPage(1);
+    setNotice("");
     setFilter(value);
   }
   return (
@@ -433,13 +558,45 @@ export function BillingAdmin({
       )}
       <Card className="billing-stack">
         {users ? (
-          <Field
-            label={t("Поиск пользователей")}
-            placeholder={t("Имя, телефон, email или код")}
-            type="search"
-            value={filter}
-            onChange={(e) => change(e.target.value)}
-          />
+          <>
+            <div className="billing-copy">
+              <Field
+                label={t("Поиск пользователей")}
+                placeholder={t("Имя, телефон, email или код")}
+                type="search"
+                value={filter}
+                onChange={(e) => change(e.target.value)}
+              />
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setAdding(true);
+                  setNotice("");
+                }}
+              >
+                {t("Добавить пользователя")}
+              </Button>
+            </div>
+            {notice && <Text role="status">{notice}</Text>}
+            {adding && (
+              <AddUser
+                onClose={() => setAdding(false)}
+                onCreated={(user) => {
+                  refreshOverview();
+                  setAdding(false);
+                  change("");
+                  setNotice(
+                    formatMessage(
+                      "Аккаунт создан. {0} · подписка до {1}",
+                      user.name,
+                      day(user.valid_until),
+                    ),
+                  );
+                  reload();
+                }}
+              />
+            )}
+          </>
         ) : (
           <Segments
             label={t("Состояние")}

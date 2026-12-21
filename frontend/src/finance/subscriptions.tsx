@@ -41,6 +41,7 @@ type Summary = {
   percent: number;
   admin: boolean;
   trial_until: number | null;
+  grant: { plan: Plan; valid_from: number; valid_until: number } | null;
   extra: number;
   plans: Record<Plan, { price: number; stores: number }>;
   orders: Order[];
@@ -93,6 +94,7 @@ export function Subscriptions({
           available: 0,
           admin: false,
           trial_until: null,
+          grant: null,
           sales: null,
         });
       } else setData(await api<Summary>(path));
@@ -244,12 +246,19 @@ export function Subscriptions({
             </ActionLink>
           )}
         </div>
-        {data.trial_until && data.trial_until > Date.now() / 1000 ? (
+        {data.grant && data.grant.valid_until > Date.now() / 1000 ? (
+          <Text>
+            {planName(data.grant.plan)} · {day(data.grant.valid_from)} –{" "}
+            {day(data.grant.valid_until)} · {t("Назначено администратором")}
+          </Text>
+        ) : data.trial_until && data.trial_until > Date.now() / 1000 ? (
           <Text>
             {formatMessage("Пробный период до {0}", day(data.trial_until))}
           </Text>
         ) : (
-          !valid.length && (
+          !data.grant &&
+          !data.trial_until &&
+          !paid.length && (
             <Text tone="muted">
               {t(
                 "Для новых аккаунтов первые 5 дней бесплатно для одного магазина Uzum.",

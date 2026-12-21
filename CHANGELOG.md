@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — 2026-12-21
+
+- Platform admins can add a seller from Users with a Telegram phone number, optional workspace name and an initial plan. Trial runs for five days. Standard or Business starts immediately for one calendar month.
+- The directory and seller page show assigned coverage. Renewals preserve remaining time. Manual assignments are audited separately from payments and do not earn referral discounts.
+- Verified account creation and sign-in with disposable accounts and a simulated Telegram bot. Existing access policies and payment processing are unchanged.
+
 ## 0.12.0 — 2026-12-21
 
 - Added a trilingual Subscriptions page with monthly Standard and Business plans, extra stores, live totals and a Telegram purchase draft. A seller sends the message and an admin verifies payment separately. No recurring charge or plan lockout.

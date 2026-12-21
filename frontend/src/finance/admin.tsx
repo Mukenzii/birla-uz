@@ -124,6 +124,9 @@ const actionName = (action: string) =>
     : t(
         (
           {
+            "admin.user.created.trial": "Создан пользователь с пробным тарифом",
+            "admin.user.created.standard": "Создан пользователь с тарифом «Стандарт»",
+            "admin.user.created.business": "Создан пользователь с тарифом «Бизнес»",
             "uzum.connection.created": "Подключён Uzum",
             "uzum.sync.requested": "Запрошена загрузка",
           } as Record<string, string>
@@ -756,7 +759,7 @@ export default function AdminApp() {
               </Card>
             ) : route.section === "users" || route.section === "subscriptions" ? (
               preview ? <Card><Text>{t("Только для администраторов")}</Text></Card> :
-              <BillingAdmin key={route.section} section={route.section} revision={data.generated_at} openClient={openClient} />
+              <BillingAdmin key={route.section} section={route.section} revision={data.generated_at} refreshOverview={refresh} openClient={openClient} />
             ) : route.section === "jobs" ? (
               <Card className="admin-section">
                 <div className="admin-table-wrap">

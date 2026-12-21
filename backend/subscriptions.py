@@ -13,6 +13,7 @@ from . import admin_api, notification_locale as nl, telegram_bot as bot
 from .analytics import stamp
 from .db import db
 from .security import current
+from .telegram_auth import phone_of
 
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
@@ -67,6 +68,52 @@ def create_link(user=Depends(current)):
         return {"code": referral_code(c, user["user_id"]), "base": public_base()}
 
 
+class ManualUser(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    workspace: str = Field(default="", max_length=100)
+    phone: str = Field(min_length=1, max_length=32)
+    plan: str
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/api/admin/users", status_code=201)
+def create_user(body: ManualUser, admin=Depends(admin_api.require_admin)):
+    """Provision an independent seller. Only Telegram can verify the login number."""
+    name = " ".join(body.name.split())
+    workspace = " ".join(body.workspace.split()) or name
+    if not name:
+        raise HTTPException(422, "Введите имя пользователя.")
+    if body.plan not in PLANS and body.plan != "trial":
+        raise HTTPException(422, "Выберите тариф.")
+    raw = re.sub(r"[ ()-]", "", body.phone.strip())
+    phone = phone_of(raw)
+    if (not re.fullmatch(r"[0-9]{9}|[+]?[1-9][0-9]{9,14}", raw) or not phone
+            or (phone.startswith("+998") and len(phone) != 13)):
+        raise HTTPException(422, "Введите номер Telegram с кодом страны, например +998901234567.")
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        if (admin_api.is_platform_admin({"email": phone}) or
+                c.execute("SELECT 1 FROM users WHERE phone=? OR email=?", (phone, phone)).fetchone()):
+            raise HTTPException(409, "Этот номер уже занят. Проверьте список пользователей.")
+        uid, tenant = secrets.token_hex(16), secrets.token_hex(16)
+        now = time.time()
+        # Telegram accounts use the canonical phone in the legacy email column.
+        c.execute("INSERT INTO users(id,email,password,name,phone) VALUES(?,?,'',?,?)",
+                  (uid, phone, name, phone))
+        c.execute("INSERT INTO tenants VALUES(?,?,?)", (tenant, workspace, stamp()))
+        c.execute("INSERT INTO members VALUES(?,?,'owner')", (tenant, uid))
+        if body.plan == "trial":
+            until = now + 5 * 86400
+            c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (uid, now, until))
+        else:
+            until = month_after(now)
+            c.execute("INSERT INTO subscription_grants VALUES(?,?,?,?,?)",
+                      (uid, admin["user_id"], body.plan, now, until))
+        c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",
+                  (tenant, admin["email"], "admin.user.created." + body.plan, stamp()))
+    return {"id": uid, "phone": phone, "name": name, "plan": body.plan, "valid_until": until}
+
+
 @router.get("/api/admin/users")
 def users(q: str = "", page: int = 1, admin=Depends(admin_api.require_admin)):
     # Explicit projection. Session IDs, secrets and stored credentials never leave the server.
@@ -80,15 +127,18 @@ def users(q: str = "", page: int = 1, admin=Depends(admin_api.require_admin)):
         c.create_function('casefold', 1, str.casefold)
         total = c.execute("SELECT COUNT(*)" + where, (query,)).fetchone()[0]
         page = min(max(page, 1), max(1, (total+19)//20))
+        now = time.time()
         rows = [dict(row) for row in c.execute("""SELECT u.id,u.name,u.email,u.phone,a.name telegram,
             a.verified_at,a.tg_user_id,rc.code,r.registered_at,f.name referrer,f.email referrer_login,
             (SELECT COUNT(*) FROM referrals WHERE referrer_id=u.id) invited,
             (SELECT COUNT(DISTINCT user_id) FROM subscription_orders WHERE referrer_id=u.id AND state='paid') converted,
             (SELECT COUNT(*) FROM sessions WHERE user_id=u.id AND expires>?) sessions,
             (SELECT MAX(created) FROM sessions WHERE user_id=u.id) last_login,
-            (SELECT MAX(valid_until) FROM subscription_orders WHERE user_id=u.id AND state='paid') valid_until,
+            (SELECT plan FROM subscription_periods WHERE user_id=u.id AND valid_from<=? AND valid_until>?
+                ORDER BY valid_from DESC LIMIT 1) plan,
+            (SELECT MAX(valid_until) FROM subscription_periods WHERE user_id=u.id) valid_until,
             (SELECT COUNT(*) FROM subscription_orders WHERE user_id=u.id AND state='paid') payments
-            """ + where + " ORDER BY u.rowid DESC LIMIT 20 OFFSET ?", (time.time(), query, (page-1)*20))]
+            """ + where + " ORDER BY u.rowid DESC LIMIT 20 OFFSET ?", (now, now, now, query, (page-1)*20))]
         for row in rows:
             row["workspaces"] = [dict(w) for w in c.execute("""SELECT t.id,t.name,m.role,t.created_at
                 FROM members m JOIN tenants t ON t.id=m.tenant_id WHERE user_id=? ORDER BY t.name""", (row["id"],))]
@@ -212,6 +262,7 @@ def summary(user=Depends(current)):
     with db() as c:
         code = c.execute("SELECT code FROM referral_codes WHERE user_id=?", (uid,)).fetchone()
         trial = c.execute("SELECT valid_until FROM subscription_trials WHERE user_id=?", (uid,)).fetchone()
+        grant = c.execute("SELECT plan,valid_from,valid_until FROM subscription_grants WHERE user_id=?", (uid,)).fetchone()
         stats = c.execute("""SELECT COUNT(*) invited,COUNT(w.buyer_id) converted FROM referrals r
             LEFT JOIN referral_rewards w ON w.buyer_id=r.user_id WHERE r.referrer_id=?""", (uid,)).fetchone()
         orders = [dict(row) for row in c.execute("""SELECT id,plan,extra,list_price,amount,discount,state,
@@ -222,6 +273,7 @@ def summary(user=Depends(current)):
                 order["drafts"] = telegram_drafts(order)
         return {**catalog(), "code": code[0] if code else None, "base": public_base(),
                 "sales": sales_contact(), "available": rewards(c,uid), "orders": orders, **dict(stats),
+                "grant": dict(grant) if grant else None,
                 "trial_until": trial[0] if trial else None, "admin": admin_api.is_platform_admin(user)}
 
 
@@ -308,9 +360,8 @@ def decide(oid: str, body: Decision, background: BackgroundTasks, admin=Depends(
             if body.amount != order["amount"] or len(ref)<4 or not ref.isprintable():
                 raise HTTPException(422, "Проверьте сумму и номер платежа.")
             now = time.time()
-            last = c.execute("SELECT MAX(valid_until) FROM subscription_orders WHERE user_id=? AND state='paid'",(uid,)).fetchone()[0]
-            trial = c.execute("SELECT valid_until FROM subscription_trials WHERE user_id=?", (uid,)).fetchone()
-            start = max(now,last or 0,trial[0] if trial else 0)
+            last = c.execute("SELECT MAX(valid_until) FROM subscription_periods WHERE user_id=?", (uid,)).fetchone()[0]
+            start = max(now, last or 0)
             try:
                 c.execute("""UPDATE subscription_orders SET state='paid',paid_at=?,valid_from=?,valid_until=?,
                     payment_ref=?,reviewed_by=? WHERE id=?""", (now,start,month_after(start),ref,admin["user_id"],oid))

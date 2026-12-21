@@ -3806,5 +3806,20 @@
   "Отчёты и уведомления в Telegram": "Telegram orqali hisobotlar va bildirishnomalar",
   "Доступ для команды": "Jamoa uchun kirish",
   "Итого за месяц": "Bir oy uchun jami",
-  "Купить «{0}» через Telegram": "«{0}» tarifini Telegram orqali sotib olish"
+  "Купить «{0}» через Telegram": "«{0}» tarifini Telegram orqali sotib olish",
+  "Пробный": "Sinov",
+  "Добавить пользователя": "Foydalanuvchi qo‘shish",
+  "Для входа пользователь подтвердит этот номер в Telegram.": "Kirish uchun foydalanuvchi bu raqamni Telegramda tasdiqlaydi.",
+  "Название магазина или компании": "Do‘kon yoki kompaniya nomi",
+  "Пробный период начнётся сразу и продлится 5 дней.": "5 kunlik sinov muddati darhol boshlanadi.",
+  "Тариф начнёт действовать сразу на один месяц. Оплата не регистрируется.": "Tarif darhol bir oyga faollashadi. To‘lov qayd etilmaydi.",
+  "Аккаунт создан. {0} · подписка до {1}": "Akkaunt yaratildi. {0} · obuna {1} gacha",
+  "Создан пользователь с пробным тарифом": "Sinov tarifida foydalanuvchi yaratildi",
+  "Создан пользователь с тарифом «Стандарт»": "Standart tarifida foydalanuvchi yaratildi",
+  "Создан пользователь с тарифом «Бизнес»": "Biznes tarifida foydalanuvchi yaratildi",
+  "Назначено администратором": "Administrator tayinlagan",
+  "Введите имя пользователя.": "Foydalanuvchi ismini kiriting.",
+  "Этот номер уже занят. Проверьте список пользователей.": "Bu raqam allaqachon ishlatilmoqda. Foydalanuvchilar ro‘yxatini tekshiring.",
+  "Имя пользователя": "Foydalanuvchi ismi",
+  "Необязательно": "Ixtiyoriy"
 }
