@@ -52,3 +52,8 @@ export function ThemePicker() {
   return <Segments<Theme> label={translate("Тема")} value={mode} onChange={choose}
     items={[["light", "Светлая"], ["dark", "Тёмная"], ["system", "Системная"]]} />;
 }
+
+export function useLoginTheme() {
+  const dark = useSyncExternalStore(subscribe, () => document.documentElement.dataset.theme === "dark");
+  return { dark, toggle: () => choose(dark ? "light" : "dark") };
+}

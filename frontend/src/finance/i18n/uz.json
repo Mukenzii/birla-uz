@@ -3859,5 +3859,21 @@
   "До {0} сотрудников помимо владельца": "Do‘kon egasidan tashqari {0} nafargacha xodim",
   "Места в команде · {0} из {1}": "Jamoa o‘rinlari · {1} tadan {0} tasi band",
   "Из них зарезервировано приглашениями · {0}": "Taklifnomalar uchun band qilingan · {0}",
-  "Лимит сотрудников исчерпан. Освободите место или измените тариф.": "Jamoada bo‘sh joy yo‘q. Joy bo‘shating yoki tarifni o‘zgartiring."
+  "Лимит сотрудников исчерпан. Освободите место или измените тариф.": "Jamoada bo‘sh joy yo‘q. Joy bo‘shating yoki tarifni o‘zgartiring.",
+  "Войти в Birla": "Birla’ga kirish",
+  "Управляйте продажами, прибылью и остатками в одном месте": "Savdo, foyda va qoldiqlarni bir joyda boshqaring",
+  "Впервые в Birla? Создадим аккаунт автоматически при первом входе.": "Birla’da yangimisiz? Birinchi marta kirganingizda hisob avtomatik yaratiladi.",
+  "Подтвердите вход": "Kirishni tasdiqlang",
+  "Откройте чат с ботом Birla в Telegram и подтвердите вход в аккаунт": "Telegram’da Birla botini oching va hisobga kirishni tasdiqlang",
+  "Ждём подтверждения в Telegram": "Telegram’da tasdiqlash kutilmoqda",
+  "Вернуться назад": "Orqaga qaytish",
+  "Сменить тему": "Mavzuni o‘zgartirish",
+  "Сколько приносит магазин?": "Do‘kon tushumi\nqancha?",
+  "Сравните выручку и прибыль за два периода": "Ikki davr tushumi va foydasini solishtiring",
+  "Сколько остаётся после расходов?": "Qancha foyda\nqoladi?",
+  "Узнайте прибыль с учётом всех затрат": "Xarajatlardan keyingi foydani ko‘ring",
+  "Что пора заказать?": "Qaysi tovarni\nbuyurtma qilish kerak?",
+  "Проверьте, на сколько дней хватит запасов": "Zaxira necha kunga yetishini tekshiring",
+  "Как меняется спрос?": "Talab qanday\no‘zgaryapti?",
+  "Сравните заказы, выкупы и возвраты": "Buyurtma va qaytarishlarni solishtiring"
 }

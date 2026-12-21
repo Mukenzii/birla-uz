@@ -2,10 +2,11 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.17.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.17.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
+- **Sign-in:** The Telegram sign-in screen uses the account language and theme controls. Desktop slides rotate every five seconds using localized, light 3× WebP images under `frontend/src/finance/login/screens`. Compact layouts omit the carousel. Telegram confirmation, cancellation, invitations and referral redirects use the existing session flow.
 - **Separate from FalaqSync:** its own code, database, accounts and environment. Never copy FalaqSync's `.env`.
 
 > **For agents:** read [AGENTS.md](AGENTS.md) before changing anything. Every change also updates this README (or the matching `docs/` page), `CHANGELOG.md` and the version, in the same commit.

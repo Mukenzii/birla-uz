@@ -3859,5 +3859,21 @@
   "До {0} сотрудников помимо владельца": "Up to {0} coworkers, plus the owner",
   "Места в команде · {0} из {1}": "Team seats · {0} of {1} used",
   "Из них зарезервировано приглашениями · {0}": "Reserved by pending invitations · {0}",
-  "Лимит сотрудников исчерпан. Освободите место или измените тариф.": "Your team is full. Free up a seat or change your plan."
+  "Лимит сотрудников исчерпан. Освободите место или измените тариф.": "Your team is full. Free up a seat or change your plan.",
+  "Войти в Birla": "Sign in to Birla",
+  "Управляйте продажами, прибылью и остатками в одном месте": "Manage sales, profit and inventory in one place",
+  "Впервые в Birla? Создадим аккаунт автоматически при первом входе.": "New to Birla? We’ll create your account automatically the first time you sign in.",
+  "Подтвердите вход": "Confirm sign-in",
+  "Откройте чат с ботом Birla в Telegram и подтвердите вход в аккаунт": "Open the Birla bot in Telegram and confirm your sign-in",
+  "Ждём подтверждения в Telegram": "Waiting for confirmation in Telegram",
+  "Вернуться назад": "Go back",
+  "Сменить тему": "Switch theme",
+  "Сколько приносит магазин?": "How much does\nyour store sell?",
+  "Сравните выручку и прибыль за два периода": "Compare revenue and profit across periods",
+  "Сколько остаётся после расходов?": "What’s left\nafter expenses?",
+  "Узнайте прибыль с учётом всех затрат": "See your profit after costs, fees and shipping",
+  "Что пора заказать?": "What needs\nrestocking?",
+  "Проверьте, на сколько дней хватит запасов": "See how many days your stock will last",
+  "Как меняется спрос?": "How is demand\nchanging?",
+  "Сравните заказы, выкупы и возвраты": "Track orders, buyout rates and returns"
 }

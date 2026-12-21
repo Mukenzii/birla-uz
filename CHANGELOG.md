@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1 — 2026-12-21
+
+- Updated Telegram sign-in and confirmation with language and theme controls, a responsive layout and four localized static product previews on desktop. The Telegram API and account access rules are unchanged.
+
 ## 0.17.0 — 2026-12-21
 
 - New Telegram registrations and new admin trial assignments receive 72 hours. Existing terms and manual extensions keep their dates. Updated the Russian, English and Uzbek interface.

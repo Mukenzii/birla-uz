@@ -1,10 +1,10 @@
 import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { PageSkeleton } from "./ui/skeleton";
-import { ThemePicker } from "./theme";
+import { LoginScreen } from "./login";
 import { formatMessage } from "./i18n";
 import { getLocale } from "./locale";
-import { t as translate } from "./i18n";
+import { useLanguage, t as translate } from "./i18n";
 import {
   createContext,
   useCallback,
@@ -142,6 +142,7 @@ export function SessionRoot({
 
 /* The demo-mode button is hidden until the demo is ready. */
 export function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () => void }) {
+  useLanguage();
   const [login, setLogin] = useState<{ nonce: string; bot_url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -217,37 +218,14 @@ export function AuthScreen({ serverError, onDone }: { serverError: string; onDon
   }, [login]);
 
   return (
-    <div className="auth-shell">
-      <Card className="auth-card">
-        <img className="auth-logo" src="/brand/birla-black.svg" alt="Birla" width="365" height="144" />
-        <Heading level={1}>{translate("Вход")}</Heading>
-        {referral && <p>{translate("Вы перешли по реферальной ссылке. Она действует при создании нового аккаунта.")}</p>}
-        {login ? (
-          <>
-            <p className="auth-wait" role="status">
-              <RefreshCw />
-              {translate("Ожидаем подтверждение в Telegram")}
-            </p>
-            <Button variant="primary" className="primary" onClick={() => openTelegram(login.bot_url)}>
-              {translate("Открыть Telegram")}
-            </Button>
-            <Button variant="ghost" onClick={() => setLogin(null)}>
-              {translate("Отмена")}
-            </Button>
-          </>
-        ) : (
-          <Button variant="primary" className="primary" onClick={start} loading={busy}>
-            {translate("Войти через Telegram")}
-          </Button>
-        )}
-        {(error || serverError) && (
-          <p className="form-error" role="alert">
-            {translate(error || serverError)}
-          </p>
-        )}
-        <ThemePicker />
-      </Card>
-    </div>
+    <LoginScreen
+      busy={busy}
+      error={diagnosticText(error || serverError)}
+      referral={Boolean(referral)}
+      start={start}
+      cancel={() => setLogin(null)}
+      reopen={login ? () => openTelegram(login.bot_url) : undefined}
+    />
   );
 }
 
