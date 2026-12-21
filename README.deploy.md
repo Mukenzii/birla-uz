@@ -1,6 +1,6 @@
 # Deploy Birla on a Linux server
 
-Use this guide for **one production server** running Birla v0.17.0 with Docker Compose, SQLite and Caddy HTTPS. The app serves the frontend and API and runs the background jobs. Keep one app replica and one Uvicorn worker.
+Use this guide for **one production server** running Birla v0.17.1 with Docker Compose, SQLite and Caddy HTTPS. The app serves the frontend and API and runs the background jobs. Keep one app replica and one Uvicorn worker.
 
 | Starting point | Path |
 | --- | --- |
@@ -22,7 +22,7 @@ Run these commands **on the server**. Use GitHub credentials with read access to
 docker info >/dev/null
 docker compose version
 df -h
-git clone --branch v0.17.0 https://github.com/Mukenzii/birla-uz.git "$HOME/birla-uz"
+git clone --branch v0.17.1 https://github.com/Mukenzii/birla-uz.git "$HOME/birla-uz"
 cd "$HOME/birla-uz"
 git describe --tags --exact-match
 umask 077
@@ -184,7 +184,7 @@ birla_prod ps
 curl --fail --show-error "https://$domain/api/health"
 ```
 
-Expect `{"status":"ok","service":"birla-uz","version":"0.17.0"}`. Check that the browser opens the sign-in screen over HTTPS. Telegram login starts working after the next step.
+Expect `{"status":"ok","service":"birla-uz","version":"0.17.1"}`. Check that the browser opens the sign-in screen over HTTPS. Telegram login starts working after the next step.
 
 1. Confirm the Mac app and any other poller using this token are stopped. Set `BIRLA_TELEGRAM=1` in `.env.production`. This also enables overdue free-trial messages.
 2. Run `birla_prod up -d --wait`. Sign in through Telegram, open `/admin/users` and verify the intended accounts, stores and subscriptions.
