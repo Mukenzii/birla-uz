@@ -1,0 +1,23 @@
+# Allow only build inputs. Never send local accounts, credentials or archives.
+**
+!requirements.txt
+!config/features.json
+!backend/*.py
+!backend/assets/reports/**
+!backend/catalogs/*.json
+!backend/locales/*.json
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/index.html
+!frontend/finance.html
+!frontend/public/assets/**
+!frontend/public/brand/*.svg
+!frontend/public/brand/*.png
+!frontend/public/fonts/**
+!frontend/public/icons/**
+!frontend/src/**
+**/.DS_Store
+**/.env*
+**/*.test.cjs

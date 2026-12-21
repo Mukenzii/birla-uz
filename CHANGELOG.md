@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0 — 2026-12-21
+
+- Added a multi-stage Docker build, one non-root API worker serving the built frontend, a health check and separate data and backup volumes.
+- Added an isolated local preview on port 8878 and an optional production Compose overlay with Caddy HTTPS. External jobs default to off. Production requires private configuration and an explicit Telegram cutover.
+- Verified the ARM64 preview, backup persistence across recreation and VM restart, report rendering in three languages and HTTPS routing with an isolated local certificate. No public deployment, live Telegram login or seller data migration was performed.
+
 ## 0.15.0 — 2026-12-21
 
 - In production, expiry and cancellation restrict seller access to Subscriptions. The API enforces coverage on every protected request and the UI checks open tabs every 10 seconds and on focus. Confirmed renewals and active admin assignments restore access without another login.

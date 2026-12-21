@@ -1,0 +1,28 @@
+name: birla-local
+
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=128m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 45s
+    ports:
+      - "127.0.0.1:8878:8877"
+    environment:
+      BIRLA_ENV: development
+      BIRLA_ORIGIN: http://127.0.0.1:8878,http://localhost:8878
+      BIRLA_PUBLIC_URL: http://127.0.0.1:8878
+    volumes:
+      - data:/var/lib/birla
+      - backups:/var/backups/birla
+    logging:
+      driver: local
+
+volumes:
+  data:
+  backups:

@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.15.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.16.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -13,6 +13,7 @@ Analytics and automation for marketplace sellers, built first for **Uzum** selle
 ## Contents
 
 - [Quick start](#quick-start)
+- [Docker and HTTPS deployment](docs/docker.md)
 - [How it runs](#how-it-runs)
 - [Repository map](#repository-map)
 - [Product areas](#product-areas)
@@ -26,6 +27,10 @@ Analytics and automation for marketplace sellers, built first for **Uzum** selle
 - [Data meaning](#data-meaning), [Public market collector](#public-market-collector), [Competitor analysis](#competitor-analysis-birla--конкуренты), [CSV files](#csv-files), [Production preparation](#production-preparation)
 
 ## Quick start
+
+**Docker preview** — Run `./docker-local.sh` and open [Birla on port 8878](http://127.0.0.1:8878/overview?demo=1). It uses its own database with Telegram, scheduled tasks and collection disabled. See [Docker and HTTPS deployment](docs/docker.md) for the Linux server configuration.
+
+### Native installation
 
 Requirements: Python 3.11+ (developed on 3.14), Node.js 22+ with npm, and a macOS or Linux shell (on Windows, use WSL).
 
@@ -60,6 +65,8 @@ Frontend hot reload during development: `cd frontend && npm run dev`, which serv
 
 | Port | What | Notes |
 | --- | --- | --- |
+| 8878 | Docker preview | Loopback only, mapped to container port 8877 |
+| 80 / 443 | Production Compose proxy | Caddy forwards to the private app service |
 | 8877 | FastAPI backend (`backend.main:app`) | Serves `/api/*` and the built frontend from `frontend/dist` |
 | 5178 | Vite dev server or `vite preview` of `frontend/dist` | Proxies `/api` to 8877. The preview serves the last build, so rebuild to see frontend changes |
 
@@ -208,6 +215,7 @@ Settings come from environment variables and the local `.env` file. Existing env
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `BIRLA_DOMAIN` | unset | Required by the production Compose overlay for HTTPS, browser origin and public links |
 | `BIRLA_ENV` | `development` | `production` enforces subscriptions and team limits, enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
 | `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Comma-separated browser origins allowed to send changes |
 | `BIRLA_PUBLIC_URL` | empty | App address used in Telegram links (for example a LAN address) |

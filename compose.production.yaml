@@ -1,0 +1,42 @@
+# Merge with compose.yaml. Use a separate production project and volumes.
+name: birla-production
+
+services:
+  app:
+    ports: !reset []
+    environment:
+      BIRLA_ENV: production
+      BIRLA_ORIGIN: https://${BIRLA_DOMAIN:?Set BIRLA_DOMAIN to your public hostname}
+      BIRLA_PUBLIC_URL: https://${BIRLA_DOMAIN:?Set BIRLA_DOMAIN}
+      BIRLA_ENCRYPTION_KEY: ${BIRLA_ENCRYPTION_KEY:?Set the persistent Fernet key}
+      BIRLA_PLATFORM_ADMINS: ${BIRLA_PLATFORM_ADMINS:?Set the admin account allowlist}
+      BIRLA_SALES_TELEGRAM: ${BIRLA_SALES_TELEGRAM:-}
+      BIRLA_TELEGRAM_TOKEN: ${BIRLA_TELEGRAM_TOKEN:?Provide the bot token for Telegram login}
+      BIRLA_TELEGRAM: ${BIRLA_TELEGRAM:-0}
+      BIRLA_TELEGRAM_REPORTS: ${BIRLA_TELEGRAM_REPORTS:-0}
+      BIRLA_SCHEDULER: ${BIRLA_SCHEDULER:-0}
+      BIRLA_COLLECTOR: ${BIRLA_COLLECTOR:-0}
+      BIRLA_BACKUP: ${BIRLA_BACKUP:-1}
+      BIRLA_OPENAI_API_KEY: ${BIRLA_OPENAI_API_KEY:-}
+      # The only inbound connection to this unexposed service is the HTTPS proxy.
+      FORWARDED_ALLOW_IPS: "*"
+
+  proxy:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "${BIRLA_DOMAIN:?Set BIRLA_DOMAIN}", "--to", "app:8877"]
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+      - proxy_config:/config
+    restart: unless-stopped
+    logging:
+      driver: local
+
+volumes:
+  certificates:
+  proxy_config:
