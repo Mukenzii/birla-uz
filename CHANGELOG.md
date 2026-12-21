@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 — 2026-12-21
+
+- Platform admins can change the current plan, extend coverage by days or calendar months, cancel current and scheduled coverage with confirmation, and assign a new plan to an inactive seller.
+- Seller and admin views now reflect manual edits. Confirmed payments, referral rewards and account data remain unchanged. Cancellation does not refund payments or block software access.
+- Added audit records and stale-edit protection. Verified the workflows with disposable accounts in English, Russian and Uzbek.
+
 ## 0.13.0 — 2026-12-21
 
 - Platform admins can add a seller from Users with a Telegram phone number, optional workspace name and an initial plan. Trial runs for five days. Standard or Business starts immediately for one calendar month.

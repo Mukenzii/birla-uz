@@ -124,6 +124,10 @@ const actionName = (action: string) =>
     : t(
         (
           {
+            "admin.subscription.assign": "Назначена подписка",
+            "admin.subscription.change": "Изменён тариф подписки",
+            "admin.subscription.extend": "Подписка продлена",
+            "admin.subscription.cancel": "Подписка отменена",
             "admin.user.created.trial": "Создан пользователь с пробным тарифом",
             "admin.user.created.standard": "Создан пользователь с тарифом «Стандарт»",
             "admin.user.created.business": "Создан пользователь с тарифом «Бизнес»",

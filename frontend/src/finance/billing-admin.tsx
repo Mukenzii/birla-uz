@@ -25,6 +25,8 @@ type Person = {
   converted: number;
   payments: number;
   plan: InitialPlan | null;
+  periods: { plan: InitialPlan; valid_from: number; valid_until: number }[];
+  version: string;
   valid_until: number | null;
   sessions: number;
   last_login: number | null;
@@ -185,13 +187,246 @@ function AddUser({
   );
 }
 
+type EditMode = "change" | "extend" | "cancel";
+
+function ManageSubscription({
+  user,
+  close,
+  saved,
+}: {
+  user: Person;
+  close: () => void;
+  saved: (message: string) => void;
+}) {
+  const [mode, setMode] = useState<EditMode>("change");
+  const [plan, setPlan] = useState<InitialPlan>(user.plan ?? "trial");
+  const [unit, setUnit] = useState<"months" | "days">("months");
+  const [amount, setAmount] = useState("1");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const last = user.periods.at(-1);
+  const max = unit === "months" ? 120 : 3650;
+  const valid =
+    /^\d+$/.test(amount) && Number(amount) > 0 && Number(amount) <= max;
+
+  function change(next: EditMode) {
+    if (busy) return;
+    setError("");
+    setMode(next);
+  }
+  async function apply() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<Pick<Person, "plan" | "valid_until">>(
+        "/api/admin/users/" + encodeURIComponent(user.id) + "/subscription",
+        {
+          method: "POST",
+          body: {
+            version: user.version,
+            action: mode,
+            ...(mode === "extend"
+              ? { [unit]: Number(amount) }
+              : mode === "change"
+                ? { plan }
+                : { confirmed: true }),
+          },
+        },
+      );
+      saved(
+        result.plan
+          ? formatMessage(
+              "Подписка обновлена. {0} · {1} · до {2}",
+              user.name,
+              initialPlanName(result.plan),
+              day(result.valid_until),
+            )
+          : formatMessage("Подписка отменена для {0}.", user.name),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      open
+      title={t(
+        mode === "cancel" ? "Отменить подписку?" : "Управление подпиской",
+      )}
+      onClose={() => {
+        if (!busy) close();
+      }}
+    >
+      <div className="billing-stack billing-new-user">
+        <div>
+          <Heading level={3}>{user.name}</Heading>
+          <Text tone="muted" size="label">
+            {user.phone || user.email}
+          </Text>
+        </div>
+        {user.periods.length ? (
+          user.periods.map((period, index) => (
+            <Text key={period.valid_from}>
+              {index === 0 ? t("Текущий тариф") : t("Следующий тариф")} ·{" "}
+              {initialPlanName(period.plan)} · {day(period.valid_from)} –{" "}
+              {day(period.valid_until)}
+            </Text>
+          ))
+        ) : (
+          <Text tone="muted">{t("Нет активной подписки")}</Text>
+        )}
+        {mode === "cancel" ? (
+          <>
+            <Text>
+              {t(
+                "Текущая подписка и все запланированные продления прекратятся сразу. Аккаунт и история оплат сохранятся. Возврата денег не будет.",
+              )}
+            </Text>
+            {error && <Text role="alert">{error}</Text>}
+            <div className="admin-inline">
+              <Button variant="danger" loading={busy} onClick={apply}>
+                {t("Подтвердить отмену")}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => change("change")}
+              >
+                {t("Назад")}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {user.plan && (
+              <Segments<"change" | "extend">
+                label={t("Действие")}
+                value={mode}
+                onChange={change}
+                items={[
+                  ["change", t("Сменить тариф")],
+                  ["extend", t("Продлить")],
+                ]}
+              />
+            )}
+            {mode === "change" ? (
+              <>
+                <Text size="label">{t("Тариф")}</Text>
+                <Segments<InitialPlan>
+                  label={t("Тариф")}
+                  value={plan}
+                  onChange={(p) => {
+                    if (!busy) setPlan(p);
+                  }}
+                  items={(["trial", "standard", "business"] as const).map(
+                    (p) => [p, initialPlanName(p)] as const,
+                  )}
+                />
+                <Text size="label" tone="muted">
+                  {user.plan
+                    ? t(
+                        "Тариф изменится сразу. Дата окончания и следующие продления останутся прежними.",
+                      )
+                    : t(
+                        plan === "trial"
+                          ? "Пробный период начнётся сразу и продлится 5 дней."
+                          : "Тариф начнёт действовать сразу на один месяц. Оплата не регистрируется.",
+                      )}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Segments<"months" | "days">
+                  label={t("Срок продления")}
+                  value={unit}
+                  onChange={(u) => {
+                    if (!busy) setUnit(u);
+                  }}
+                  items={[
+                    ["months", t("Месяцы")],
+                    ["days", t("Дни")],
+                  ]}
+                />
+                <Field
+                  type="number"
+                  label={t(
+                    unit === "months"
+                      ? "Количество месяцев"
+                      : "Количество дней",
+                  )}
+                  min={1}
+                  max={max}
+                  step={1}
+                  value={amount}
+                  disabled={busy}
+                  onChange={(e) => setAmount(e.target.value)}
+                  error={
+                    !valid
+                      ? formatMessage("Введите целое число от 1 до {0}.", max)
+                      : undefined
+                  }
+                />
+                {last && (
+                  <Text tone="muted" size="label">
+                    {formatMessage(
+                      "Продление тарифа «{0}» начнётся {1}. Оплата не регистрируется.",
+                      initialPlanName(last.plan),
+                      day(last.valid_until),
+                    )}
+                  </Text>
+                )}
+              </>
+            )}
+            {error && <Text role="alert">{error}</Text>}
+            <div className="admin-inline">
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={mode === "change" ? plan === user.plan : !valid}
+                onClick={apply}
+              >
+                {t(
+                  mode === "extend"
+                    ? "Продлить подписку"
+                    : user.plan
+                      ? "Сохранить изменения"
+                      : "Назначить тариф",
+                )}
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={close}>
+                {t("Закрыть")}
+              </Button>
+            </div>
+            {user.plan && (
+              <div>
+                <Button
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => change("cancel")}
+                >
+                  {t("Отменить подписку")}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 function UserList({
+  saved,
   rows,
   openClient,
 }: {
+  saved: (message: string) => void;
   rows: Person[];
   openClient: (id: string) => void;
 }) {
+  const [editing, edit] = useState<Person | null>(null);
   const [person, show] = useState<Person | null>(null);
   return (
     <>
@@ -204,9 +439,14 @@ function UserList({
                 {u.email}
               </Text>
             </div>
-            <Button variant="secondary" size="sm" onClick={() => show(u)}>
-              {t("Подробнее")}
-            </Button>
+            <div className="admin-inline">
+              <Button variant="outline" size="sm" onClick={() => edit(u)}>
+                {t("Подписка")}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => show(u)}>
+                {t("Подробнее")}
+              </Button>
+            </div>
           </div>
           <div className="billing-facts">
             <Fact title="Telegram" value={u.telegram} />
@@ -223,6 +463,16 @@ function UserList({
           </div>
         </div>
       ))}
+      {editing && (
+        <ManageSubscription
+          user={editing}
+          close={() => edit(null)}
+          saved={(message) => {
+            edit(null);
+            saved(message);
+          }}
+        />
+      )}
       <Modal
         open={!!person}
         title={t("Пользователь")}
@@ -230,7 +480,19 @@ function UserList({
       >
         {person && (
           <div className="billing-stack">
-            <Heading level={3}>{person.name}</Heading>
+            <div className="admin-section-head">
+              <Heading level={3}>{person.name}</Heading>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  show(null);
+                  edit(person);
+                }}
+              >
+                {t("Управление подпиской")}
+              </Button>
+            </div>
             <div className="billing-facts">
               <Fact title="ID" value={person.id} />
               <Fact title={t("Телефон")} value={person.phone} />
@@ -619,7 +881,15 @@ export function BillingAdmin({
             {t(users ? "Пользователи не найдены" : "Заявок пока нет")}
           </Text>
         ) : users ? (
-          <UserList rows={result.items as Person[]} openClient={openClient} />
+          <UserList
+            rows={result.items as Person[]}
+            openClient={openClient}
+            saved={(message) => {
+              setNotice(message);
+              refreshOverview();
+              reload();
+            }}
+          />
         ) : (
           <PaymentList
             rows={result.items as Payment[]}

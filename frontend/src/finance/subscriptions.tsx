@@ -40,8 +40,12 @@ type Summary = {
   available: number;
   percent: number;
   admin: boolean;
-  trial_until: number | null;
-  grant: { plan: Plan; valid_from: number; valid_until: number } | null;
+  periods: {
+    plan: Plan | "trial";
+    valid_from: number;
+    valid_until: number;
+    paid: boolean;
+  }[];
   extra: number;
   plans: Record<Plan, { price: number; stores: number }>;
   orders: Order[];
@@ -93,8 +97,7 @@ export function Subscriptions({
           converted: 0,
           available: 0,
           admin: false,
-          trial_until: null,
-          grant: null,
+          periods: [],
           sales: null,
         });
       } else setData(await api<Summary>(path));
@@ -164,7 +167,7 @@ export function Subscriptions({
     );
   const pending = data.orders.find((o) => o.state === "pending");
   const paid = data.orders.filter((o) => o.state === "paid");
-  const valid = paid.filter((o) => o.valid_until! > Date.now() / 1000);
+  const periods = data.periods.filter((p) => p.valid_until > Date.now() / 1000);
   const validExtra = /^\d{1,3}$/.test(extra) && Number(extra) <= 100;
   const url = (data.base || location.origin) + "/?ref=" + data.code;
   const referral = (
@@ -246,32 +249,31 @@ export function Subscriptions({
             </ActionLink>
           )}
         </div>
-        {data.grant && data.grant.valid_until > Date.now() / 1000 ? (
-          <Text>
-            {planName(data.grant.plan)} · {day(data.grant.valid_from)} –{" "}
-            {day(data.grant.valid_until)} · {t("Назначено администратором")}
+        {!periods.length && (
+          <Text tone="muted">
+            {t(
+              demo
+                ? "Для новых аккаунтов первые 5 дней бесплатно для одного магазина Uzum."
+                : "Нет активной подписки",
+            )}
           </Text>
-        ) : data.trial_until && data.trial_until > Date.now() / 1000 ? (
-          <Text>
-            {formatMessage("Пробный период до {0}", day(data.trial_until))}
-          </Text>
-        ) : (
-          !data.grant &&
-          !data.trial_until &&
-          !paid.length && (
-            <Text tone="muted">
-              {t(
-                "Для новых аккаунтов первые 5 дней бесплатно для одного магазина Uzum.",
+        )}
+        {periods.map((period) => {
+          const order = paid.find((o) => o.valid_from === period.valid_from);
+          return (
+            <Text key={period.valid_from}>
+              {period.plan === "trial" ? (
+                formatMessage("Пробный период до {0}", day(period.valid_until))
+              ) : (
+                <>
+                  {planName(period.plan)} · {day(period.valid_from)} –{" "}
+                  {day(period.valid_until)} ·{" "}
+                  {order ? sum(order.amount) : t("Назначено администратором")}
+                </>
               )}
             </Text>
-          )
-        )}
-        {valid.map((o) => (
-          <Text key={o.id}>
-            {planName(o.plan)} · {day(o.valid_from)} – {day(o.valid_until)} ·{" "}
-            {sum(o.amount)}
-          </Text>
-        ))}
+          );
+        })}
         {demo ? (
           <ActionLink href="/subscriptions?login=1">
             {t("Войти через Telegram")}

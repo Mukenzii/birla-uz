@@ -1,4 +1,6 @@
 """User-level referrals and subscriptions, independent of team access."""
+import hashlib
+import json
 import logging
 import os
 import re
@@ -114,6 +116,81 @@ def create_user(body: ManualUser, admin=Depends(admin_api.require_admin)):
     return {"id": uid, "phone": phone, "name": name, "plan": body.plan, "valid_until": until}
 
 
+def coverage(c, uid, now):
+    """Apply edits to terms, without changing the orders that funded them.
+
+    Terms are contiguous and start times never move. A cancellation masks each
+    remaining term, so a subsequent purchase starts fresh and cannot revive it.
+    """
+    terms = {row["valid_from"]: dict(row) for row in c.execute(
+        "SELECT plan,valid_from,valid_until FROM subscription_periods WHERE user_id=?", (uid,))}
+    revision = 0
+    for edit in c.execute("SELECT * FROM subscription_changes WHERE user_id=? ORDER BY id", (uid,)):
+        revision = edit["id"]
+        start = edit["valid_from"]
+        if edit["action"] == "cancel":
+            terms.pop(start, None)
+        else:
+            terms[start] = dict(plan=edit["plan"], valid_from=start, valid_until=edit["valid_until"])
+    periods = [terms[start] for start in sorted(terms) if terms[start]["valid_until"] > now]
+    current = next((p for p in periods if p["valid_from"] <= now), None)
+    # Also invalidate an open dialog when a renewal is confirmed or a period rolls over.
+    version = hashlib.sha256(json.dumps([uid, revision, current, periods]).encode()).hexdigest()
+    return dict(plan=current["plan"] if current else None, periods=periods,
+                valid_until=periods[-1]["valid_until"] if periods else None, version=version)
+
+
+class SubscriptionEdit(BaseModel):
+    action: str
+    version: str = Field(min_length=1, max_length=64)
+    plan: str | None = None
+    days: int | None = Field(default=None, strict=True, ge=1, le=3650)
+    months: int | None = Field(default=None, strict=True, ge=1, le=120)
+    confirmed: bool = Field(default=False, strict=True)
+    model_config = ConfigDict(extra="forbid")
+
+
+@router.post("/api/admin/users/{uid}/subscription")
+def edit_subscription(uid: str, body: SubscriptionEdit, admin=Depends(admin_api.require_admin)):
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        member = c.execute("SELECT tenant_id FROM members WHERE user_id=? ORDER BY rowid LIMIT 1", (uid,)).fetchone()
+        if not member:
+            raise HTTPException(404, "Пользователь не найден.")
+        now = time.time()
+        state = coverage(c, uid, now)
+        if state["version"] != body.version:
+            raise HTTPException(409, "Подписка изменилась. Обновите список пользователей.")
+        periods = state["periods"]
+        action = body.action
+        if action == "change":
+            if body.plan not in (*PLANS, "trial") or body.plan == state["plan"] or body.days or body.months:
+                raise HTTPException(422, "Выберите другой тариф.")
+            if state["plan"]:
+                period = periods[0]
+                updates = [(period["valid_from"], body.plan, period["valid_until"])]
+            elif not periods:
+                action = "assign"
+                updates = [(now, body.plan, now + 5*86400 if body.plan == "trial" else month_after(now))]
+            else:
+                raise HTTPException(409, "Подписка изменилась. Обновите список пользователей.")
+        elif action == "extend" and periods and not body.plan and bool(body.days) != bool(body.months):
+            last = periods[-1]
+            end = (last["valid_until"] + body.days*86400 if body.days
+                   else month_after(last["valid_until"], body.months))
+            updates = [(last["valid_from"], last["plan"], end)]
+        elif action == "cancel" and periods and body.confirmed and not (body.plan or body.days or body.months):
+            updates = [(period["valid_from"], None, None) for period in periods]
+        else:
+            raise HTTPException(422, "Проверьте параметры подписки.")
+        c.executemany("""INSERT INTO subscription_changes
+            (user_id,actor_id,action,changed_at,valid_from,plan,valid_until) VALUES(?,?,?,?,?,?,?)""",
+            [(uid, admin["user_id"], action, now, *update) for update in updates])
+        c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",
+                  (member["tenant_id"], admin["email"], "admin.subscription." + action, stamp()))
+        return coverage(c, uid, now)
+
+
 @router.get("/api/admin/users")
 def users(q: str = "", page: int = 1, admin=Depends(admin_api.require_admin)):
     # Explicit projection. Session IDs, secrets and stored credentials never leave the server.
@@ -134,12 +211,10 @@ def users(q: str = "", page: int = 1, admin=Depends(admin_api.require_admin)):
             (SELECT COUNT(DISTINCT user_id) FROM subscription_orders WHERE referrer_id=u.id AND state='paid') converted,
             (SELECT COUNT(*) FROM sessions WHERE user_id=u.id AND expires>?) sessions,
             (SELECT MAX(created) FROM sessions WHERE user_id=u.id) last_login,
-            (SELECT plan FROM subscription_periods WHERE user_id=u.id AND valid_from<=? AND valid_until>?
-                ORDER BY valid_from DESC LIMIT 1) plan,
-            (SELECT MAX(valid_until) FROM subscription_periods WHERE user_id=u.id) valid_until,
             (SELECT COUNT(*) FROM subscription_orders WHERE user_id=u.id AND state='paid') payments
-            """ + where + " ORDER BY u.rowid DESC LIMIT 20 OFFSET ?", (now, now, now, query, (page-1)*20))]
+            """ + where + " ORDER BY u.rowid DESC LIMIT 20 OFFSET ?", (now, query, (page-1)*20))]
         for row in rows:
+            row.update(coverage(c, row["id"], now))
             row["workspaces"] = [dict(w) for w in c.execute("""SELECT t.id,t.name,m.role,t.created_at
                 FROM members m JOIN tenants t ON t.id=m.tenant_id WHERE user_id=? ORDER BY t.name""", (row["id"],))]
     return {"items": rows, "total": total, "page": page}
@@ -208,12 +283,13 @@ EXTRA = 50000
 PERCENT = 10
 
 
-def month_after(start):
+def month_after(start, months=1):
     from calendar import monthrange
     from datetime import datetime
     from .analytics import TZ
     d = datetime.fromtimestamp(start, TZ)
-    y, m = d.year + int(d.month == 12), d.month % 12 + 1
+    y, m = divmod(d.year * 12 + d.month - 1 + months, 12)
+    m += 1
     return d.replace(year=y, month=m, day=min(d.day, monthrange(y, m)[1])).timestamp()
 
 
@@ -261,8 +337,7 @@ def summary(user=Depends(current)):
     uid = user["user_id"]
     with db() as c:
         code = c.execute("SELECT code FROM referral_codes WHERE user_id=?", (uid,)).fetchone()
-        trial = c.execute("SELECT valid_until FROM subscription_trials WHERE user_id=?", (uid,)).fetchone()
-        grant = c.execute("SELECT plan,valid_from,valid_until FROM subscription_grants WHERE user_id=?", (uid,)).fetchone()
+        active = coverage(c, uid, time.time())["periods"]
         stats = c.execute("""SELECT COUNT(*) invited,COUNT(w.buyer_id) converted FROM referrals r
             LEFT JOIN referral_rewards w ON w.buyer_id=r.user_id WHERE r.referrer_id=?""", (uid,)).fetchone()
         orders = [dict(row) for row in c.execute("""SELECT id,plan,extra,list_price,amount,discount,state,
@@ -271,10 +346,15 @@ def summary(user=Depends(current)):
         for order in orders:
             if order["state"] == "pending":
                 order["drafts"] = telegram_drafts(order)
+        paid_starts = {o["valid_from"] for o in orders if o["state"] == "paid"}
+        for period in active:
+            period["paid"] = period["valid_from"] in paid_starts
+        grant = next((p for p in active if not p["paid"] and p["plan"] != "trial"), None)
+        trial = next((p["valid_until"] for p in active if p["plan"] == "trial"), None)
         return {**catalog(), "code": code[0] if code else None, "base": public_base(),
                 "sales": sales_contact(), "available": rewards(c,uid), "orders": orders, **dict(stats),
-                "grant": dict(grant) if grant else None,
-                "trial_until": trial[0] if trial else None, "admin": admin_api.is_platform_admin(user)}
+                "periods": active, "grant": grant,
+                "trial_until": trial, "admin": admin_api.is_platform_admin(user)}
 
 
 class Purchase(BaseModel):
@@ -360,7 +440,7 @@ def decide(oid: str, body: Decision, background: BackgroundTasks, admin=Depends(
             if body.amount != order["amount"] or len(ref)<4 or not ref.isprintable():
                 raise HTTPException(422, "Проверьте сумму и номер платежа.")
             now = time.time()
-            last = c.execute("SELECT MAX(valid_until) FROM subscription_periods WHERE user_id=?", (uid,)).fetchone()[0]
+            last = coverage(c, uid, now)["valid_until"]
             start = max(now, last or 0)
             try:
                 c.execute("""UPDATE subscription_orders SET state='paid',paid_at=?,valid_from=?,valid_until=?,

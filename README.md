@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.13.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.14.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -155,6 +155,7 @@ Current flags: `forecast`, `marketResearch`, `businessPlanner` and `team` are on
 
 ## Telegram
 
+- **Manage subscriptions.** In Admin → Users, choose Subscription on an existing account to switch its current plan, add days or calendar months, confirm immediate cancellation or assign a new plan. These changes preserve payment and referral history. [Rules and renewal handling](docs/admin.md#managing-existing-subscriptions).
 - **Manual seller accounts.** Under [Admin → Users](docs/admin.md#manual-seller-accounts), platform admins can create a separate workspace for a Telegram phone number and assign Trial, Standard or Business. The user verifies the number when signing in. A grant does not count as revenue.
 - **Subscriptions and referrals.** Sellers can compare monthly plans and open an editable purchase message to the configured Telegram sales account. Use `/referral` to get a personal link and `/admin` for the owner panel. Confirm actual payments manually. A new customer’s first payment earns the referrer 10% off one future payment. [Setup and limits](docs/admin.md).
 - **Sign-in and linking:** the site has one "Войти через Telegram" button and every step happens in the bot (`telegram_auth.py`). Each linked chat keeps its own language, quiet hours and per-kind switches ([docs/notification-settings.md](docs/notification-settings.md)).

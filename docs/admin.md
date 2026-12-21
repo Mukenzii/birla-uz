@@ -38,8 +38,18 @@ In **Users → Add user** (`/admin/users`), enter a name, a Telegram phone numbe
 
 The term starts at creation. Trial uses the standard five-day trial. Standard and Business are administrative grants for one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
 
+## Managing existing subscriptions
+
+Use **Users → Subscription**, or **Manage subscription** inside user details. Only platform admins can edit a subscription. The directory and the seller’s Subscriptions page both use the same effective periods.
+
+- Change the current plan to Trial, Standard or Business immediately. Its end date and already scheduled renewals stay fixed. For an inactive account, assign a new five-day trial or one calendar month of Standard or Business.
+- Extend the last covered period by 1–3,650 days or 1–120 calendar months. Months use Tashkent time, with the day clamped to the last day of the target month.
+- Confirm cancellation to end current and scheduled coverage immediately. Existing sessions, account data, paid orders, referral credits and unconfirmed payment requests remain intact. A newly confirmed payment starts fresh after cancellation. No refund or automatic charge occurs. The app still has no subscription paywall.
+
+`POST /api/admin/users/{uid}/subscription` requires the version from the user list. Refresh the list after a conflict. Actions are recorded in the audit log and `subscription_changes` with the seller, actor, term start and resulting plan and end. Use `subscriptions.coverage` to apply these changes to the original `subscription_periods` view. Original receipts always reflect the purchase.
+
 ## Checks
 
-`python -m pytest tests/test_admin.py tests/test_admin_users.py tests/test_subscriptions.py -q`
+`python -m pytest tests/test_admin.py tests/test_admin_users.py tests/test_subscriptions.py tests/test_subscription_management.py -q`
 
 `cd frontend && npm run build && node src/finance/ui/audit.mjs`

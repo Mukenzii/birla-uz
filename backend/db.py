@@ -80,6 +80,13 @@ CREATE VIEW IF NOT EXISTS subscription_periods AS
  SELECT user_id,plan,valid_from,valid_until FROM subscription_orders WHERE state='paid'
  UNION ALL SELECT user_id,plan,valid_from,valid_until FROM subscription_grants
  UNION ALL SELECT user_id,'trial',started_at,valid_until FROM subscription_trials;
+CREATE TABLE IF NOT EXISTS subscription_changes(
+ id INTEGER PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), actor_id TEXT NOT NULL REFERENCES users(id),
+ action TEXT NOT NULL CHECK(action IN ('assign','change','extend','cancel')), changed_at REAL NOT NULL,
+ valid_from REAL NOT NULL, plan TEXT CHECK(plan IN ('trial','standard','business')), valid_until REAL,
+ CHECK((action='cancel' AND plan IS NULL AND valid_until IS NULL) OR
+       (action!='cancel' AND plan IS NOT NULL AND valid_until IS NOT NULL AND valid_until>valid_from)));
+CREATE INDEX IF NOT EXISTS changes_by_user ON subscription_changes(user_id,id);
 CREATE TABLE IF NOT EXISTS referral_rewards(
  buyer_id TEXT PRIMARY KEY REFERENCES users(id),owner_id TEXT NOT NULL REFERENCES users(id),
  earned_order TEXT NOT NULL UNIQUE REFERENCES subscription_orders(id),
