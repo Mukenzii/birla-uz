@@ -17,6 +17,8 @@ from .db import db
 from .security import authenticated, current
 from .telegram_auth import phone_of
 
+TRIAL_SECONDS = 3 * 86400
+
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
 
@@ -110,7 +112,7 @@ def create_user(body: ManualUser, admin=Depends(admin_api.require_admin)):
         c.execute("INSERT INTO tenants VALUES(?,?,?)", (tenant, workspace, stamp()))
         c.execute("INSERT INTO members VALUES(?,?,'owner')", (tenant, uid))
         if body.plan == "trial":
-            until = now + 5 * 86400
+            until = now + TRIAL_SECONDS
             c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (uid, now, until))
         else:
             until = month_after(now)
@@ -270,7 +272,7 @@ def edit_subscription(uid: str, body: SubscriptionEdit, admin=Depends(admin_api.
                 updates = [(period["valid_from"], body.plan, period["valid_until"])]
             elif not periods:
                 action = "assign"
-                updates = [(now, body.plan, now + 5*86400 if body.plan == "trial" else month_after(now))]
+                updates = [(now, body.plan, now + TRIAL_SECONDS if body.plan == "trial" else month_after(now))]
             else:
                 raise HTTPException(409, "Подписка изменилась. Обновите список пользователей.")
         elif action == "extend" and periods and not body.plan and bool(body.days) != bool(body.months):
@@ -368,12 +370,89 @@ def deliver_notices():
                       (int(ok), time.time()+min(3600, 60*2**min(6,receipt['attempts'])), oid, chat))
 
 
+def send_trial_expiry(chat, *, test=False):
+    """Send to a verified private chat. A preview never changes billing or delivery state."""
+    prefs = bot.chat_prefs(chat) or {}
+    lang = prefs.get("language", "ru")
+    def label(key):
+        return nl.message(key, lang)
+
+    title = label("Бесплатный пробный период закончился")
+    body = label("Чтобы продолжить работу в Birla, выберите и оплатите подписку.")
+    text = f"<b>{title}</b>\n\n{body}"
+    if test:
+        text = f"<i>{label('Тестовое уведомление')}</i>\n\n{text}"
+    base = public_base()
+    options = {}
+    if base:
+        button = {"text": label("Купить подписку"), "url": base + "/subscriptions"}
+        options["reply_markup"] = {"inline_keyboard": [[button]]}
+    return bot.call("sendMessage", chat_id=chat, text=text, parse_mode="HTML", _localized=True,
+                    disable_notification=bool(prefs.get("quiet") and bot.quiet_at(prefs)), **options)
+
+
+def deliver_trial_expiries():
+    """Catch up after downtime. Look at the latest term including edits, even cancellations."""
+    if not enforcement_enabled() or not bot.token():
+        return
+    now = time.time()
+    with db() as c:
+        # Edits supersede the original term at the same start. Any later
+        # term (including a cancelled renewal) supersedes the old trial.
+        rows = c.execute("""
+            WITH history AS (
+                SELECT user_id,valid_from,plan,valid_until,0 AS revision FROM subscription_periods
+                UNION ALL
+                SELECT user_id,valid_from,plan,valid_until,id FROM subscription_changes
+            ), latest AS (
+                SELECT *,row_number() OVER (
+                    PARTITION BY user_id ORDER BY valid_from DESC,revision DESC
+                ) AS priority FROM history
+            )
+            SELECT u.id,u.email,a.chat_id,t.valid_from,coalesce(n.attempts,0) AS attempts
+            FROM latest t JOIN users u ON t.user_id=u.id
+            JOIN telegram_accounts a ON a.phone=u.phone
+            LEFT JOIN trial_expiry_notices n ON n.user_id=u.id AND n.valid_from=t.valid_from
+            WHERE t.priority=1 AND t.plan='trial' AND t.valid_until<=?
+              AND a.chat_id=a.tg_user_id AND a.chat_id>0
+              AND (n.sent IS NULL OR (n.sent=0 AND n.next_try<=?))
+              AND EXISTS (SELECT 1 FROM members m WHERE m.user_id=u.id AND m.role='owner'
+                  AND m.rowid=(SELECT min(rowid) FROM members
+                               WHERE tenant_id=m.tenant_id AND role='owner'))
+            ORDER BY t.valid_until""", (now, now)).fetchall()
+    for row in rows:
+        if admin_api.is_platform_admin(row):
+            continue
+        uid, start = row["id"], row["valid_from"]
+        with db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            # Recheck before each claim. The seller could have paid or
+            # re-linked Telegram while earlier messages were in flight.
+            if coverage(c, uid, time.time())["periods"] or not c.execute("""
+                SELECT 1 FROM telegram_accounts a JOIN users u ON u.phone=a.phone
+                WHERE u.id=? AND a.chat_id=? AND a.tg_user_id=a.chat_id""",
+                (uid, row["chat_id"])).fetchone():
+                continue
+            claimed = c.execute("""INSERT INTO trial_expiry_notices(user_id,valid_from,attempts,next_try)
+                VALUES(?,?,1,?) ON CONFLICT(user_id,valid_from) DO UPDATE SET
+                attempts=attempts+1,next_try=excluded.next_try WHERE sent=0 AND next_try<=?""",
+                (uid, start, time.time()+180, now)).rowcount
+        if not claimed:
+            continue
+        ok, _ = send_trial_expiry(row["chat_id"])
+        delay = min(3600, 60 * 2**min(6, row["attempts"]))
+        with db() as c:
+            c.execute("""UPDATE trial_expiry_notices SET sent=?,next_try=?
+                WHERE user_id=? AND valid_from=?""", (int(ok), time.time()+delay, uid, start))
+
+
 def notice_worker(stop):
     while not stop.wait(45):
-        try:
-            deliver_notices()
-        except Exception:
-            log.exception("Subscription notification worker failed")
+        for deliver in (deliver_notices, deliver_trial_expiries):
+            try:
+                deliver()
+            except Exception:
+                log.exception("Subscription notification worker failed")
 
 
 # UZS, one calendar month. Quoted prices belong to the server, never the browser.

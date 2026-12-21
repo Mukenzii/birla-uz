@@ -96,6 +96,10 @@ CREATE TABLE IF NOT EXISTS subscription_notices(
  order_id TEXT NOT NULL REFERENCES subscription_orders(id),chat_id INTEGER NOT NULL,
  sent INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,next_try REAL NOT NULL DEFAULT 0,
  PRIMARY KEY(order_id,chat_id));
+CREATE TABLE IF NOT EXISTS trial_expiry_notices(
+ user_id TEXT NOT NULL REFERENCES users(id),valid_from REAL NOT NULL,
+ sent INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,next_try REAL NOT NULL DEFAULT 0,
+ PRIMARY KEY(user_id,valid_from));
 CREATE TABLE IF NOT EXISTS uzum_news(
  id TEXT PRIMARY KEY, tenant_id TEXT REFERENCES tenants(id) ON DELETE CASCADE,
  topic TEXT NOT NULL, source TEXT NOT NULL, content TEXT NOT NULL,

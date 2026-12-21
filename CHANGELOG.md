@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 — 2026-12-21
+
+- New Telegram registrations and new admin trial assignments receive 72 hours. Existing terms and manual extensions keep their dates. Updated the Russian, English and Uzbek interface.
+- Production sends a private Telegram renewal prompt for an expired trial, including missed expirations. Successful sends are recorded per trial. Local access remains unrestricted and automatic expiry prompts stay off.
+- Added a separate live Mac Docker profile for the existing database, Telegram bot and LAN app. Scheduled report delivery remains off in this profile. Verified local health and one labeled private test. Production enforcement and scheduled delivery were tested with disposable accounts and mocked Telegram.
+
 ## 0.16.0 — 2026-12-21
 
 - Added a multi-stage Docker build, one non-root API worker serving the built frontend, a health check and separate data and backup volumes.

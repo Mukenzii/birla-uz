@@ -60,7 +60,7 @@ def test_referrer_earns_only_on_first_confirmed_purchase(client, platform, monke
     buyer = signup(client,code)
     assert buyer["tenant_id"] != inviter["tenant_id"]
     info = client.get(SELLER).json()
-    assert info["available"] == 0 and info["trial_until"] > time.time()+4*86400
+    assert info["available"] == 0 and info["trial_until"] == pytest.approx(time.time()+3*86400, abs=3, rel=0)
     assert info["plans"]["business"] == {"price":450000,"stores":5}
     assert info["plans"]["standard"] == {"price":250000,"stores":3}
     assert info["extra"] == 50000
@@ -207,3 +207,90 @@ def test_telegram_chat_draft_uses_stored_order_and_language(client, platform, mo
     monkeypatch.setenv("BIRLA_SALES_TELEGRAM","evil.com/?text=oops")
     assert client.get(SELLER).json()["orders"][0]["drafts"] == {}
     assert not platform
+
+
+@pytest.fixture
+def trial_owner(client, platform, monkeypatch):
+    monkeypatch.setenv("BIRLA_ENV", "production")
+    uid = register(client, "trial@example.test")["user_id"]
+    now = time.time()
+    with db() as c:
+        c.execute("UPDATE users SET phone='+998900000002' WHERE id=?", (uid,))
+        c.execute("INSERT INTO telegram_accounts VALUES('+998900000002',222,222,'seller','2026-01-01')")
+        c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (uid, now-4*86400, now-86400))
+    return uid
+
+
+@pytest.mark.parametrize("language,phrase,button", [
+    ("ru", "Бесплатный пробный период закончился", "Купить подписку"),
+    ("en", "Your free trial has expired", "Buy a subscription"),
+    ("uz", "Bepul sinov muddati tugadi", "Obuna sotib olish"),
+])
+def test_expired_trial_catchup_once(client, trial_owner, platform, monkeypatch, language, phrase, button):
+    monkeypatch.setattr(bot, "chat_prefs", lambda chat: {"language": language})
+    monkeypatch.setenv("BIRLA_ENV", "development")
+    sub.deliver_trial_expiries()
+    assert client.get("/api/me").status_code == 200
+    assert platform == []
+    with db() as c:
+        assert not c.execute("SELECT 1 FROM trial_expiry_notices").fetchone()
+    monkeypatch.setenv("BIRLA_ENV", "production")
+    assert client.get("/api/me").status_code == 402
+    assert client.get(SELLER).status_code == 200
+    sub.deliver_trial_expiries()
+    sub.deliver_trial_expiries()
+    assert len(platform) == 1
+    method, payload = platform[0]
+    assert method == "sendMessage" and payload["chat_id"] == 222 and phrase in payload["text"]
+    assert payload["reply_markup"]["inline_keyboard"] == [[
+        {"text": button, "url": "https://example.test/subscriptions"}]]
+
+
+@pytest.mark.parametrize("change", ["renewed", "extended", "cancelled", "unverified", "admin", "coworker"])
+def test_no_stale_trial_notice(trial_owner, platform, monkeypatch, change):
+    uid = trial_owner
+    now = time.time()
+    with db() as c:
+        start = c.execute("SELECT started_at FROM subscription_trials WHERE user_id=?", (uid,)).fetchone()[0]
+        if change == "renewed":
+            c.execute("INSERT INTO subscription_grants VALUES(?,?, 'business',?,?)", (uid, uid, now-5, now+600))
+        elif change == "extended":
+            c.execute("""INSERT INTO subscription_changes(user_id,actor_id,action,changed_at,valid_from,plan,valid_until)
+                         VALUES(?,?,'extend',?,?,'trial',?)""", (uid, uid, now, start, now+600))
+        elif change == "cancelled":
+            c.execute("""INSERT INTO subscription_changes(user_id,actor_id,action,changed_at,valid_from)
+                         VALUES(?,?,'cancel',?,?)""", (uid, uid, now, start))
+        elif change == "unverified":
+            c.execute("UPDATE telegram_accounts SET chat_id=-222 WHERE tg_user_id=222")
+        elif change == "admin":
+            monkeypatch.setenv("BIRLA_PLATFORM_ADMINS", "trial@example.test")
+        else:
+            c.execute("UPDATE members SET role='editor' WHERE user_id=?", (uid,))
+    sub.deliver_trial_expiries()
+    assert not platform
+
+
+def test_assigned_trial_expiry_retry_and_exact_boundary(client, trial_owner, monkeypatch):
+    uid = trial_owner
+    now = time.time()
+    with db() as c:
+        c.execute("""INSERT INTO subscription_changes(user_id,actor_id,action,changed_at,valid_from,plan,valid_until)
+                     VALUES(?,?,'assign',?,?,'trial',?)""", (uid, uid, now, now, now+3*86400))
+    calls = []
+    def send(chat):
+        calls.append(chat)
+        return len(calls) > 1, {}
+    monkeypatch.setattr(sub, "send_trial_expiry", send)
+    end = now+72*3600
+    monkeypatch.setattr(sub.time, "time", lambda: end-1)
+    sub.deliver_trial_expiries()
+    assert not calls and client.get("/api/me").status_code == 200
+    monkeypatch.setattr(sub.time, "time", lambda: end)
+    assert client.get("/api/me").status_code == 402
+    sub.deliver_trial_expiries()
+    sub.deliver_trial_expiries()
+    assert calls == [222]
+    monkeypatch.setattr(sub.time, "time", lambda: end+61)
+    sub.deliver_trial_expiries()
+    sub.deliver_trial_expiries()
+    assert calls == [222,222]

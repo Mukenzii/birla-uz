@@ -28,15 +28,23 @@ The activity view shows recorded events. Impersonation, user deletion and separa
 - Sign in with the allowlisted account through Telegram. The private bot command `/admin` links to `/admin/subscriptions`. An ordinary team owner cannot approve payments. The searchable directory at `/admin/users` covers all registered accounts, 20 per page, with contact details, Telegram verification, current sessions, workspace memberships, referral conversions and payment counts. Open a workspace for its shops and connection health.
 - Configure `BIRLA_PUBLIC_URL` for links and allow its exact origin in `BIRLA_ORIGIN`. A LAN address limits invitations to that network. Set `BIRLA_SALES_TELEGRAM` to the public sales username. This setting controls the destination of customer drafts only and grants no permissions. Restart the service after environment changes.
 - A seller creates a personal link in Settings, Subscriptions or with `/referral`. Only a new registration via that link creates attribution. Team invites and existing accounts do not qualify. A first confirmed payment gives the referrer one 10% discount on the next newly requested month, including extras. Multiple rewards queue separately. Cancelling preserves the reward. An existing pending quote stays fixed until cancelled or reviewed.
-- Monthly UZS prices follow the [Sellerman tariff cards](https://sellerman.io/start) checked 2026-12-21. Standard includes three stores at 250,000 and Business five at 450,000. Additional stores cost 50,000 each. Both show the same Birla features. New self-registered accounts have a five-day trial for one Uzum store. Standard includes two coworkers and Business includes five, in addition to the owner.
+- Monthly UZS prices follow the [Sellerman tariff cards](https://sellerman.io/start) checked 2026-12-21. Standard includes three stores at 250,000 and Business five at 450,000. Additional stores cost 50,000 each. Both show the same Birla features. New self-registered accounts have a three-day trial for one Uzum store. Standard includes two coworkers and Business includes five, in addition to the owner.
 - `/subscriptions` creates one pending request and opens a localized Telegram draft with the stored total and order number. The buyer sends it. Reopen the draft or cancel on the same page. There is no payment gateway or automatic debit. Never rely on a chat message as proof. Match the order number and amount against independently received funds, then enter the amount and unique payment reference in the admin panel. Admins cannot approve their own orders. Paid terms start after any remaining trial or paid term, for one calendar month in Tashkent.
 - Each confirmed referred payment queues a private receipt for verified allowlisted admin accounts. Delivery is attempted immediately and retried with backoff. Renewals trigger a receipt without a second reward. Scheduled reports are independent.
+
+## Free trial expiry
+
+A new trial lasts 72 hours from signup or a fresh admin assignment. Previously granted dates and deliberate admin edits are preserved. Local development, including the live Mac Docker service, never restricts access or sends automatic expiry notices.
+
+In production enable `BIRLA_TELEGRAM=1` and configure `BIRLA_PUBLIC_URL` for the subscription button. Every 45 seconds the bot checks the latest term, including changes, with no cutoff for missed runs. It messages only the billing owner’s verified private Telegram account in the saved chat language. A renewal, cancellation, replacement plan or platform-admin exemption suppresses obsolete notices. Coworkers receive no billing message. Scheduled reports can remain off.
+
+The database records successful delivery per owner and trial start and retries failures with backoff. As with payment alerts, an ambiguous network timeout after Telegram accepted a message can result in a duplicate. The button opens the subscription page. Payment still requires confirmation.
 
 ## Manual seller accounts
 
 In **Users → Add user** (`/admin/users`), enter a name, a Telegram phone number and optionally a store or company name. If omitted, the workspace uses the seller’s name. Select Trial, Standard or Business and create the account. The admin API (`POST /api/admin/users`) normalizes local nine-digit Uzbek numbers and rejects duplicates, reserved admin logins and unknown plans. It creates an independent workspace with the new seller as its owner and records the action in the audit log.
 
-The term starts at creation. Trial uses the standard five-day trial. Standard and Business are administrative grants for one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
+The term starts at creation. Trial uses the standard three-day trial. Standard and Business are administrative grants for one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
 
 ## Production access
 
@@ -52,7 +60,7 @@ Only `BIRLA_ENV=production` enforces subscriptions and coworker limits. Developm
 
 Use **Users → Subscription**, or **Manage subscription** inside user details. Only platform admins can edit a subscription. The directory and the seller’s Subscriptions page both use the same effective periods.
 
-- Change the current plan to Trial, Standard or Business immediately. Its end date and already scheduled renewals stay fixed. For an inactive account, assign a new five-day trial or one calendar month of Standard or Business.
+- Change the current plan to Trial, Standard or Business immediately. Its end date and already scheduled renewals stay fixed. For an inactive account, assign a new three-day trial or one calendar month of Standard or Business.
 - Extend the last covered period by 1–3,650 days or 1–120 calendar months. Months use Tashkent time, with the day clamped to the last day of the target month.
 - Confirm cancellation to end current and scheduled coverage immediately. Existing sessions, account data, paid orders, referral credits and unconfirmed payment requests remain intact. A newly confirmed payment starts fresh after cancellation. No refund or automatic charge occurs.
 

@@ -1,0 +1,37 @@
+# Private Mac/LAN service with an existing database. Never use for public hosting.
+name: birla-live
+services:
+  app:
+    user: "${BIRLA_LIVE_UID:?Set the non-root data owner}:1001"
+    ports: !override
+      - "127.0.0.1:8877:8877"
+      - "127.0.0.1:5178:8877"
+    environment:
+      BIRLA_ENV: development
+      BIRLA_ORIGIN: http://127.0.0.1:8877,http://localhost:8877,http://127.0.0.1:5178,http://localhost:5178,${BIRLA_PUBLIC_URL:?Set the LAN URL}
+      BIRLA_PUBLIC_URL: ${BIRLA_PUBLIC_URL}
+      BIRLA_SALES_TELEGRAM: ${BIRLA_SALES_TELEGRAM:-}
+      BIRLA_OPENAI_API_KEY: ${BIRLA_OPENAI_API_KEY:-}
+      BIRLA_COLLECT_INTERVAL: "3"
+      BIRLA_COLLECTOR: "1"
+      BIRLA_SCHEDULER: "1"
+      BIRLA_TELEGRAM: "1"
+      BIRLA_TELEGRAM_REPORTS: "0"
+    volumes:
+      - type: bind
+        source: ${HOME}/.local/share/birla-live/backups
+        target: /var/backups/birla
+        bind:
+          create_host_path: false
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        for file in analytics.sqlite3 local.key telegram.token platform-admins.json; do
+          test -s "/var/lib/birla/$$file" && test -r "/var/lib/birla/$$file" || exit 1
+        done
+        exec python -m uvicorn backend.main:app --host 0.0.0.0 --port 8877 --workers 1 --no-access-log
+volumes:
+  data:
+    external: true
+    name: birla-live-data

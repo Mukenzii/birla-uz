@@ -274,8 +274,9 @@ def bot_text(chat, sender, text):
             c.execute("INSERT INTO members VALUES(?,?,'owner')", (tenant, user))
             c.execute("INSERT OR IGNORE INTO telegram_links(tenant_id,user_id,chat_id,chat_name,linked_at) VALUES(?,?,?,?,?)",
                       (tenant, user, chat["id"], acc["name"], stamp()))
+            from .subscriptions import TRIAL_SECONDS
             now = time.time()
-            c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (user, now, now+5*86400))
+            c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (user, now, now + TRIAL_SECONDS))
             if req["referrer_id"] and req["tg_user_id"] == sender.get("id"):
                 c.execute("INSERT INTO referrals(user_id,referrer_id,registered_at) VALUES(?,?,?)",
                           (user, req["referrer_id"], stamp()))

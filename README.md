@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.16.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.17.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -27,6 +27,8 @@ Analytics and automation for marketplace sellers, built first for **Uzum** selle
 - [Data meaning](#data-meaning), [Public market collector](#public-market-collector), [Competitor analysis](#competitor-analysis-birla--конкуренты), [CSV files](#csv-files), [Production preparation](#production-preparation)
 
 ## Quick start
+
+**Live local Docker service** — On the configured Mac, check `./docker-live.sh ps` and open [the app](http://127.0.0.1:5178/). This uses real accounts, private storage and one Telegram poller. Local access stays unrestricted. See [live setup and recovery](docs/docker.md#live-local-service).
 
 **Docker preview** — Run `./docker-local.sh` and open [Birla on port 8878](http://127.0.0.1:8878/overview?demo=1). It uses its own database with Telegram, scheduled tasks and collection disabled. See [Docker and HTTPS deployment](docs/docker.md) for the Linux server configuration.
 
@@ -82,6 +84,7 @@ Frontend hot reload during development: `cd frontend && npm run dev`, which serv
 | Backups | `backup.worker` | daily at or after 04:00 Tashkent | `BIRLA_SCHEDULER`, `BIRLA_BACKUP` |
 | Public Uzum collector | `collector.worker` | idle until started in the UI | `BIRLA_COLLECTOR` |
 | Telegram bot (long polling) | `telegram_bot.poller` | continuous | `BIRLA_TELEGRAM` |
+| Trial expiry | `subscriptions.notice_worker` | Every 45 s, including overdue trials, with retry backoff | `BIRLA_ENV=production` and `BIRLA_TELEGRAM` |
 | Referral payment alerts | `subscriptions.notice_worker` | After confirmation and retry every 45 s with backoff | `BIRLA_TELEGRAM` |
 | Scheduled Telegram reports | `telegram_reports.reporter` | 30 s tick, Asia/Tashkent time | `BIRLA_TELEGRAM_REPORTS` |
 | Uzum News monitor | `news_monitor.worker` | off: `uzumNews` feature is disabled | `BIRLA_NEWS` |
@@ -162,6 +165,7 @@ Current flags: `forecast`, `marketResearch`, `businessPlanner` and `team` are on
 
 ## Telegram
 
+- **Free trial.** New trials last 72 hours. Production sends the verified owner a localized private Telegram message linking to Subscriptions when the trial expires without renewal. Existing terms keep their dates. Local installations never send automatic expiry notices.
 - **Subscription access.** In `BIRLA_ENV=production` expired and cancelled accounts are restricted to `/subscriptions`. The API checks each protected request. Open tabs check every 10 seconds and on focus. The workspace owner covers 2 coworkers on Standard or 5 on Business, including pending invitations. Existing never-subscribed stores keep access. Local development leaves access and invitations unrestricted. [Production rules](docs/admin.md#production-access).
 - **Manage subscriptions.** In Admin → Users, choose Subscription on an existing account to switch its current plan, add days or calendar months, confirm immediate cancellation or assign a new plan. These changes preserve payment and referral history. [Rules and renewal handling](docs/admin.md#managing-existing-subscriptions).
 - **Manual seller accounts.** Under [Admin → Users](docs/admin.md#manual-seller-accounts), platform admins can create a separate workspace for a Telegram phone number and assign Trial, Standard or Business. The user verifies the number when signing in. A grant does not count as revenue.
@@ -216,7 +220,7 @@ Settings come from environment variables and the local `.env` file. Existing env
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `BIRLA_DOMAIN` | unset | Required by the production Compose overlay for HTTPS, browser origin and public links |
-| `BIRLA_ENV` | `development` | `production` enforces subscriptions and team limits, enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
+| `BIRLA_ENV` | `development` | `production` enforces subscriptions and team limits, enables trial expiry reminders, enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
 | `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Comma-separated browser origins allowed to send changes |
 | `BIRLA_PUBLIC_URL` | empty | App address used in Telegram links (for example a LAN address) |
 | `BIRLA_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored marketplace credentials and sessions |

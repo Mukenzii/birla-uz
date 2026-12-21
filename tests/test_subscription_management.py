@@ -64,7 +64,7 @@ def test_change_extend_and_cancel_visible_to_seller(client, seller):
     register(client, OWNER)
     assigned = edit(client, seller, cancelled["version"], "change", plan="trial").json()
     assert assigned["plan"] == "trial"
-    assert assigned["valid_until"] == pytest.approx(time.time()+5*86400, abs=3, rel=0)
+    assert assigned["valid_until"] == pytest.approx(time.time()+3*86400, abs=3, rel=0)
     assert client.get(ADMIN).json()["counts"]["revenue"] == 0
     with db() as c:
         assert c.execute("SELECT COUNT(*) FROM audit WHERE action LIKE 'admin.subscription.%'").fetchone()[0] == 5

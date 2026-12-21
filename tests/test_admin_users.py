@@ -26,7 +26,7 @@ def test_grant_login_and_renewal(client, admin, tg, plan):
     assert response.status_code == 201, response.text
     user = response.json()
     end = user["valid_until"]
-    expected = now+5*86400 if plan == "trial" else subscriptions.month_after(now)
+    expected = now+3*86400 if plan == "trial" else subscriptions.month_after(now)
     assert abs(end - expected) < 3
     entry, = client.get(USERS, params={"q":user["phone"]}).json()["items"]
     assert entry["plan"] == plan and entry["valid_until"] == end
