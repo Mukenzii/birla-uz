@@ -231,3 +231,23 @@ def test_invite_login_rejects_invalid_recipient_or_invite(client, tg, invalid):
     assert browser.get("/api/me").status_code == 401
     with db() as c:
         assert c.execute("SELECT COUNT(*) FROM members").fetchone()[0] == 1
+
+
+def test_approved_invite_checks_coverage_again_before_creating_member(client, tg, monkeypatch):
+    monkeypatch.setenv("BIRLA_ENV", "production")
+    owner = register(client, "owner@example.test")
+    browser = TestClient(app, headers={"X-Birla-Request": "1"})
+    _, nonce = invite_login(client, browser)
+    msg(text=f"/start login_{nonce}")
+    share("+998901234567")
+    tap(f"ok:{nonce}")
+    with db() as c:
+        c.execute("INSERT INTO subscription_trials VALUES(?,1,2)", (owner["user_id"],))
+    assert browser.post("/api/auth/telegram/poll", json={"nonce":nonce}).status_code == 403
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
+        assert c.execute("SELECT used FROM invites").fetchone()[0] == 0
+        c.execute("UPDATE subscription_trials SET valid_until=9999999999")
+    assert poll(browser, nonce) == "ok"
+    seats = client.get("/api/birla/account/team").json()["capacity"]
+    assert seats == {"limit": 2, "members": 1, "pending": 0}

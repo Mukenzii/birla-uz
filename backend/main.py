@@ -153,7 +153,11 @@ class Workspace(BaseModel):tenant_id:str
 @app.post("/api/workspace")
 def workspace(a:Workspace,request:Request,u=Depends(current)):
     with db() as c:
-        if not c.execute("SELECT 1 FROM members WHERE tenant_id=? AND user_id=?",(a.tenant_id,u["user_id"])).fetchone():raise HTTPException(403,"Ruxsat yo‘q.")
+        member = c.execute("SELECT role FROM members WHERE tenant_id=? AND user_id=?", (a.tenant_id, u["user_id"])).fetchone()
+        if not member:
+            raise HTTPException(403, "Ruxsat yo‘q.")
+        if not subscriptions.access_for(c, {**u, "tenant_id": a.tenant_id, "role": member["role"]})["allowed"]:
+            raise HTTPException(403, "Требуется активная подписка.")
         c.execute("UPDATE sessions SET tenant_id=? WHERE token=?",(a.tenant_id,digest(session_token(request))))
     return {"ok":True}
 
@@ -377,14 +381,17 @@ def invite(a:Invite,u=Depends(current)):
         if not phone:
             raise HTTPException(422, "Введите номер Telegram с кодом страны, например +998901234567.")
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        subscriptions.require_seat(c, u["tenant_id"])
         c.execute("INSERT INTO invites(token,tenant_id,email,role,expires,used,telegram_phone) VALUES(?,?,?,?,?,0,?)",
                   (digest(token),u["tenant_id"],email_valid(a.email) if a.email is not None else "",a.role,time.time()+86400*3,phone))
         log(c,u,"team.invited")
-    return {"token":token,"expires_hours":72}
+    return {"token":token,"expires_hours":72,"id":digest(token)[:24]}
 class Accept(BaseModel):token:str=Field(max_length=200)
 @app.post("/api/invites/accept")
 def accept(a:Accept,u=Depends(current)):
     with db() as c:
+        c.execute("BEGIN IMMEDIATE")
         r=c.execute("SELECT * FROM invites WHERE token=? AND expires>? AND used=0",(digest(a.token),time.time())).fetchone()
         if not r:
             raise HTTPException(403, "Приглашение недействительно или срок действия истёк.")
@@ -395,6 +402,7 @@ def accept(a:Accept,u=Depends(current)):
                 raise HTTPException(403, "Войдите через Telegram с номером, на который создано приглашение.")
         elif r["email"] != u["email"]:
             raise HTTPException(403, "Приглашение предназначено для другого аккаунта.")
+        subscriptions.require_seat(c, r["tenant_id"], accepting=True)
         c.execute("INSERT OR IGNORE INTO members VALUES(?,?,?)",(r["tenant_id"],u["user_id"],r["role"]))
         c.execute("UPDATE invites SET used=1 WHERE token=?",(digest(a.token),))
     return {"ok":True,"tenant_id":r["tenant_id"]}

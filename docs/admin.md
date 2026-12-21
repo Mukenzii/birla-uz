@@ -28,7 +28,7 @@ The activity view shows recorded events. Impersonation, user deletion and separa
 - Sign in with the allowlisted account through Telegram. The private bot command `/admin` links to `/admin/subscriptions`. An ordinary team owner cannot approve payments. The searchable directory at `/admin/users` covers all registered accounts, 20 per page, with contact details, Telegram verification, current sessions, workspace memberships, referral conversions and payment counts. Open a workspace for its shops and connection health.
 - Configure `BIRLA_PUBLIC_URL` for links and allow its exact origin in `BIRLA_ORIGIN`. A LAN address limits invitations to that network. Set `BIRLA_SALES_TELEGRAM` to the public sales username. This setting controls the destination of customer drafts only and grants no permissions. Restart the service after environment changes.
 - A seller creates a personal link in Settings, Subscriptions or with `/referral`. Only a new registration via that link creates attribution. Team invites and existing accounts do not qualify. A first confirmed payment gives the referrer one 10% discount on the next newly requested month, including extras. Multiple rewards queue separately. Cancelling preserves the reward. An existing pending quote stays fixed until cancelled or reviewed.
-- Monthly UZS prices follow the [Sellerman tariff cards](https://sellerman.io/start) checked 2026-12-21. Standard includes three stores at 250,000 and Business five at 450,000. Additional stores cost 50,000 each. Both show the same Birla features. New self-registered accounts have a five-day trial for one Uzum store. Trial dates, terms and purchases are recorded without enforcing a paywall or changing existing store access.
+- Monthly UZS prices follow the [Sellerman tariff cards](https://sellerman.io/start) checked 2026-12-21. Standard includes three stores at 250,000 and Business five at 450,000. Additional stores cost 50,000 each. Both show the same Birla features. New self-registered accounts have a five-day trial for one Uzum store. Standard includes two coworkers and Business includes five, in addition to the owner.
 - `/subscriptions` creates one pending request and opens a localized Telegram draft with the stored total and order number. The buyer sends it. Reopen the draft or cancel on the same page. There is no payment gateway or automatic debit. Never rely on a chat message as proof. Match the order number and amount against independently received funds, then enter the amount and unique payment reference in the admin panel. Admins cannot approve their own orders. Paid terms start after any remaining trial or paid term, for one calendar month in Tashkent.
 - Each confirmed referred payment queues a private receipt for verified allowlisted admin accounts. Delivery is attempted immediately and retried with backoff. Renewals trigger a receipt without a second reward. Scheduled reports are independent.
 
@@ -38,18 +38,28 @@ In **Users → Add user** (`/admin/users`), enter a name, a Telegram phone numbe
 
 The term starts at creation. Trial uses the standard five-day trial. Standard and Business are administrative grants for one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
 
+## Production access
+
+Only `BIRLA_ENV=production` enforces subscriptions and coworker limits. Development preserves access, including on the LAN. Never use development mode on a public server.
+
+- The first remaining owner in membership order covers the team. A current trial, administrative grant or confirmed term provides access. Workspace owners with no subscription history whose workspace predates 2026-12-21 07:45:35 UTC keep access until the first term. No account changes or retroactive trials are needed. Cancellation or expiry of that term ends access normally. Allowlisted platform admins retain access to manage renewals.
+- The server checks each protected request and returns HTTP 402 when coverage ends. Sign-in, sign-out, subscription status, plans, purchase requests and withdrawal of pending requests stay available. The owner renews for the whole team.
+- Signed-in users without access are redirected to `/subscriptions`, including from saved URLs. Open tabs check `/api/birla/access` on entry, on focus and every 10 seconds, and use the server deadline for imminent expiry. A suspended tab may update when it becomes visible. Pending purchases do not restore access. Confirm the payment or assign a current plan to restore access in the existing session.
+- Standard, trial and legacy workspaces have two coworker places. Business has five. Additional stores do not raise the limit. Every member beyond the first owner counts, including additional owners. Outstanding invitations reserve places until accepted, revoked or expired. Both Telegram and signed-in acceptance check the current membership limit again. Downgrading retains existing members but blocks new joins while full.
+- Telegram sales reports, store data commands, alerts and review notifications and edits require coverage. Background imports and configured marketplace automations continue. Store-count quotas and automated payment collection are separate from this check.
+
 ## Managing existing subscriptions
 
 Use **Users → Subscription**, or **Manage subscription** inside user details. Only platform admins can edit a subscription. The directory and the seller’s Subscriptions page both use the same effective periods.
 
 - Change the current plan to Trial, Standard or Business immediately. Its end date and already scheduled renewals stay fixed. For an inactive account, assign a new five-day trial or one calendar month of Standard or Business.
 - Extend the last covered period by 1–3,650 days or 1–120 calendar months. Months use Tashkent time, with the day clamped to the last day of the target month.
-- Confirm cancellation to end current and scheduled coverage immediately. Existing sessions, account data, paid orders, referral credits and unconfirmed payment requests remain intact. A newly confirmed payment starts fresh after cancellation. No refund or automatic charge occurs. The app still has no subscription paywall.
+- Confirm cancellation to end current and scheduled coverage immediately. Existing sessions, account data, paid orders, referral credits and unconfirmed payment requests remain intact. A newly confirmed payment starts fresh after cancellation. No refund or automatic charge occurs.
 
 `POST /api/admin/users/{uid}/subscription` requires the version from the user list. Refresh the list after a conflict. Actions are recorded in the audit log and `subscription_changes` with the seller, actor, term start and resulting plan and end. Use `subscriptions.coverage` to apply these changes to the original `subscription_periods` view. Original receipts always reflect the purchase.
 
 ## Checks
 
-`python -m pytest tests/test_admin.py tests/test_admin_users.py tests/test_subscriptions.py tests/test_subscription_management.py -q`
+`python -m pytest tests/test_admin.py tests/test_admin_users.py tests/test_subscriptions.py tests/test_subscription_management.py tests/test_subscription_access.py tests/test_telegram_auth.py -q`
 
 `cd frontend && npm run build && node src/finance/ui/audit.mjs`

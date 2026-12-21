@@ -1,4 +1,4 @@
-"""User-level referrals and subscriptions, independent of team access."""
+"""User-level subscriptions, workspace access and referrals."""
 import hashlib
 import json
 import logging
@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import admin_api, notification_locale as nl, telegram_bot as bot
 from .analytics import stamp
 from .db import db
-from .security import current
+from .security import authenticated, current
 from .telegram_auth import phone_of
 
 router = APIRouter()
@@ -56,6 +56,11 @@ def bot_command(message, command):
                 return bot.send(chat, "Доступ к админке разрешён только владельцу платформы.")
             title = "Администрирование"
             url = base + "/admin/subscriptions"
+        elif enforcement_enabled() and not any(
+                linked_access(c, row[0], user["id"]) for row in c.execute(
+                    "SELECT tenant_id FROM members WHERE user_id=?", (user["id"],))):
+            title = "Требуется активная подписка."
+            url = base + "/subscriptions"
         else:
             title = "Ваша реферальная ссылка"
             url = base + "/?ref=" + referral_code(c, user["id"])
@@ -138,6 +143,100 @@ def coverage(c, uid, now):
     version = hashlib.sha256(json.dumps([uid, revision, current, periods]).encode()).hexdigest()
     return dict(plan=current["plan"] if current else None, periods=periods,
                 valid_until=periods[-1]["valid_until"] if periods else None, version=version)
+
+
+def enforcement_enabled():
+    # Deployment policy is server-side. A client cannot opt out via the host or a query parameter.
+    return os.getenv("BIRLA_ENV") == "production"
+
+
+# Preserve pre-rollout stores without modifying seller records. A first term,
+# even an admin assignment later cancelled, permanently ends this exception.
+LEGACY_CUTOFF = "2026-12-21T07:45:35+00:00"
+
+
+COWORKERS = {"standard": 2, "business": 5}
+TEAM_FULL = "Лимит сотрудников исчерпан. Освободите место или измените тариф."
+
+
+def billing_owner(c, tenant):
+    # Role changes can create co-owners. Only the first remaining owner is
+    # excluded from seat usage, so promoting a coworker cannot create a seat.
+    return c.execute("""SELECT u.id,u.email FROM users u JOIN members m ON u.id=m.user_id
+        WHERE m.tenant_id=? AND m.role='owner' ORDER BY m.rowid LIMIT 1""", (tenant,)).fetchone()
+
+
+def workspace_terms(c, tenant, now):
+    """Return the current access tier and end, or (None, None) for an inactive shop."""
+    owner = billing_owner(c, tenant)
+    if not owner:
+        return None, None
+    uid = owner["id"]
+    state = coverage(c, uid, now)
+    if state["plan"]:
+        return state["plan"], state["valid_until"]
+    legacy = c.execute("""SELECT 1 FROM tenants WHERE id=? AND julianday(created_at)<julianday(?)
+        AND NOT EXISTS (SELECT 1 FROM subscription_periods WHERE user_id=?)
+        AND NOT EXISTS (SELECT 1 FROM subscription_changes WHERE user_id=?)""",
+        (tenant, LEGACY_CUTOFF, uid, uid)).fetchone()
+    if legacy or admin_api.is_platform_admin(owner):
+        return "legacy", None
+    return None, None
+
+
+def access_for(c, user):
+    now = time.time()
+    if not enforcement_enabled() or admin_api.is_platform_admin(user):
+        return dict(allowed=True, valid_until=None, now=now)
+    plan, until = workspace_terms(c, user["tenant_id"], now)
+    return dict(allowed=bool(plan), valid_until=until, now=now)
+
+
+def team_seat(c, user):
+    if not enforcement_enabled():
+        return False
+    owner = billing_owner(c, user["tenant_id"])
+    return not owner or owner["id"] != user["user_id"]
+
+
+def team_capacity(c, tenant):
+    if not enforcement_enabled():
+        return None
+    now = time.time()
+    plan, _ = workspace_terms(c, tenant, now)
+    if not plan:
+        raise HTTPException(403, "Требуется активная подписка.")
+    limit = COWORKERS.get(plan, COWORKERS["standard"])
+    members = c.execute("SELECT COUNT(*) FROM members WHERE tenant_id=?", (tenant,)).fetchone()[0] - 1
+    pending = c.execute("SELECT COUNT(*) FROM invites WHERE tenant_id=? AND used=0 AND expires>?",
+                        (tenant, now)).fetchone()[0]
+    return dict(limit=limit, members=members, pending=pending)
+
+
+def require_seat(c, tenant, *, accepting=False):
+    """Under the caller's write lock, reserve a new seat or redeem a reservation."""
+    seats = team_capacity(c, tenant)
+    if not seats:
+        return
+    used = seats["members"] + (0 if accepting else seats["pending"])
+    if used >= seats["limit"]:
+        raise HTTPException(409, TEAM_FULL)
+
+
+def linked_access(c, tenant, uid):
+    """Telegram chat links are not sessions and may outlive team membership."""
+    if not enforcement_enabled():
+        return True
+    member = c.execute("""SELECT m.user_id,m.tenant_id,m.role,u.email FROM members m
+                         JOIN users u ON u.id=m.user_id WHERE m.tenant_id=? AND m.user_id=?""",
+                       (tenant, uid)).fetchone()
+    return bool(member and access_for(c, member)["allowed"])
+
+
+@router.get("/api/birla/access")
+def check_access(user=Depends(authenticated)):
+    with db() as c:
+        return {**access_for(c, user), "enforced": enforcement_enabled()}
 
 
 class SubscriptionEdit(BaseModel):
@@ -329,11 +428,11 @@ def telegram_drafts(order):
 
 @router.get("/api/birla/plans")
 def catalog():
-    return {"plans": PLANS, "extra": EXTRA, "percent": PERCENT}
+    return {"plans": PLANS, "extra": EXTRA, "percent": PERCENT, "coworkers": COWORKERS}
 
 
 @router.get("/api/birla/subscriptions")
-def summary(user=Depends(current)):
+def summary(user=Depends(authenticated)):
     uid = user["user_id"]
     with db() as c:
         code = c.execute("SELECT code FROM referral_codes WHERE user_id=?", (uid,)).fetchone()
@@ -351,9 +450,12 @@ def summary(user=Depends(current)):
             period["paid"] = period["valid_from"] in paid_starts
         grant = next((p for p in active if not p["paid"] and p["plan"] != "trial"), None)
         trial = next((p["valid_until"] for p in active if p["plan"] == "trial"), None)
+        if not access_for(c, user)["allowed"]:
+            code, stats = None, dict(invited=0, converted=0)
         return {**catalog(), "code": code[0] if code else None, "base": public_base(),
                 "sales": sales_contact(), "available": rewards(c,uid), "orders": orders, **dict(stats),
                 "periods": active, "grant": grant,
+                "team_seat": team_seat(c, user),
                 "trial_until": trial, "admin": admin_api.is_platform_admin(user)}
 
 
@@ -366,12 +468,14 @@ class Purchase(BaseModel):
 
 
 @router.post("/api/birla/subscriptions")
-def request_order(body: Purchase, user=Depends(current)):
+def request_order(body: Purchase, user=Depends(authenticated)):
     if body.plan not in PLANS:
         raise HTTPException(422, "Выберите тариф.")
     uid = user["user_id"]
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
+        if team_seat(c, user):
+            raise HTTPException(403, "Продлить подписку может владелец магазина.")
         pending = c.execute("SELECT id FROM subscription_orders WHERE user_id=? AND state='pending'", (uid,)).fetchone()
         if pending:
             raise HTTPException(409, "Заявка уже создана.")
@@ -388,7 +492,7 @@ def request_order(body: Purchase, user=Depends(current)):
 
 
 @router.delete("/api/birla/subscriptions/{oid}")
-def withdraw(oid: str, user=Depends(current)):
+def withdraw(oid: str, user=Depends(authenticated)):
     with db() as c:
         if not c.execute("""UPDATE subscription_orders SET state='cancelled'
                 WHERE id=? AND user_id=? AND state='pending'""",(oid,user["user_id"])).rowcount:

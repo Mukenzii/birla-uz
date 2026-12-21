@@ -197,6 +197,7 @@ export function AuthScreen({ serverError, onDone }: { serverError: string; onDon
         if (r.status === "ok") {
           if (r.invited) history.replaceState(null, "", "/team");
           else if (referral) history.replaceState(null, "", "/subscriptions");
+          window.dispatchEvent(new Event("birla:access-check"));
           return done.current();
         }
         if (r.status === "waiting") return void setTimeout(tick, 2000);

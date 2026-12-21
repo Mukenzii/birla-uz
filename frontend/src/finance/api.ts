@@ -46,6 +46,8 @@ export async function api<T = unknown>(
     data = null;
   }
   if (!response.ok) {
+    if (response.status === 402 && typeof window !== "undefined")
+      window.dispatchEvent(new Event("birla:subscription-required"));
     const detail = data?.detail;
     const message =
       typeof detail === "string"

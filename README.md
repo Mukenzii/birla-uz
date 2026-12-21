@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.14.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.15.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -155,6 +155,7 @@ Current flags: `forecast`, `marketResearch`, `businessPlanner` and `team` are on
 
 ## Telegram
 
+- **Subscription access.** In `BIRLA_ENV=production` expired and cancelled accounts are restricted to `/subscriptions`. The API checks each protected request. Open tabs check every 10 seconds and on focus. The workspace owner covers 2 coworkers on Standard or 5 on Business, including pending invitations. Existing never-subscribed stores keep access. Local development leaves access and invitations unrestricted. [Production rules](docs/admin.md#production-access).
 - **Manage subscriptions.** In Admin → Users, choose Subscription on an existing account to switch its current plan, add days or calendar months, confirm immediate cancellation or assign a new plan. These changes preserve payment and referral history. [Rules and renewal handling](docs/admin.md#managing-existing-subscriptions).
 - **Manual seller accounts.** Under [Admin → Users](docs/admin.md#manual-seller-accounts), platform admins can create a separate workspace for a Telegram phone number and assign Trial, Standard or Business. The user verifies the number when signing in. A grant does not count as revenue.
 - **Subscriptions and referrals.** Sellers can compare monthly plans and open an editable purchase message to the configured Telegram sales account. Use `/referral` to get a personal link and `/admin` for the owner panel. Confirm actual payments manually. A new customer’s first payment earns the referrer 10% off one future payment. [Setup and limits](docs/admin.md).
@@ -207,7 +208,7 @@ Settings come from environment variables and the local `.env` file. Existing env
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `BIRLA_ENV` | `development` | `production` enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
+| `BIRLA_ENV` | `development` | `production` enforces subscriptions and team limits, enables secure cookies and requires `BIRLA_ENCRYPTION_KEY` |
 | `BIRLA_ORIGIN` | `http://127.0.0.1:8877` | Comma-separated browser origins allowed to send changes |
 | `BIRLA_PUBLIC_URL` | empty | App address used in Telegram links (for example a LAN address) |
 | `BIRLA_ENCRYPTION_KEY` | generated into `data/local.key` in development | Fernet key for stored marketplace credentials and sessions |
@@ -281,7 +282,7 @@ This is a runnable product in active development, not a finished public SaaS.
 - Uzum card creation prepares drafts and submits only on an explicit action. WB/Ozon listing adapters need marketplace credentials, and real publication depends on account permissions and moderation ([marketplace scope](docs/marketplace-products.md)).
 - Review replies need a connected Uzum Seller account with review permissions and use internal seller-cabinet endpoints, which Uzum may change.
 - SEO checks phrase presence, not search rank or volume. Seasonality and storage pricing show missing-data limits explicitly.
-- Not built yet: integrated checkout, recurring payments, plan access enforcement, email delivery and verification, password reset, MFA, tenant deletion, a production recovery console.
+- Not built yet: integrated checkout, recurring payments, per-plan store quotas, email delivery and verification, password reset, MFA, tenant deletion, a production recovery console.
 - SQLite and in-process single-worker scheduling suit local and small deployments. A public launch needs durable job scheduling, production migrations and backups, monitored HTTPS hosting and a security review.
 
 ## Data meaning

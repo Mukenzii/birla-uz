@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 — 2026-12-21
+
+- In production, expiry and cancellation restrict seller access to Subscriptions. The API enforces coverage on every protected request and the UI checks open tabs every 10 seconds and on focus. Confirmed renewals and active admin assignments restore access without another login.
+- Store owners cover their team. Standard includes two coworkers and Business includes five. Trials and existing stores without a plan get two. Pending invitations reserve places. Downgrades preserve members. The Team and Subscriptions pages show the allowances in all three languages.
+- Local access and invitations remain unrestricted. Existing stores without subscription history keep access until their first term ends. Allowlisted admins retain access. No accounts or terms are migrated.
+- Production Telegram reports, store alerts, data commands and review actions respect access. Marketplace sync and configured automations continue. Payment confirmation remains manual and store quotas are not enforced.
+- Tested with disposable accounts. No real purchases, invitations or Telegram messages were used for verification.
+
 ## 0.14.1 — 2026-12-21
 
 - Product comparison now localizes metric labels and the out-of-stock state while preserving marketplace product names.

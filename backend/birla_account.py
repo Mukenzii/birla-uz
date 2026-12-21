@@ -112,12 +112,15 @@ def team(u=Depends(current)):
                WHERE m.tenant_id=? ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'editor' THEN 1 ELSE 2 END,u.email""",
             (u["tenant_id"],))]
         invites = []
+        capacity = None
         if u["role"] == "owner":
+            from .subscriptions import team_capacity
+            capacity = team_capacity(c, u["tenant_id"])
             invites = [{"id": r["token"][:24], "email": r["email"], "telegram_phone": r["telegram_phone"], "role": r["role"], "expires": r["expires"]}
                        for r in c.execute("""SELECT token,email,telegram_phone,role,expires FROM invites
                                              WHERE tenant_id=? AND used=0 AND expires>? ORDER BY expires DESC""",
                                           (u["tenant_id"], time.time()))]
-    return {"members": members, "invites": invites, "role": u["role"]}
+    return {"members": members, "invites": invites, "role": u["role"], "capacity": capacity}
 
 
 @router.delete("/team/invites/{invite_id}")

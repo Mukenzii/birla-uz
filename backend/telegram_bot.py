@@ -263,7 +263,9 @@ def recipients(tenant, kind, delivery=False):
     if not notification_enabled(kind): return []
     assert kind in PREFS
     with db() as c:
-        links = c.execute("SELECT * FROM telegram_links WHERE tenant_id=?", (tenant,)).fetchall()
+        from .subscriptions import linked_access
+        links = [r for r in c.execute("SELECT * FROM telegram_links WHERE tenant_id=?", (tenant,))
+                 if linked_access(c, tenant, r["user_id"])]
     out, seen = [], set()
     for link in links:
         prefs = prefs_of(link)
@@ -585,8 +587,10 @@ def run_safely(fn, *args, **kwargs):
 # ------------------------------------------------------------------ bot commands
 def chat_links(chat_id):
     with db() as c:
-        return [dict(r) for r in c.execute(
-            "SELECT l.tenant_id,t.name FROM telegram_links l JOIN tenants t ON t.id=l.tenant_id WHERE l.chat_id=?", (chat_id,))]
+        from .subscriptions import linked_access
+        return [dict(tenant_id=r["tenant_id"], name=r["name"]) for r in c.execute(
+            "SELECT l.tenant_id,l.user_id,t.name FROM telegram_links l JOIN tenants t ON t.id=l.tenant_id WHERE l.chat_id=?", (chat_id,))
+            if linked_access(c, r["tenant_id"], r["user_id"])]
 
 
 def link_chat(chat, sender, code):

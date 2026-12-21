@@ -3,7 +3,7 @@ import os
 import json
 import time
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
-from .security import current
+from .security import authenticated
 from .db import db, DATA
 from .analytics import stamp
 from .uzum import run_sync
@@ -27,7 +27,7 @@ def is_platform_admin(user):
     return user["email"].lower() in allowed
 
 
-def require_admin(user=Depends(current)):
+def require_admin(user=Depends(authenticated)):
     if not is_platform_admin(user):
         raise HTTPException(403, "Доступ к админке разрешён только владельцу платформы.")
     return user

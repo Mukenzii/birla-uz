@@ -35,6 +35,8 @@ def destinations(tenant):
         links = c.execute("""SELECT l.* FROM telegram_links l JOIN members m
             ON m.tenant_id=l.tenant_id AND m.user_id=l.user_id
             WHERE l.tenant_id=? AND m.role IN ('owner','editor') AND l.chat_id>0""", (tenant,)).fetchall()
+        from .subscriptions import linked_access
+        links = [link for link in links if linked_access(c, tenant, link["user_id"])]
     out = {}
     for link in links:
         prefs = tg.prefs_of(link)
@@ -45,9 +47,10 @@ def destinations(tenant):
 
 def authorized(tenant, chat):
     with db() as c:
-        return c.execute("""SELECT 1 FROM telegram_links l JOIN members m
+        from .subscriptions import linked_access
+        return any(linked_access(c, tenant, r[0]) for r in c.execute("""SELECT l.user_id FROM telegram_links l JOIN members m
             ON m.tenant_id=l.tenant_id AND m.user_id=l.user_id
-            WHERE l.tenant_id=? AND l.chat_id=? AND m.role IN ('owner','editor')""", (tenant, chat)).fetchone() is not None
+            WHERE l.tenant_id=? AND l.chat_id=? AND m.role IN ('owner','editor')""", (tenant, chat)))
 
 
 def customer_name(review):

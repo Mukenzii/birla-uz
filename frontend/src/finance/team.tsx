@@ -6,7 +6,7 @@ import { getLocale } from "./locale";
 import { t as translate } from "./i18n";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Copy, Users, Search, UserMinus } from "@/icons";
-import { Badge, Button, Card, Field, Heading, Input } from "./ui/primitives";
+import { Badge, Button, Card, Field, Heading, Input, Text } from "./ui/primitives";
 import { Segments } from "./ui/segments";
 import { Select } from "./ui/select";
 import { api, ApiError } from "./api";
@@ -17,7 +17,8 @@ import "./team.css";
 type Role = "owner" | "editor" | "analyst";
 type Member = { user_id: string; email: string; name: string; role: Role; me: boolean };
 type Invite = { id: string; email: string; telegram_phone?: string; role: Role; expires: number };
-type Team = { members: Member[]; invites: Invite[]; role: Role };
+type Capacity = { limit: number; members: number; pending: number };
+type Team = { capacity: Capacity | null; members: Member[]; invites: Invite[]; role: Role };
 type AuditPage = { rows: { id: number; actor: string; action: string; at: string }[]; total: number; page: number; pages: number };
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Владелец", editor: "Редактор", analyst: "Аналитик" };
@@ -66,6 +67,21 @@ export default function TeamPage() {
     if (!demo) load();
   }, [demo, load]);
 
+  useEffect(() => {
+    if (!team?.capacity) return;
+    const refresh = () => void load();
+    window.addEventListener("focus", refresh);
+    // The last seat may be released by a pending link expiring in an open tab.
+    const next = Math.min(...team.invites.map((i) => i.expires * 1000));
+    const timer = Number.isFinite(next)
+      ? window.setTimeout(refresh, Math.max(1000, next - Date.now() + 100))
+      : undefined;
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.clearTimeout(timer);
+    };
+  }, [team, load]);
+
   const owner = team?.role === "owner";
   return (
     <div className="ui-page acct-page">
@@ -93,7 +109,7 @@ export default function TeamPage() {
       {team && (
         <>
           <Members team={team} onChange={load} onLeft={() => window.location.reload()} />
-          {owner && <InviteForm onSent={load} />}
+          {owner && <InviteForm team={team} onSent={load} />}
           {owner && team.invites.length > 0 && <Invites invites={team.invites} onChange={load} />}
           {owner && <ActivityLog />}
         </>
@@ -233,23 +249,27 @@ function Members({ team, onChange, onLeft }: { team: Team; onChange: () => void;
   );
 }
 
-function InviteForm({ onSent }: { onSent: () => void }) {
+function InviteForm({ team, onSent }: { team: Team; onSent: () => void }) {
+  const seats = team.capacity;
+  const full = seats && seats.members + seats.pending >= seats.limit;
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<"editor" | "analyst">("analyst");
-  const [link, setLink] = useState<{ url: string; hours: number; phone: string } | null>(null);
+  const [link, setLink] = useState<{ id: string; url: string; hours: number; phone: string } | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (full || busy) return;
     setBusy(true);
     try {
-      const r = await api<{ token: string; expires_hours: number }>("/api/invites", { method: "POST", body: { telegram_phone: phone, role } });
-      setLink({ url: `${location.origin}/team?invite=${encodeURIComponent(r.token)}`, hours: r.expires_hours, phone });
+      const r = await api<{ id: string; token: string; expires_hours: number }>("/api/invites", { method: "POST", body: { telegram_phone: phone, role } });
+      setLink({ id: r.id, url: `${location.origin}/team?invite=${encodeURIComponent(r.token)}`, hours: r.expires_hours, phone });
       setPhone("");
       setStatus(null);
       onSent();
     } catch (err) {
       setStatus({ ok: false, text: message(err) });
+      if (err instanceof ApiError && err.status === 409) onSent();
     } finally {
       setBusy(false);
     }
@@ -268,22 +288,41 @@ function InviteForm({ onSent }: { onSent: () => void }) {
       <div className="acct-section-head">
         <Heading level={2}>{translate("Пригласить")}</Heading>
       </div>
-      <form className="team-invite" onSubmit={submit}>
-        <Field label={translate("Номер телефона в Telegram")} type="tel" placeholder="+998 90 123 45 67" required value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <Segments<"editor" | "analyst">
-          label={translate("Роль")}
-          value={role}
-          items={[
-            ["analyst", "Аналитик"],
-            ["editor", "Редактор"],
-          ]}
-          onChange={setRole}
-        />
-        <Button variant="primary" type="submit" loading={busy} disabled={!phone.trim()}>
-          <Users />{translate("Создать приглашение")}</Button>
-      </form>
-      <p className="acct-muted">{translate("Создайте ссылку и отправьте её в Telegram. Принять приглашение можно только с указанным номером.")}</p>
-      {link && (
+      <div className="ui-page">
+        {seats && (
+          <div className="acct-actions" role="status">
+            <Badge tone={full ? "warning" : "info"}>
+              {formatMessage("Места в команде · {0} из {1}", seats.members + seats.pending, seats.limit)}
+            </Badge>
+            {seats.pending > 0 && <Text tone="muted">{formatMessage("Из них зарезервировано приглашениями · {0}", seats.pending)}</Text>}
+          </div>
+        )}
+        {full ? (
+          <div className="acct-actions">
+            <Text tone="muted">{translate("Лимит сотрудников исчерпан. Освободите место или измените тариф.")}</Text>
+            <Button variant="secondary" onClick={onSent}>{translate("Обновить")}</Button>
+          </div>
+        ) : (
+          <>
+            <form className="team-invite" onSubmit={submit}>
+              <Field label={translate("Номер телефона в Telegram")} type="tel" placeholder="+998 90 123 45 67" required value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Segments<"editor" | "analyst">
+                label={translate("Роль")}
+                value={role}
+                items={[
+                  ["analyst", "Аналитик"],
+                  ["editor", "Редактор"],
+                ]}
+                onChange={setRole}
+              />
+              <Button variant="primary" type="submit" loading={busy} disabled={!phone.trim()}>
+                <Users />{translate("Создать приглашение")}</Button>
+            </form>
+            <p className="acct-muted">{translate("Создайте ссылку и отправьте её в Telegram. Принять приглашение можно только с указанным номером.")}</p>
+          </>
+        )}
+      </div>
+      {link && team.invites.some((i) => i.id === link.id) && (
         <div className="team-link">
           <span className="acct-muted">{translate("Ссылка для ")}{translate(link.phone)}{translate(" · действует ")}{link.hours}{translate(" ч")}</span>
           <div className="team-link-row">

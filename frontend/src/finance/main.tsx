@@ -104,6 +104,7 @@ import ProductCreatePage from "./product-create";
 import StoresPage from "./stores";
 import MarketplacesPage from "./marketplaces";
 import TeamPage from "./team";
+import { SubscriptionGate } from "./subscription-gate";
 import { Subscriptions } from "./subscriptions";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
@@ -1148,6 +1149,12 @@ const appRoot = import.meta.hot?.data.appRoot ?? createRoot(document.getElementB
 if (import.meta.hot) import.meta.hot.data.appRoot = appRoot;
 appRoot.render(
   <React.StrictMode>
-    {location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? <AdminApp /> : <SessionRoot>{(version) => <StoreScope><App key={version} /></StoreScope>}</SessionRoot>}
+    <SubscriptionGate>
+      {location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? (
+        <AdminApp />
+      ) : (
+        <SessionRoot>{(version) => <StoreScope><App key={version} /></StoreScope>}</SessionRoot>
+      )}
+    </SubscriptionGate>
   </React.StrictMode>,
 );

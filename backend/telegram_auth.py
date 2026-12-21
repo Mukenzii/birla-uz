@@ -147,6 +147,9 @@ def poll(a: Poll, request: Request, response: Response):
             if not invitation or not c.execute("UPDATE invites SET used=1 WHERE token=? AND used=0 AND expires>?",
                                                 (row["invite_token"], time.time())).rowcount:
                 raise HTTPException(403, "Приглашение недействительно или предназначено для другого номера Telegram.")
+            # The claimed approval and invitation roll back if the plan changed during login.
+            from .subscriptions import require_seat
+            require_seat(c, invitation["tenant_id"], accepting=True)
             user = c.execute("SELECT id FROM users WHERE phone=?", (invitation["telegram_phone"],)).fetchone()
             if user:
                 user_id = user[0]

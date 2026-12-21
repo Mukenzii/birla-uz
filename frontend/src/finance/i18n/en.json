@@ -3849,5 +3849,12 @@
   "Пользователь не найден.": "User not found.",
   "Подписка изменилась. Обновите список пользователей.": "This subscription has changed. Refresh the user list.",
   "Выберите другой тариф.": "Choose a different plan.",
-  "Проверьте параметры подписки.": "Check the subscription details."
+  "Проверьте параметры подписки.": "Check the subscription details.",
+  "Требуется активная подписка.": "An active subscription is required.",
+  "Продлить подписку может владелец магазина.": "Only the store owner can renew this subscription.",
+  "Для доступа к магазину продлите подписку. Данные магазина сохранены.": "Renew your subscription to access your store. Your data is safe.",
+  "До {0} сотрудников помимо владельца": "Up to {0} coworkers, plus the owner",
+  "Места в команде · {0} из {1}": "Team seats · {0} of {1} used",
+  "Из них зарезервировано приглашениями · {0}": "Reserved by pending invitations · {0}",
+  "Лимит сотрудников исчерпан. Освободите место или измените тариф.": "Your team is full. Free up a seat or change your plan."
 }

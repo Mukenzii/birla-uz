@@ -1,3 +1,8 @@
+.billing-locked {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--space-16);
+}
 .billing-stack {
   display: flex;
   flex-direction: column;

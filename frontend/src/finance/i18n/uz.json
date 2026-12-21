@@ -3849,5 +3849,12 @@
   "Пользователь не найден.": "Foydalanuvchi topilmadi.",
   "Подписка изменилась. Обновите список пользователей.": "Obuna o‘zgardi. Foydalanuvchilar ro‘yxatini yangilang.",
   "Выберите другой тариф.": "Boshqa tarifni tanlang.",
-  "Проверьте параметры подписки.": "Obuna ma’lumotlarini tekshiring."
+  "Проверьте параметры подписки.": "Obuna ma’lumotlarini tekshiring.",
+  "Требуется активная подписка.": "Faol obuna kerak.",
+  "Продлить подписку может владелец магазина.": "Obunani faqat do‘kon egasi uzaytirishi mumkin.",
+  "Для доступа к магазину продлите подписку. Данные магазина сохранены.": "Do‘konga kirish uchun obunani uzaytiring. Ma’lumotlaringiz saqlangan.",
+  "До {0} сотрудников помимо владельца": "Do‘kon egasidan tashqari {0} nafargacha xodim",
+  "Места в команде · {0} из {1}": "Jamoa o‘rinlari · {1} tadan {0} tasi band",
+  "Из них зарезервировано приглашениями · {0}": "Taklifnomalar uchun band qilingan · {0}",
+  "Лимит сотрудников исчерпан. Освободите место или измените тариф.": "Jamoada bo‘sh joy yo‘q. Joy bo‘shating yoki tarifni o‘zgartiring."
 }

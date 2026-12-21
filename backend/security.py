@@ -30,7 +30,7 @@ LEGACY_SESSION_COOKIE="falaq_session"   # cookie name before the rename; still a
 def session_token(request:Request)->str:
     return request.cookies.get(SESSION_COOKIE) or request.cookies.get(LEGACY_SESSION_COOKIE,"")
 
-def current(request:Request):
+def authenticated(request:Request):
     token=session_token(request)
     with db() as c:
         row=c.execute("""SELECT u.id user_id,u.email,u.name,t.id tenant_id,t.name tenant_name,m.role
@@ -38,6 +38,18 @@ def current(request:Request):
         JOIN members m ON m.user_id=u.id AND m.tenant_id=t.id WHERE s.token=? AND s.expires>?""",(digest(token),time.time())).fetchone()
     if not row:raise HTTPException(401,"Hisobga kiring.")
     return dict(row)
+
+def current(request:Request):
+    """All seller endpoints require a live membership and entitlement, even for old sessions."""
+    from .subscriptions import access_for, enforcement_enabled
+    user = authenticated(request)
+    if not enforcement_enabled():
+        return user
+    with db() as c:
+        if not access_for(c, user)["allowed"]:
+            raise HTTPException(402, "Требуется активная подписка.")
+    return user
+
 
 def permit(user, roles=("owner","editor")):
     if user["role"] not in roles: raise HTTPException(403,"Bu amal uchun ruxsat yo‘q.")

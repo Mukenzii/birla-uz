@@ -40,6 +40,7 @@ type Summary = {
   available: number;
   percent: number;
   admin: boolean;
+  team_seat?: boolean;
   periods: {
     plan: Plan | "trial";
     valid_from: number;
@@ -47,6 +48,7 @@ type Summary = {
     paid: boolean;
   }[];
   extra: number;
+  coworkers: Record<Plan, number>;
   plans: Record<Plan, { price: number; stores: number }>;
   orders: Order[];
 };
@@ -69,9 +71,11 @@ export type { Order };
 export function Subscriptions({
   demo = false,
   referralsOnly = false,
+  renewalOnly = false,
 }: {
   demo?: boolean;
   referralsOnly?: boolean;
+  renewalOnly?: boolean;
 }) {
   const [data, setData] = useState<Summary>();
   const [busy, setBusy] = useState(false);
@@ -85,7 +89,7 @@ export function Subscriptions({
     try {
       if (demo) {
         const catalog =
-          await api<Pick<Summary, "plans" | "extra" | "percent">>(
+          await api<Pick<Summary, "plans" | "extra" | "percent" | "coworkers">>(
             "/api/birla/plans",
           );
         setData({
@@ -237,6 +241,13 @@ export function Subscriptions({
         {warning}
       </>
     );
+  if (data.team_seat)
+    return (
+      <Card className="billing-stack">
+        <Heading level={1}>{t("Подписки")}</Heading>
+        <Text>{t("Продлить подписку может владелец магазина.")}</Text>
+      </Card>
+    );
   const draft = pending?.drafts?.[getLanguage()];
   return (
     <div className="ui-page acct-page">
@@ -378,7 +389,7 @@ export function Subscriptions({
                 t("Прогноз продаж и план закупок"),
                 t("Отзывы и автоматические ответы"),
                 t("Отчёты и уведомления в Telegram"),
-                t("Доступ для команды"),
+                formatMessage("До {0} сотрудников помимо владельца", data.coworkers[plan]),
               ].map((item) => (
                 <Text key={item} className="billing-benefit">
                   <Check aria-hidden="true" />
@@ -416,7 +427,7 @@ export function Subscriptions({
           );
         })}
       </div>
-      {!demo && referral}
+      {!demo && !renewalOnly && referral}
     </div>
   );
 }
