@@ -203,3 +203,19 @@ test('Uzbek dates use readable month and weekday names in browsers without Uzbek
   locale.setLanguage('en');
   assert.equal(locale.dateFormatter({day:'numeric',month:'short',timeZone:'UTC'}).format(date), 'Dec 15');
 });
+
+test('product comparison translates every metric and the empty stock state', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../compare.tsx'), 'utf8');
+  const rows = source.split('const ROWS:')[1].split('];')[0];
+  const labels = Array.from(rows.matchAll(/\["([^"]+)"/g), match => match[1]);
+  assert.ok(labels.length >= 13);
+  assert.match(source, /<th scope="row">\{translate\(name\)\}/);
+  assert.match(rows, /translate\("Нет в наличии"\)/);
+  for (const lang of ['en', 'uz', 'ru']) {
+    locale.setLanguage(lang);
+    for (const key of [...labels, 'Нет в наличии']) {
+      if (lang === 'ru') assert.equal(t(key), key);
+      else assert.doesNotMatch(t(key), /[а-яё]/i, lang + ' ' + key);
+    }
+  }
+});

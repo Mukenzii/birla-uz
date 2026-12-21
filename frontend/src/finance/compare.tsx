@@ -120,7 +120,7 @@ const ROWS: Row[] = [
   ["Варианты", (p) => num(p.variants ?? 1), (p) => p.variants ?? 1, "high"],
   ["Слов в названии", (p) => num(p.title_words)],
   ["Склад FBO/FBS", (p) => p.stock_type ?? "—"],
-  ["В наличии", (p) => (p.available == null ? "—" : p.available ? formatMessage("{0} шт.", num(p.available)) : "Нет"), (p) => p.available, "high"],
+  ["В наличии", (p) => (p.available == null ? "—" : p.available ? formatMessage("{0} шт.", num(p.available)) : translate("Нет в наличии")), (p) => p.available, "high"],
 ];
 function better(a: number | null, b: number | null, dir: "high" | "low") {
   if (a == null || b == null || a === b) return [false, false];
@@ -225,7 +225,7 @@ export default function ComparePage() {
               <NumberValue size="md">{data.score.wins} {translate(" из ")}{data.score.total}</NumberValue>
             </div>
             <div className="cp-badges">
-              {data.score.points.map((p) => <Badge key={p.name} tone={p.mine === null ? "neutral" : p.mine ? "success" : "danger"}>{p.name}</Badge>)}
+              {data.score.points.map((p) => <Badge key={p.name} tone={p.mine === null ? "neutral" : p.mine ? "success" : "danger"}>{translate(p.name)}</Badge>)}
             </div>
           </Card>
 
@@ -238,7 +238,7 @@ export default function ComparePage() {
                     const [a, b] = value && dir ? better(value(data.mine), value(data.rival), dir) : [false, false];
                     return (
                       <tr key={name}>
-                        <th scope="row">{name}</th>
+                        <th scope="row">{translate(name)}</th>
                         <td className={a ? "cp-win" : ""}>{show(data.mine)}</td>
                         <td className={b ? "cp-win" : ""}>{show(data.rival)}</td>
                       </tr>
@@ -265,7 +265,7 @@ export default function ComparePage() {
                       content={({ active, payload, label }) => active && payload?.length ? (
                         <ChartTooltip>
                           <strong>{label}</strong>
-                          {payload.map((e) => <span key={String(e.dataKey)}>{e.name} <b>{num(e.value as number)}{metric === "price" ? " сум" : ""}</b></span>)}
+                          {payload.map((e) => <span key={String(e.dataKey)}>{e.name} <b>{num(e.value as number)}{metric === "price" ? translate(" сум") : ""}</b></span>)}
                         </ChartTooltip>
                       ) : null}
                     />
@@ -284,7 +284,7 @@ export default function ComparePage() {
               <Heading level={2} className="cp-title">{translate("Рекомендации")}</Heading>
               {data.tips.length ? (
                 <ul className="cp-tips">
-                  {data.tips.map((t) => <li key={t.code}><Badge tone={t.tone}>{TONE[t.tone]}</Badge><span>{t.text}</span></li>)}
+                  {data.tips.map((t) => <li key={t.code}><Badge tone={t.tone}>{translate(TONE[t.tone])}</Badge><span>{diagnosticText(t.text)}</span></li>)}
                 </ul>
               ) : <p className="cp-muted">{translate("Замечаний нет")}</p>}
             </Card>

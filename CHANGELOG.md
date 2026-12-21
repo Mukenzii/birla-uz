@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1 — 2026-12-21
+
+- Product comparison now localizes metric labels and the out-of-stock state while preserving marketplace product names.
+- Score badges, chart currency and recommendations follow the selected language.
+
 ## 0.14.0 — 2026-12-21
 
 - Platform admins can change the current plan, extend coverage by days or calendar months, cancel current and scheduled coverage with confirmation, and assign a new plan to an inactive seller.
