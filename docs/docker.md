@@ -32,39 +32,8 @@ The private Mac profile uses the existing seller database. It is intended only f
 
 ## Linux server with HTTPS
 
-1. Point a domain at the server and allow inbound TCP 80 and 443. Keep 8877 and 8878 private. Use a separate production host or at least a separate Compose project from previews.
-2. Create a private configuration file once. Leave an existing file intact.
-
-```sh
-umask 077
-test -e .env.production || cp deploy.env.example .env.production
-chmod 600 .env.production
-```
-
-3. Edit `.env.production`. Set the hostname without a scheme, the platform admin login allowlist, Telegram token, sales username and encryption key. Keep credentials off Git and never paste the expanded Compose configuration into logs. For a migrated database reuse the exact original Fernet key, including when it was stored as data/local.key. For an empty installation generate a new key once and save it securely.
-
-```sh
-docker compose --env-file /dev/null -f compose.yaml build app
-docker compose --env-file /dev/null -f compose.yaml run --rm --no-deps app python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
-```
-
-4. Define this shell helper in the project directory. The production overlay removes the development port binding, enables subscription enforcement and publishes only Caddy. Caddy terminates HTTPS and keeps certificate state in named volumes. Keep the app isolated from untrusted containers because it trusts the proxy's forwarded scheme.
-
-```sh
-birla_production() {
-  docker compose --env-file .env.production -p birla-production \
-    -f compose.yaml -f compose.production.yaml "$@"
-}
-birla_production config --quiet
-birla_production up -d --build --wait
-birla_production ps
-```
-
-5. Verify `https://YOUR-DOMAIN/api/health` and the sign-in screen. A new server initially has an empty database. If moving an existing installation, restore its consistent backup and matching secrets before accepting traffic. Never point two instances at a live SQLite file.
-6. Stop the previous Telegram poller before setting `BIRLA_TELEGRAM=1` for login. Stop old workers before setting `BIRLA_SCHEDULER=1` for synchronization, review automation and scheduled backups. Enable `BIRLA_TELEGRAM_REPORTS=1` and `BIRLA_COLLECTOR=1` only when required. Apply changed values with `birla_production up -d --wait`. The default settings keep external jobs disabled during migration.
+Use the [server deployment README](../README.deploy.md) for both fresh installs and migrations. It covers the production overlay, domain setup, secrets, SQLite transfer and Telegram handoff. Restore the existing database before starting the website.
 
 ## Persistence and upgrades
 
-- The app runs as UID 10001 with a read-only root filesystem. Named volumes hold SQLite, media and local keys at `/var/lib/birla` and backups at `/var/backups/birla`. Use local disk. Keep encrypted off-host backups of data and retain production secrets separately. The database backup excludes environment variables.
-- Before an upgrade, run `birla_production exec -T app python -m backend.backup`. Copy the reported archive out with `birla_production cp app:/var/backups/birla/ARCHIVE.tar.gz /private/backup-directory/` to a private directory outside the checkout. See the [backup guide](../README.md#backups) for restore requirements.
-- After updating the checkout, use `birla_production up -d --build --wait` and verify health. Normal `down` keeps volumes. Do not use `down -v` or delete the VM holding the volumes if the data is needed.
+See [backups and upgrades](../README.deploy.md#backups-and-upgrades) and [recovery and troubleshooting](../README.deploy.md#recovery-and-troubleshooting). Keep the production volumes and matching secrets together across releases.

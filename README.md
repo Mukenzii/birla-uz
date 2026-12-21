@@ -13,7 +13,8 @@ Analytics and automation for marketplace sellers, built first for **Uzum** selle
 ## Contents
 
 - [Quick start](#quick-start)
-- [Docker and HTTPS deployment](docs/docker.md)
+- [Deploy Birla on a Linux server](README.deploy.md)
+- [Local Docker services](docs/docker.md)
 - [How it runs](#how-it-runs)
 - [Repository map](#repository-map)
 - [Product areas](#product-areas)
@@ -28,9 +29,11 @@ Analytics and automation for marketplace sellers, built first for **Uzum** selle
 
 ## Quick start
 
+**Server deployment** — [Follow the production README](README.deploy.md) for a fresh server or a migration from the live Mac, including HTTPS, Telegram, backups and recovery.
+
 **Live local Docker service** — On the configured Mac, check `./docker-live.sh ps` and open [the app](http://127.0.0.1:5178/). This uses real accounts, private storage and one Telegram poller. Local access stays unrestricted. See [live setup and recovery](docs/docker.md#live-local-service).
 
-**Docker preview** — Run `./docker-local.sh` and open [Birla on port 8878](http://127.0.0.1:8878/overview?demo=1). It uses its own database with Telegram, scheduled tasks and collection disabled. See [Docker and HTTPS deployment](docs/docker.md) for the Linux server configuration.
+**Docker preview** — Run `./docker-local.sh` and open [Birla on port 8878](http://127.0.0.1:8878/overview?demo=1). It uses its own database with Telegram, scheduled tasks and collection disabled. See [local Docker setup](docs/docker.md) for preview commands.
 
 ### Native installation
 
