@@ -1,7 +1,9 @@
+import { BillingAdmin } from "./billing-admin";
+import { t as translate } from "./i18n";
 import { serverMessage as diagnosticText } from "./i18n";
 import { dateFormatter } from "./locale";
 import { Skeleton } from "./ui/skeleton";
-import { t as translate } from "./i18n";
+import { AuthScreen } from "./session";
 import {
   useCallback,
   useEffect,
@@ -10,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Wallet,
   Activity,
   LayoutDashboard,
   Users,
@@ -28,7 +31,6 @@ import {
   Heading,
   Text,
   Badge,
-  Field,
   Input,
 } from "./ui/primitives";
 import { MetricCard } from "./ui/metric-card";
@@ -47,10 +49,12 @@ import { getLocale } from "./locale";
 import { LanguageSelect } from "./header-actions";
 import "./admin.css";
 
-type Section = "overview" | "clients" | "jobs" | "journal";
+type Section = "users" | "subscriptions" | "overview" | "clients" | "jobs" | "journal";
 const sections = [
   { id: "overview", label: "Обзор платформы", icon: LayoutDashboard },
   { id: "clients", label: "Клиенты", icon: Users },
+  { id: "users", label: "Пользователи", icon: Users },
+  { id: "subscriptions", label: "Подписки", icon: Wallet },
   { id: "jobs", label: "Загрузки", icon: RefreshCw },
   { id: "journal", label: "Журнал действий", icon: Clock },
 ] as const;
@@ -327,6 +331,8 @@ export default function AdminApp() {
     </Button>
   );
 
+  if (!preview && access === 401) return <AuthScreen serverError="" onDone={refresh} />;
+
   return (
     <div
       className="finance-app admin-app"
@@ -413,6 +419,8 @@ export default function AdminApp() {
                       ? "Что происходит с платформой и где нужна ваша помощь"
                       : route.section === "clients"
                         ? "Рабочие пространства и состояние их подключений"
+                        : route.section === "users" ? "Аккаунты, магазины и приглашения"
+                        : route.section === "subscriptions" ? "Заявки, оплаты и реферальные скидки"
                         : route.section === "jobs"
                           ? "Последние 100 загрузок данных из Uzum"
                           : "Последние 100 событий платформы",
@@ -439,19 +447,15 @@ export default function AdminApp() {
           {error && (
             <Card>
               <Text role="alert">{diagnosticText(error)}</Text>
-              {access === 401 ? (
-                <AdminLogin onLogin={refresh} />
-              ) : (
-                <div className="admin-inline">
-                  <Button variant="outline" onClick={refresh}>
-                    {t("Повторить")}
-                  </Button>
-                  {access === 403 && (
-                    <a href="/settings">{t("Проверить аккаунт")}</a>
-                  )}
-                  <a href="/admin?demo=1">{t("Посмотреть демо")}</a>
-                </div>
-              )}
+              <div className="admin-inline">
+                <Button variant="outline" onClick={refresh}>
+                  {t("Повторить")}
+                </Button>
+                {access === 403 && (
+                  <a href="/settings">{t("Проверить аккаунт")}</a>
+                )}
+                <a href="/admin?demo=1">{t("Посмотреть демо")}</a>
+              </div>
             </Card>
           )}
           {notice && (
@@ -750,6 +754,9 @@ export default function AdminApp() {
                   </div>
                 </div>
               </Card>
+            ) : route.section === "users" || route.section === "subscriptions" ? (
+              preview ? <Card><Text>{t("Только для администраторов")}</Text></Card> :
+              <BillingAdmin key={route.section} section={route.section} revision={data.generated_at} openClient={openClient} />
             ) : route.section === "jobs" ? (
               <Card className="admin-section">
                 <div className="admin-table-wrap">
@@ -839,51 +846,5 @@ export default function AdminApp() {
         </footer>
       </main>
     </div>
-  );
-}
-function AdminLogin({ onLogin }: { onLogin: () => Promise<void> }) {
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  return (
-    <form
-      className="admin-login"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const form = new FormData(e.currentTarget);
-        setBusy(true);
-        setError("");
-        try {
-          await api("/api/auth/login", {
-            method: "POST",
-            body: { email: form.get("email"), password: form.get("password") },
-          });
-          await onLogin();
-        } catch (e) {
-          setError((e as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <Field
-        label="Email"
-        name="email"
-        type="email"
-        autoComplete="username"
-        required
-      />
-      <Field
-        label={translate("Пароль")}
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-      />
-      {error && <Text role="alert">{diagnosticText(error)}</Text>}
-      <Button type="submit" variant="primary" loading={busy}>
-        {t("Войти в админку")}
-      </Button>
-      <a href="/admin?demo=1">{t("Посмотреть демо")}</a>
-    </form>
   );
 }

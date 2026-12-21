@@ -1,0 +1,62 @@
+.billing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.billing-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-12);
+  align-items: end;
+}
+.billing-stack .ui-segments {
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.billing-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-16);
+  overflow-wrap: anywhere;
+}
+.billing-facts > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+@media (max-width: 640px) {
+  .billing-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .billing-stack .ui-button {
+    white-space: normal;
+  }
+}
+.billing-plans {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.billing-options {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: var(--space-24);
+  align-items: center;
+}
+.billing-benefit {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+}
+.billing-benefit svg {
+  color: var(--brand);
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+@media (max-width: 640px) {
+  .billing-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

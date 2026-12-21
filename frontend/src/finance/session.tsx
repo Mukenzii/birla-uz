@@ -60,7 +60,7 @@ export function SessionRoot({
   const [connections, setConnections] = useState<Connection[]>([]);
 
   const load = useCallback(async () => {
-    if (new URLSearchParams(location.search).has("invite")) sessionStorage.removeItem(DEMO_KEY);
+    if (["invite", "ref"].some(key => new URLSearchParams(location.search).has(key))) sessionStorage.removeItem(DEMO_KEY);
     if (sessionStorage.getItem(DEMO_KEY) === "demo") {
       applyFinance("demo");
       applyBuyouts();
@@ -141,14 +141,16 @@ export function SessionRoot({
 }
 
 /* The demo-mode button is hidden until the demo is ready. */
-function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () => void }) {
+export function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () => void }) {
   const [login, setLogin] = useState<{ nonce: string; bot_url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const done = useRef(onDone);
   done.current = onDone;
 
-  const invitation = new URLSearchParams(location.search).get("invite");
+  const params = new URLSearchParams(location.search);
+  const invitation = location.pathname.startsWith("/admin") ? null : params.get("invite");
+  const referral = invitation || location.pathname.startsWith("/admin") ? null : params.get("ref");
   const autoStarted = useRef(false);
 
   function openTelegram(botUrl: string) {
@@ -164,7 +166,7 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
     setBusy(true);
     setError("");
     try {
-      const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: { invite: invitation } });
+      const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: { invite: invitation, referral } });
       setLogin(r);
       openTelegram(r.bot_url);
     } catch (err) {
@@ -194,6 +196,7 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
         if (stopped) return;
         if (r.status === "ok") {
           if (r.invited) history.replaceState(null, "", "/team");
+          else if (referral) history.replaceState(null, "", "/subscriptions");
           return done.current();
         }
         if (r.status === "waiting") return void setTimeout(tick, 2000);
@@ -217,6 +220,7 @@ function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () =
       <Card className="auth-card">
         <img className="auth-logo" src="/brand/birla-black.svg" alt="Birla" width="365" height="144" />
         <Heading level={1}>{translate("Вход")}</Heading>
+        {referral && <p>{translate("Вы перешли по реферальной ссылке. Она действует при создании нового аккаунта.")}</p>}
         {login ? (
           <>
             <p className="auth-wait" role="status">

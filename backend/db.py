@@ -53,6 +53,34 @@ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,
 CREATE TABLE IF NOT EXISTS tenants(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS members(tenant_id TEXT REFERENCES tenants(id),user_id TEXT REFERENCES users(id),role TEXT NOT NULL,PRIMARY KEY(tenant_id,user_id));
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user_id TEXT REFERENCES users(id),tenant_id TEXT REFERENCES tenants(id),expires REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS referral_codes(
+ user_id TEXT PRIMARY KEY REFERENCES users(id),code TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS referrals(
+ user_id TEXT PRIMARY KEY REFERENCES users(id),referrer_id TEXT NOT NULL REFERENCES users(id),
+ registered_at TEXT NOT NULL,CHECK(user_id<>referrer_id));
+CREATE INDEX IF NOT EXISTS referred_by ON referrals(referrer_id);
+CREATE TABLE IF NOT EXISTS subscription_trials(
+ user_id TEXT PRIMARY KEY REFERENCES users(id),started_at REAL NOT NULL,valid_until REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS subscription_orders(
+ id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),tenant_id TEXT NOT NULL REFERENCES tenants(id),
+ referrer_id TEXT REFERENCES users(id),plan TEXT NOT NULL,extra INTEGER NOT NULL DEFAULT 0,
+ currency TEXT NOT NULL DEFAULT 'UZS',list_price INTEGER NOT NULL,discount INTEGER NOT NULL,
+ amount INTEGER NOT NULL CHECK(amount>0 AND amount=list_price-discount),
+ state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','paid','cancelled')),
+ created_at REAL NOT NULL,paid_at REAL,valid_from REAL,valid_until REAL,
+ payment_ref TEXT UNIQUE,reviewed_by TEXT REFERENCES users(id));
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_subscription ON subscription_orders(user_id) WHERE state='pending';
+CREATE INDEX IF NOT EXISTS orders_by_user ON subscription_orders(user_id,state,valid_until);
+CREATE INDEX IF NOT EXISTS orders_by_referrer ON subscription_orders(referrer_id,state);
+CREATE TABLE IF NOT EXISTS referral_rewards(
+ buyer_id TEXT PRIMARY KEY REFERENCES users(id),owner_id TEXT NOT NULL REFERENCES users(id),
+ earned_order TEXT NOT NULL UNIQUE REFERENCES subscription_orders(id),
+ redeemed_order TEXT UNIQUE REFERENCES subscription_orders(id),CHECK(buyer_id<>owner_id));
+CREATE INDEX IF NOT EXISTS rewards_by_owner ON referral_rewards(owner_id,redeemed_order);
+CREATE TABLE IF NOT EXISTS subscription_notices(
+ order_id TEXT NOT NULL REFERENCES subscription_orders(id),chat_id INTEGER NOT NULL,
+ sent INTEGER NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,next_try REAL NOT NULL DEFAULT 0,
+ PRIMARY KEY(order_id,chat_id));
 CREATE TABLE IF NOT EXISTS uzum_news(
  id TEXT PRIMARY KEY, tenant_id TEXT REFERENCES tenants(id) ON DELETE CASCADE,
  topic TEXT NOT NULL, source TEXT NOT NULL, content TEXT NOT NULL,
@@ -146,6 +174,8 @@ CREATE TABLE IF NOT EXISTS pub_product_obs(product_id TEXT NOT NULL,observed_at 
                      tg_user_id INTEGER,user_id TEXT,state TEXT NOT NULL DEFAULT 'new',expires REAL NOT NULL,ip TEXT)""")
         if "invite_token" not in {r[1] for r in c.execute("PRAGMA table_info(login_requests)")}:
             c.execute("ALTER TABLE login_requests ADD COLUMN invite_token TEXT")
+        if "referrer_id" not in {r[1] for r in c.execute("PRAGMA table_info(login_requests)")}:
+            c.execute("ALTER TABLE login_requests ADD COLUMN referrer_id TEXT REFERENCES users(id)")
         # Telegram sign-in: users are found by phone; sessions get an id, time and device for the session list.
         if "phone" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
             c.execute("ALTER TABLE users ADD COLUMN phone TEXT")

@@ -2,7 +2,7 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.11.2.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.12.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
@@ -75,6 +75,7 @@ Frontend hot reload during development: `cd frontend && npm run dev`, which serv
 | Backups | `backup.worker` | daily at or after 04:00 Tashkent | `BIRLA_SCHEDULER`, `BIRLA_BACKUP` |
 | Public Uzum collector | `collector.worker` | idle until started in the UI | `BIRLA_COLLECTOR` |
 | Telegram bot (long polling) | `telegram_bot.poller` | continuous | `BIRLA_TELEGRAM` |
+| Referral payment alerts | `subscriptions.notice_worker` | After confirmation and retry every 45 s with backoff | `BIRLA_TELEGRAM` |
 | Scheduled Telegram reports | `telegram_reports.reporter` | 30 s tick, Asia/Tashkent time | `BIRLA_TELEGRAM_REPORTS` |
 | Uzum News monitor | `news_monitor.worker` | off: `uzumNews` feature is disabled | `BIRLA_NEWS` |
 
@@ -125,6 +126,7 @@ Backend modules by area:
 
 | Area | Modules |
 | --- | --- |
+| Subscriptions and referrals | `subscriptions.py`, `/subscriptions`, `/admin/users`, `/admin/subscriptions` ([setup and limits](docs/admin.md)) |
 | Accounts, workspaces, roles | `birla_account.py`, `security.py`, `telegram_auth.py` (sign-in through the bot), `admin_api.py` (platform owners only) |
 | Own Uzum store | `uzum.py` (Seller API sync), `birla_api.py`, `birla_catalog.py`, `birla_ops.py` (returns, warehouse, FBS/DBS, losses), `birla_tools.py`, `skus.py`, `analytics.py` |
 | WB and Ozon | `birla_marketplaces.py`, `marketplace_data.py`, `marketplace_report.py` (currencies kept apart, settlements never shown as orders) |
@@ -153,6 +155,7 @@ Current flags: `forecast`, `marketResearch`, `businessPlanner` and `team` are on
 
 ## Telegram
 
+- **Subscriptions and referrals.** Sellers can compare monthly plans and open an editable purchase message to the configured Telegram sales account. Use `/referral` to get a personal link and `/admin` for the owner panel. Confirm actual payments manually. A new customer’s first payment earns the referrer 10% off one future payment. [Setup and limits](docs/admin.md).
 - **Sign-in and linking:** the site has one "Войти через Telegram" button and every step happens in the bot (`telegram_auth.py`). Each linked chat keeps its own language, quiet hours and per-kind switches ([docs/notification-settings.md](docs/notification-settings.md)).
 - **Alerts** (`telegram_bot.py`): new orders, buyouts/cancellations/returns, FBS/DBS orders to accept, logistics dearer than at order time, review receipts, low and out-of-stock, back in stock, paid storage, changed dimensions, blocked products, lost or defective units, market hits and rivals running out, and sync problems.
 - **Sync problems:** "Uzum sync failed" is sent only after a connection has kept failing for `BIRLA_SYNC_ALERT_MINUTES` (120), once per outage. Brief network drops and restarts stay silent, and recovery is never announced (0.10.5, 0.10.6).
@@ -219,7 +222,8 @@ Settings come from environment variables and the local `.env` file. Existing env
 | `BIRLA_COLLECT_INTERVAL` | `2` | Seconds between collector requests |
 | `BIRLA_SHOP_REVISIT_HOURS` / `BIRLA_PRODUCT_REVISIT_HOURS` | `24` / `72` | Revisit intervals |
 | `BIRLA_SHOP_SHARE` | `3` | Shop pages fetched per product page |
-| `BIRLA_PLATFORM_ADMINS` | empty | Emails allowed to start/pause the collector and use platform admin; empty means any owner in development and nobody in production |
+| `BIRLA_PLATFORM_ADMINS` | unset | Admin email allowlist. When unset admin routes check the local `platform-admins.json` file. Explicitly empty denies access. Collector permissions are documented separately below. |
+| `BIRLA_SALES_TELEGRAM` | empty | Public Telegram username for seller subscription enquiries. Buying from the UI is disabled if missing. |
 | `BIRLA_NEWS` | `1` | Uzum News monitor; has no effect while the `uzumNews` feature is off |
 | `BIRLA_BACKUP` | `1` | Daily backup worker (also needs `BIRLA_SCHEDULER`) |
 | `BIRLA_BACKUP_DIR` | `./backups` | Where archives are written |
@@ -275,7 +279,7 @@ This is a runnable product in active development, not a finished public SaaS.
 - Uzum card creation prepares drafts and submits only on an explicit action. WB/Ozon listing adapters need marketplace credentials, and real publication depends on account permissions and moderation ([marketplace scope](docs/marketplace-products.md)).
 - Review replies need a connected Uzum Seller account with review permissions and use internal seller-cabinet endpoints, which Uzum may change.
 - SEO checks phrase presence, not search rank or volume. Seasonality and storage pricing show missing-data limits explicitly.
-- Not built yet: subscriptions and payments, email delivery and verification, password reset, MFA, tenant deletion, a production recovery console.
+- Not built yet: integrated checkout, recurring payments, plan access enforcement, email delivery and verification, password reset, MFA, tenant deletion, a production recovery console.
 - SQLite and in-process single-worker scheduling suit local and small deployments. A public launch needs durable job scheduling, production migrations and backups, monitored HTTPS hosting and a security review.
 
 ## Data meaning

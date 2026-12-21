@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 — 2026-12-21
+
+- Added a trilingual Subscriptions page with monthly Standard and Business plans, extra stores, live totals and a Telegram purchase draft. A seller sends the message and an admin verifies payment separately. No recurring charge or plan lockout.
+- Added personal referral links in the seller interface and bot. The referrer earns one 10% discount per new customer's first verified payment. The discount applies to a single future purchase.
+- Added Telegram sign-in for the owner panel, a searchable user directory, payment review, audit events and private referral receipts with retries. Access requires an explicit admin allowlist.
+- Checked payment, notification and draft flows with isolated test data. No live payment or test message was sent.
+
 ## 0.11.2 — 2026-12-18
 
 - Replies to older reviews are now spaced out: Birla waits a random 5–10 seconds before each one, so a batch of 20 takes about 2.5 minutes instead of going out at once. Replies to new reviews are unchanged.

@@ -27,6 +27,7 @@ export type Page =
   | "compare"
   | "stores"
   | "team"
+  | "subscriptions"
   | "settings"
   | "help"
   | "ui-kit";
@@ -60,6 +61,7 @@ const ALL_ROUTES: Route[] = [
   { page: "compare", path: "/compare", title: "Сравнение товаров", nav: true },
   { page: "stores", path: "/stores", title: "Магазины", nav: true, section: "Аккаунт" },
   { page: "team", path: "/team", title: "Команда", nav: true },
+  { page: "subscriptions", path: "/subscriptions", title: "Подписки", nav: true, section: "Аккаунт" },
   { page: "settings", path: "/settings", title: "Настройки", nav: true },
   { page: "help", path: "/help", title: "Помощь", nav: true },
   { page: "ui-kit", path: "/ui-kit", title: "UI-кит", nav: false },
@@ -82,7 +84,6 @@ export const navPage = (page: Page): Page => SALES_PAGES.includes(page) ? "buyou
   : SETTINGS_PAGES.includes(page) ? "settings" : page === "product-create" ? "products" : page;
 export const ROUTES: Route[] = ALL_ROUTES.map(route => ({ ...route,
   nav: route.nav && isPageEnabled(route.page) && navPage(route.page) === route.page,
-  section: route.page === "settings" ? "Аккаунт" : route.section,
 }));
 
 export const pathFor = (page: Page) => ROUTES.find((r) => r.page === page)!.path;

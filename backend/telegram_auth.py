@@ -87,6 +87,7 @@ def chat_for_user(c, user_id):
 
 # ------------------------------------------------------------------ browser API
 class Start(BaseModel):
+    referral: str | None = Field(default=None, max_length=64)
     invite: str | None = Field(default=None, max_length=200)
 
 
@@ -108,9 +109,14 @@ def start(a: Start, request: Request, response: Response):
         if invite_hash and not c.execute("SELECT 1 FROM invites WHERE token=? AND telegram_phone IS NOT NULL AND used=0 AND expires>?",
                                          (invite_hash, time.time())).fetchone():
             raise HTTPException(403, "Приглашение недействительно или срок действия истёк. Попросите новую ссылку.")
+        referrer = None
+        if a.referral and not invite_hash:
+            referrer = c.execute("SELECT user_id FROM referral_codes WHERE code=?", (a.referral,)).fetchone()
+            if not referrer:
+                raise HTTPException(400, "Реферальная ссылка недействительна.")
         c.execute("DELETE FROM login_requests WHERE expires<?", (time.time(),))
-        c.execute("INSERT INTO login_requests(nonce,browser,agent,expires,ip,invite_token) VALUES(?,?,?,?,?,?)",
-                  (nonce, digest(secret), agent_of(request), time.time() + REQUEST_TTL, request.client.host, invite_hash))
+        c.execute("INSERT INTO login_requests(nonce,browser,agent,expires,ip,invite_token,referrer_id) VALUES(?,?,?,?,?,?,?)",
+                  (nonce, digest(secret), agent_of(request), time.time() + REQUEST_TTL, request.client.host, invite_hash, referrer[0] if referrer else None))
     response.set_cookie(COOKIE, secret, httponly=True, samesite="lax", max_age=REQUEST_TTL, path="/api/auth/telegram",
                         secure=request.url.scheme == "https")
     return {"nonce": nonce, "bot_url": f"https://t.me/{name}?start={LOGIN_PREFIX}{nonce}", "expires_in": REQUEST_TTL}
@@ -265,6 +271,11 @@ def bot_text(chat, sender, text):
             c.execute("INSERT INTO members VALUES(?,?,'owner')", (tenant, user))
             c.execute("INSERT OR IGNORE INTO telegram_links(tenant_id,user_id,chat_id,chat_name,linked_at) VALUES(?,?,?,?,?)",
                       (tenant, user, chat["id"], acc["name"], stamp()))
+            now = time.time()
+            c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (user, now, now+5*86400))
+            if req["referrer_id"] and req["tg_user_id"] == sender.get("id"):
+                c.execute("INSERT INTO referrals(user_id,referrer_id,registered_at) VALUES(?,?,?)",
+                          (user, req["referrer_id"], stamp()))
         c.execute("UPDATE login_requests SET state='approved',user_id=? WHERE nonce=?", (user, req["nonce"]))
     bot.send(chat["id"], f"✅ Аккаунт <b>{bot.esc(company)}</b> создан. Вернитесь в браузер — вход выполнится сам.", keyboard=True)
     return True

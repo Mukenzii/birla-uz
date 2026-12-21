@@ -15,16 +15,25 @@ Set `BIRLA_PLATFORM_ADMINS` to a comma-separated email list. If the variable is 
 
 The account must already be registered. This configuration does not create users or change passwords. For production, provision the allowlist on the target server explicitly.
 
-## First version
+## Operations
 
 Overview counts all users/workspaces/stores/connections. Recent client list is limited to 200 workspaces, with search, issue filtering and 10-row pagination within that list. UI discloses the cap. Cards show current connection errors, cooldowns and active sync count. Client details include members, shops and connection health. No API keys, password hashes or session tokens are selected by admin endpoints.
 
 Retry is available only for failed/waiting connections after the Uzum cooldown expires; running and disabled connections cannot be retried. It calls the existing connector, which serializes jobs per connection. The request records the actor and target connection in the existing audit log. Refresh is manual and displays the snapshot time; a successful request is not reported as a successful import.
 
-This first version does not add billing, impersonation, user deletion, employee roles, public collector monitoring or automated alerting. The activity view reflects recorded events, not a complete historical record of all user activity.
+The activity view shows recorded events. Impersonation, user deletion and separate staff permissions are unavailable.
+
+## Subscriptions and referrals
+
+- Sign in with the allowlisted account through Telegram. The private bot command `/admin` links to `/admin/subscriptions`. An ordinary team owner cannot approve payments. The searchable directory at `/admin/users` covers all registered accounts, 20 per page, with contact details, Telegram verification, current sessions, workspace memberships, referral conversions and payment counts. Open a workspace for its shops and connection health.
+- Configure `BIRLA_PUBLIC_URL` for links and allow its exact origin in `BIRLA_ORIGIN`. A LAN address limits invitations to that network. Set `BIRLA_SALES_TELEGRAM` to the public sales username. This setting controls the destination of customer drafts only and grants no permissions. Restart the service after environment changes.
+- A seller creates a personal link in Settings, Subscriptions or with `/referral`. Only a new registration via that link creates attribution. Team invites and existing accounts do not qualify. A first confirmed payment gives the referrer one 10% discount on the next newly requested month, including extras. Multiple rewards queue separately. Cancelling preserves the reward. An existing pending quote stays fixed until cancelled or reviewed.
+- Monthly UZS prices follow the [Sellerman tariff cards](https://sellerman.io/start) checked 2026-12-21. Standard includes three stores at 250,000 and Business five at 450,000. Additional stores cost 50,000 each. Both show the same Birla features. New self-registered accounts have a five-day trial for one Uzum store. Trial dates, terms and purchases are recorded without enforcing a paywall or changing existing store access.
+- `/subscriptions` creates one pending request and opens a localized Telegram draft with the stored total and order number. The buyer sends it. Reopen the draft or cancel on the same page. There is no payment gateway or automatic debit. Never rely on a chat message as proof. Match the order number and amount against independently received funds, then enter the amount and unique payment reference in the admin panel. Admins cannot approve their own orders. Paid terms start after any remaining trial or paid term, for one calendar month in Tashkent.
+- Each confirmed referred payment queues a private receipt for verified allowlisted admin accounts. Delivery is attempted immediately and retried with backoff. Renewals trigger a receipt without a second reward. Scheduled reports are independent.
 
 ## Checks
 
-`python -m pytest tests/test_admin.py -q`
+`python -m pytest tests/test_admin.py tests/test_subscriptions.py -q`
 
 `cd frontend && npm run build && node src/finance/ui/audit.mjs`

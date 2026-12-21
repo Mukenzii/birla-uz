@@ -104,6 +104,7 @@ import ProductCreatePage from "./product-create";
 import StoresPage from "./stores";
 import MarketplacesPage from "./marketplaces";
 import TeamPage from "./team";
+import { Subscriptions } from "./subscriptions";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
 import AdvancedCalculatorPage from "./calculator";
@@ -149,6 +150,7 @@ const NAV_ICONS: Record<Page, typeof Wallet> = {
   compare: Compare,
   stores: Store,
   team: Users,
+  subscriptions: Tag,
   settings: Settings,
   help: CircleHelp,
   "ui-kit": Blocks,
@@ -464,7 +466,7 @@ function App() {
           <div className="account">
             <LanguageSelect />
             <Notifications />
-            {page !== "marketplaces" && !needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
+            {page !== "marketplaces" && page !== "subscriptions" && !needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
         <React.Suspense fallback={<PageSkeleton page={page} />}>
@@ -528,6 +530,8 @@ function App() {
           <StoresPage />
         ) : page === "team" ? (
           <TeamPage />
+        ) : page === "subscriptions" ? (
+          <Subscriptions demo={session.mode === "demo"} />
         ) : page === "settings" ? (
           <SettingsPage />
         ) : page === "help" ? (

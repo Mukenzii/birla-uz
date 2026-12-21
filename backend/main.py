@@ -51,7 +51,9 @@ async def lifespan(app):
             from . import backup
             threading.Thread(target=backup.worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_COLLECTOR","1")!="0":threading.Thread(target=collector.worker,args=(stop,),daemon=True).start()
-    if os.getenv("BIRLA_TELEGRAM","1")!="0":threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
+    if os.getenv("BIRLA_TELEGRAM","1")!="0":
+        threading.Thread(target=telegram_bot.poller,args=(stop,),daemon=True).start()
+        threading.Thread(target=subscriptions.notice_worker,args=(stop,),daemon=True).start()
     if os.getenv("BIRLA_TELEGRAM","1")!="0" and os.getenv("BIRLA_TELEGRAM_REPORTS","1")!="0":
         from . import telegram_reports
         threading.Thread(target=telegram_reports.reporter,args=(stop,),daemon=True).start()
@@ -91,7 +93,8 @@ from . import telegram_auth
 app.include_router(telegram_auth.router)
 from . import uzum_news, news_monitor
 app.include_router(uzum_news.router)
-from . import admin_api
+from . import admin_api, subscriptions
+app.include_router(subscriptions.router)
 app.include_router(admin_api.router)
 from . import birla_forecast
 app.include_router(birla_forecast.router)

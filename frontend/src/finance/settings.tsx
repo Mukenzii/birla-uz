@@ -1,3 +1,4 @@
+import { Subscriptions } from "./subscriptions";
 import { Skeleton } from "./ui/skeleton";
 import { getLocale } from "./locale";
 import { FEATURES } from "./features";
@@ -126,6 +127,7 @@ export default function SettingsPage() {
       {account && !demo && (
         <>
           <ProfileForm account={account} onSaved={load} />
+          <Subscriptions referralsOnly />
           <WorkspaceForm account={account} onSaved={load} />
           <TelegramSection />
           <Section title={translate("Безопасность и сеансы")}><SessionsList onLogout={() => session.logout()} /></Section>

@@ -703,6 +703,9 @@ def _handle(update):
             break
     command, _, arg = text.partition(" ")
     command = command.split("@")[0].lower()
+    if command in ("/admin", "/referral"):
+        from .subscriptions import bot_command
+        return bot_command(message, command)
     if command == "/start" and arg.strip().startswith(telegram_auth.LOGIN_PREFIX):
         return telegram_auth.bot_start(chat, message.get("from") or {}, arg.strip()[len(telegram_auth.LOGIN_PREFIX):][:64])
     if command == "/start" and arg.strip():
@@ -745,6 +748,7 @@ def poller(stop):
                 {"command": "stock", "description": "Заканчивающиеся товары"},
                 {"command": "plan", "description": "План на день"},
                 {"command": "week", "description": "Итоги недели"},
+                {"command": "referral", "description": "Моя реферальная ссылка"},
                 {"command": "settings", "description": "Какие уведомления присылать"},
                 {"command": "stop", "description": "Отключить уведомления"},
                 {"command": "help", "description": "Помощь"}])
