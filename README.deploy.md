@@ -191,7 +191,7 @@ Check for `status=ok` and the version of the selected release. From v0.18.0, ope
 3. Review enabled auto-replies before setting `BIRLA_SCHEDULER=1`. This resumes marketplace syncs, review automation and scheduled backups. Enable `BIRLA_COLLECTOR=1` to resume public market collection. The Mac previously had scheduled reports off. Set `BIRLA_TELEGRAM_REPORTS=1` only if sellers should receive them.
 4. Run `birla_prod up -d --wait` again and check health. Apply environment changes with `up` so Compose recreates the affected container.
 
-**Production access changes immediately.** New trials last 72 hours. Expired or cancelled sellers are restricted to `/subscriptions`. Existing pre-rollout workspaces without subscription history retain access. Payments require manual confirmation. See [administration and billing](docs/admin.md).
+**Production access changes immediately.** New trials last 7 days. Expired or cancelled sellers see a locked overview. Owners can also open `/subscriptions`. Existing pre-rollout workspaces without subscription history retain access. Payments require manual confirmation. See [administration and billing](docs/admin.md).
 
 ## Backups and upgrades
 

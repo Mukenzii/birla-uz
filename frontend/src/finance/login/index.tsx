@@ -1,3 +1,4 @@
+import { RisingDust } from "../rising-dust";
 import { useState, useEffect } from "react";
 import { useLoginTheme } from "../theme";
 
@@ -93,6 +94,7 @@ function Showcase() {
   if (!visible) return null;
   return (
     <aside className="login-showcase">
+      <RisingDust />
       <div className="login-poster" key={displayed}>
         <h2>{title}</h2>
         <p>{detail}</p>

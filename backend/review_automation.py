@@ -473,6 +473,11 @@ def worker(stop):
             if stop.is_set():
                 return
             try:
+                from .subscriptions import enforcement_enabled, workspace_terms
+                if enforcement_enabled():
+                    with db() as c:
+                        if not workspace_terms(c, tenant, time.time())[0]:
+                            continue
                 sync(tenant, automatic=True)
             except seller.SellerError as e:
                 fail(tenant, e)

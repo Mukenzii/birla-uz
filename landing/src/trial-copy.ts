@@ -27,7 +27,7 @@ const en = {
   solo:"Test a clearer title on one listing. Keep the price unchanged so you can measure the effect.",
   measure:"Compare views, orders and conversion in Uzum Seller against the previous week. Keep the change if conversion improves.",
   cta:"What do you keep after fees?", detail:"Connect your store to see actual sales, costs and profit by product.",
-  action:"Start a 3-day free trial", noCard:"No card required",
+  action:"Start a 7-day free trial", noCard:"No card required",
 };
 
 export const trialCopy: Record<Lang, typeof en> = {
@@ -59,7 +59,7 @@ export const trialCopy: Record<Lang, typeof en> = {
     solo:"Уточните название одного товара. Оставьте цену прежней, чтобы оценить эффект.",
     measure:"Сравните просмотры, заказы и конверсию в Uzum Seller с прошлой неделей. Если конверсия выросла, сохраните изменение.",
     cta:"Сколько остаётся после комиссий?", detail:"Подключите магазин, чтобы увидеть реальные продажи, расходы и прибыль по каждому товару.",
-    action:"Попробовать 3 дня бесплатно", noCard:"Без привязки карты",
+    action:"Попробовать 7 дней бесплатно", noCard:"Без привязки карты",
   },
   uz: {
     home:"Bosh sahifa", title:"Do‘kon tahlili", checking:"Vitrinani tekshiryapmiz va o‘xshash do‘konlarni qidiryapmiz…",
@@ -88,6 +88,6 @@ export const trialCopy: Record<Lang, typeof en> = {
     solo:"Bitta kartochka nomini aniqlashtiring. Natijani baholash uchun narxni o‘zgartirmang.",
     measure:"Uzum Seller’da ko‘rishlar, buyurtmalar va konversiyani o‘tgan hafta bilan solishtiring. Konversiya oshsa, o‘zgarishni saqlang.",
     cta:"Komissiyalardan keyin qancha qoladi?", detail:"Do‘konni ulang va har bir tovar bo‘yicha haqiqiy savdo, xarajat va foydani ko‘ring.",
-    action:"3 kun bepul sinab ko‘rish", noCard:"Karta kerak emas",
+    action:"7 kun bepul sinab ko‘rish", noCard:"Karta kerak emas",
   },
 };

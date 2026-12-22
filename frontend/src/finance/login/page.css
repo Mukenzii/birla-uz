@@ -147,7 +147,7 @@
   position: absolute;
   /* Keep the artwork's white lower edge outside the panel. */
   inset: 0 0 -44%;
-  z-index: -1;
+  z-index: -2;
   background: linear-gradient(var(--color-brand-fill), var(--color-brand-fill)),
     url("./hero-bg.png") center top / cover no-repeat;
   background-blend-mode: hue;

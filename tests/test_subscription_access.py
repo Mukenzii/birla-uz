@@ -64,6 +64,7 @@ def test_cancel_repurchase_and_confirm_without_new_session(production):
     assert confirmed.is_success, confirmed.text
     assert seller.get("/api/me").status_code == 200
     assert seller.get(ACCESS).json()["allowed"]
+    assert seller.post(BILLING, json={**ORDER, "previous_order": None}).status_code == 409
     edit(admin, email, "cancel", confirmed=True)
     assert seller.get("/api/me").status_code == 402
     assert seller.post("/api/auth/logout").is_success
@@ -78,7 +79,9 @@ def test_trial_expiry_and_local_bypass(client, monkeypatch):
         now = time.time()
         c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (uid, now - 100, now + 60))
     monkeypatch.setenv("BIRLA_ENV", "production")
-    assert client.get(ACCESS).json()["valid_until"] == now + 60
+    access = client.get(ACCESS).json()
+    assert access["can_manage"] and access["trial_days"] == 7
+    assert access["trial_until"] == access["valid_until"] == now + 60
     assert client.get("/api/me").status_code == 200
     with db() as c:
         c.execute("UPDATE subscription_trials SET valid_until=? WHERE user_id=?", (now, uid))
@@ -109,6 +112,7 @@ def test_team_and_telegram_follow_workspace_owner(production):
     assert telegram_bot.recipients(tenant, "orders")
     assert review_telegram.authorized(tenant, 123)
     edit(admin, email, "cancel", confirmed=True)
+    assert not teammate.get(ACCESS).json()["can_manage"]
     assert teammate.get("/api/report").status_code == 402
     assert teammate.post(BILLING, json=ORDER).status_code == 403
     assert not telegram_bot.chat_links(123)

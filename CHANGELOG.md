@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.0 — 2026-12-22
+
+- Grant seven free days on new Telegram signups and fresh admin trials. Keep existing end dates and the independent three-store analysis allowance. Update Russian, Uzbek and English copy.
+- Show remaining trial days, a reminder in the last three days, and an expiry overview with plan benefits. Only owners can renew. Retain production enforcement and automatic access checks. Pause automatic review replies while locked.
+- Refresh pending orders and reject stale purchase forms. No sales contact is bundled.
+- Add reduced-motion-aware particles on sign-in and pricing, plus the animated diamond on pricing and renewal. Use the Island surface for dark-mode renewal.
+
 ## 0.21.0 — 2026-12-22
 
 - Added side-by-side profiles of the seller and each rival on the landing report. Switch rivals for free to inspect public price distributions, discounts, fulfilment, review trends, and linked products. Previous reports can upgrade in place.

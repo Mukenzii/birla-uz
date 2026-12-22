@@ -60,7 +60,7 @@ def test_referrer_earns_only_on_first_confirmed_purchase(client, platform, monke
     buyer = signup(client,code)
     assert buyer["tenant_id"] != inviter["tenant_id"]
     info = client.get(SELLER).json()
-    assert info["available"] == 0 and info["trial_until"] == pytest.approx(time.time()+3*86400, abs=3, rel=0)
+    assert info["available"] == 0 and info["trial_until"] == pytest.approx(time.time()+7*86400, abs=3, rel=0)
     assert info["plans"]["business"] == {"price":450000,"stores":5}
     assert info["plans"]["standard"] == {"price":250000,"stores":3}
     assert info["extra"] == 50000
@@ -275,13 +275,13 @@ def test_assigned_trial_expiry_retry_and_exact_boundary(client, trial_owner, mon
     now = time.time()
     with db() as c:
         c.execute("""INSERT INTO subscription_changes(user_id,actor_id,action,changed_at,valid_from,plan,valid_until)
-                     VALUES(?,?,'assign',?,?,'trial',?)""", (uid, uid, now, now, now+3*86400))
+                     VALUES(?,?,'assign',?,?,'trial',?)""", (uid, uid, now, now, now+7*86400))
     calls = []
     def send(chat):
         calls.append(chat)
         return len(calls) > 1, {}
     monkeypatch.setattr(sub, "send_trial_expiry", send)
-    end = now+72*3600
+    end = now+7*86400
     monkeypatch.setattr(sub.time, "time", lambda: end-1)
     sub.deliver_trial_expiries()
     assert not calls and client.get("/api/me").status_code == 200

@@ -119,6 +119,14 @@ export function Subscriptions({
     window.addEventListener("pageshow", resume);
     return () => window.removeEventListener("pageshow", resume);
   }, [demo]);
+  const awaitingPayment = data?.orders.some(order => order.state === "pending");
+  useEffect(() => {
+    if (!awaitingPayment || busy) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [awaitingPayment, busy, demo]);
   async function update(action: () => Promise<unknown>) {
     setBusy(true);
     setError("");
@@ -136,7 +144,7 @@ export function Subscriptions({
     await update(async () => {
       const result = await api<{ drafts: Drafts }>(path, {
         method: "POST",
-        body: { plan, extra: Number(extra), expected_amount: amount },
+        body: { plan, extra: Number(extra), expected_amount: amount, previous_order: data?.orders[0]?.id ?? null },
       });
       const url = result.drafts[getLanguage()];
       if (url) window.location.assign(url);
@@ -264,7 +272,7 @@ export function Subscriptions({
           <Text tone="muted">
             {t(
               demo
-                ? "Для новых аккаунтов первые 3 дня бесплатно для одного магазина Uzum."
+                ? "Для новых аккаунтов первые 7 дней бесплатно для одного магазина Uzum."
                 : "Нет активной подписки",
             )}
           </Text>

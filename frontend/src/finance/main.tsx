@@ -1,3 +1,5 @@
+import { api } from "./api";
+import { trialStatus, TrialMeter, TrialNotice, TrialEnd } from "./trial-status";
 import { dateFormatter } from "./locale";
 import { PageSkeleton } from "./ui/skeleton";
 import { StoreStart, isReport, showStoreStart, needsStore } from "./store-empty";
@@ -104,7 +106,7 @@ import ProductCreatePage from "./product-create";
 import StoresPage from "./stores";
 import MarketplacesPage from "./marketplaces";
 import TeamPage from "./team";
-import { SubscriptionGate } from "./subscription-gate";
+import { SubscriptionGate, AccessContext } from "./subscription-gate";
 import { Subscriptions } from "./subscriptions";
 import SettingsPage from "./settings";
 import HelpPage from "./help";
@@ -187,6 +189,160 @@ function BackToTop({ page }: { page: string }) {
   );
 }
 
+type MenuMode = "expanded" | "compact";
+function Navigation({page, menuMode, setMenuMode, mobile, setMobile, navigate, live}: {
+  page: Page; menuMode: MenuMode; setMenuMode: (next: MenuMode) => void;
+  mobile: boolean; setMobile: (open: boolean) => void; navigate: (page: Page) => void; live: boolean;
+}) {
+  const access = React.useContext(AccessContext);
+  const restricted = access?.allowed === false;
+  const canManage = access?.can_manage ?? true;
+  const trial = live ? trialStatus(access) : null;
+  const allowed = (next: Page) => next === "overview" || (canManage && next === "subscriptions");
+  const toggleLabel = translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню");
+  const menuRoutes = ROUTES.filter(r => r.nav && (canManage || r.page !== "subscriptions"));
+  if (restricted) {
+    const index = menuRoutes.findIndex(r => r.page === "subscriptions");
+    if (index >= 0) {
+      const [subscription] = menuRoutes.splice(index, 1);
+      const following = menuRoutes[index];
+      if (following && !following.section) {
+        menuRoutes[index] = { ...following, section: subscription.section };
+      }
+      menuRoutes.splice(1, 0, { ...subscription, section: undefined });
+    }
+  }
+  const nav = (
+    <TooltipProvider delayDuration={220} skipDelayDuration={350}>
+      <div className="brand">
+        <MenuTooltip label={toggleLabel} side="right">
+          <Button
+            className="sidebar-toggle icon-button"
+            aria-label={toggleLabel}
+            aria-controls="desktop-navigation"
+            aria-expanded={menuMode !== "compact"}
+            onClick={() => setMenuMode(menuMode === "compact" ? "expanded" : "compact")}
+          >
+            <Menu />
+          </Button>
+        </MenuTooltip>
+        <a
+          className="brand-home"
+          href="/overview"
+          aria-label={translate("Birla — на главную")}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate("overview");
+          }}
+        >
+          <img src="/brand/birla-black.svg" alt="" width="365" height="144" />
+        </a>
+      </div>
+      <nav data-trial-ended={restricted} aria-label={translate("Основная навигация")}>
+        {menuRoutes.map((r) => {
+          const Icon = NAV_ICONS[r.page];
+          return (
+            <React.Fragment key={r.page}>
+              {r.dividerBefore && <div className="nav-divider" />}
+              {r.section && <div className="nav-section" aria-disabled={restricted && !allowed(r.page)}>{translate(r.section)}</div>}
+              <MenuTooltip label={translate(r.title)} side="right" enabled={menuMode === "compact" && !mobile}>
+                <Button
+                  className={navPage(page) === r.page ? "selected" : ""}
+                  aria-current={navPage(page) === r.page ? "page" : undefined}
+                  aria-label={translate(r.title)}
+                  disabled={restricted && !allowed(r.page)}
+                  onClick={() => navigate(r.page)}
+                >
+                  <Icon variant="solid" animate="hover" />
+                  <span className="nav-label">{translate(r.title)}</span>
+                  {r.badge && <span className="nav-badge">{r.badge}</span>}
+                </Button>
+              </MenuTooltip>
+            </React.Fragment>
+          );
+        })}
+      </nav>
+    </TooltipProvider>
+  );
+  const navFooter = (
+      <div className="nav-foot">
+        {trial && <TrialMeter trial={trial} choose={() => navigate("subscriptions")} />}
+        <small>{translate("Birla · версия ")}{translate(appVersion)}</small>
+        {!live && (
+          <span className="demo-nav">
+            <i />{translate("Демо-режим")}</span>
+        )}
+      </div>
+  );
+  return <>
+      <aside className="sidebar" id="desktop-navigation">
+        <div className="sidebar-content">{nav}</div>
+        {navFooter}
+      </aside>
+      <Modal
+        open={mobile}
+        onClose={() => setMobile(false)}
+        title={translate("Навигация")}
+        className="mobile-navigation"
+      >
+        {nav}
+        {navFooter}
+      </Modal>
+  </>;
+}
+
+// Mount only navigation and billing while locked. No store queries or cached reports.
+function Renewal() {
+  useLanguage();
+  const access = React.useContext(AccessContext);
+  const [menuMode, setMenuMode] = useState<MenuMode>("expanded");
+  const [mobile, setMobile] = useState(false);
+  const [error, setError] = useState(false);
+  const canManage = access?.can_manage === true;
+  const [page, setPage] = useState<Page>(pageFromLocation);
+  const current = canManage && page === "subscriptions" ? "subscriptions" : "overview";
+  useEffect(() => {
+    function sync() {
+      const next = canManage && location.pathname === "/subscriptions" ? "subscriptions" : "overview";
+      if (location.pathname !== pathFor(next) || location.hash || location.search)
+        history.replaceState(null, "", pathFor(next));
+      setPage(next);
+    }
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [canManage]);
+  function navigate(next: Page) {
+    if (next !== "overview" && !(canManage && next === "subscriptions")) return;
+    if (current !== next) history.pushState(null, "", pathFor(next));
+    setMobile(false);
+    setPage(next);
+    window.scrollTo(0, 0);
+  }
+  return <div className="finance-app" id="top" data-menu={menuMode}>
+    <Navigation {...{menuMode, setMenuMode, mobile, setMobile, navigate}} page={current} live />
+    <main id="main" tabIndex={-1}>
+      <header className="topbar">
+        <Button className="mobile-menu icon-button" aria-label={translate("Открыть меню")} onClick={() => setMobile(true)}><Menu /></Button>
+        <span className="breadcrumb">{translate("Рабочее пространство")} <ChevronRight /> <b>{translate(pageTitles[current])}</b></span>
+        <div className="account">
+          <LanguageSelect />
+          <Button variant="ghost" onClick={async () => {
+            try {
+              await api("/api/auth/logout", { method: "POST" });
+              location.replace("/overview");
+            } catch { setError(true); }
+          }}>{translate("Выйти")}</Button>
+        </div>
+      </header>
+      {error && <p role="alert">{translate("Сервер недоступен")}</p>}
+      {current === "subscriptions" ? <Subscriptions renewalOnly /> :
+        <TrialEnd trial={!!access?.trial_until} choose={canManage ? () => navigate("subscriptions") : undefined} />}
+    </main>
+  </div>;
+}
+
 function App() {
   const listingBack = React.useRef<(() => void) | null>(null);
   const language = useLanguage();
@@ -200,6 +356,7 @@ function App() {
   useEffect(() => {
     try { localStorage.setItem("birla.sidebar.mode", menuMode); } catch {}
   }, [menuMode]);
+  const trial = trialStatus(React.useContext(AccessContext));
   const session = useSession();
   const live = session.mode === "live";
   const workspaceName = live ? session.user?.workspace || "Рабочее пространство" : "Falaq Nashr";
@@ -358,68 +515,6 @@ function App() {
       "birla-" + tab + "-" + TODAY + ".xlsx",
     );
   }
-  const toggleLabel = translate(menuMode === "compact" ? "Развернуть меню" : "Свернуть меню");
-  const nav = (
-    <TooltipProvider delayDuration={220} skipDelayDuration={350}>
-      <div className="brand">
-        <MenuTooltip label={toggleLabel} side="right">
-          <Button
-            className="sidebar-toggle icon-button"
-            aria-label={toggleLabel}
-            aria-controls="desktop-navigation"
-            aria-expanded={menuMode !== "compact"}
-            onClick={() => setMenuMode(menuMode === "compact" ? "expanded" : "compact")}
-          >
-            <Menu />
-          </Button>
-        </MenuTooltip>
-        <a
-          className="brand-home"
-          href="/overview"
-          aria-label={translate("Birla — на главную")}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-            e.preventDefault();
-            navigate("overview");
-          }}
-        >
-          <img src="/brand/birla-black.svg" alt="" width="365" height="144" />
-        </a>
-      </div>
-      <nav aria-label={translate("Основная навигация")}>
-        {ROUTES.filter((r) => r.nav).map((r) => {
-          const Icon = NAV_ICONS[r.page];
-          return (
-            <React.Fragment key={r.page}>
-              {r.dividerBefore && <div className="nav-divider" />}
-              {r.section && <div className="nav-section">{translate(r.section)}</div>}
-              <MenuTooltip label={translate(r.title)} side="right" enabled={menuMode === "compact" && !mobile}>
-                <Button
-                  className={navPage(page) === r.page ? "selected" : ""}
-                  aria-current={navPage(page) === r.page ? "page" : undefined}
-                  aria-label={translate(r.title)}
-                  onClick={() => navigate(r.page)}
-                >
-                  <Icon variant="solid" animate="hover" />
-                  <span className="nav-label">{translate(r.title)}</span>
-                  {r.badge && <span className="nav-badge">{r.badge}</span>}
-                </Button>
-              </MenuTooltip>
-            </React.Fragment>
-          );
-        })}
-      </nav>
-    </TooltipProvider>
-  );
-  const navFooter = (
-      <div className="nav-foot">
-        <small>{translate("Birla · версия ")}{translate(appVersion)}</small>
-        {!live && (
-          <span className="demo-nav">
-            <i />{translate("Демо-режим")}</span>
-        )}
-      </div>
-  );
   return (
     <div className="finance-app" id="top" data-menu={menuMode}>
       <a
@@ -430,19 +525,7 @@ function App() {
           document.getElementById("main")?.focus();
         }}
       >{translate("Перейти к содержимому")}</a>
-      <aside className="sidebar" id="desktop-navigation">
-        <div className="sidebar-content">{nav}</div>
-        {navFooter}
-      </aside>
-      <Modal
-        open={mobile}
-        onClose={() => setMobile(false)}
-        title={translate("Навигация")}
-        className="mobile-navigation"
-      >
-        {nav}
-        {navFooter}
-      </Modal>
+      <Navigation {...{page, menuMode, setMenuMode, mobile, setMobile, navigate, live}} />
       <main id="main" tabIndex={-1}>
         <header className="topbar">
           <Button
@@ -470,6 +553,8 @@ function App() {
             {page !== "marketplaces" && page !== "subscriptions" && !needsStore(session) && <StoreSelect className="company header-island" value={shop} onChange={setShop} />}
           </div>
         </header>
+        {live && trial && trial.days <= 3 && page !== "subscriptions" &&
+          <TrialNotice trial={trial} choose={() => navigate("subscriptions")} />}
         <React.Suspense fallback={<PageSkeleton page={page} />}>
         {isPageEnabled(page) && (SALES_PAGES.includes(page) || SETTINGS_PAGES.includes(page)) && (
           <Card className="mvp-section-nav">
@@ -1149,7 +1234,7 @@ const appRoot = import.meta.hot?.data.appRoot ?? createRoot(document.getElementB
 if (import.meta.hot) import.meta.hot.data.appRoot = appRoot;
 appRoot.render(
   <React.StrictMode>
-    <SubscriptionGate>
+    <SubscriptionGate restricted={<Renewal />}>
       {location.pathname === "/admin" || location.pathname.startsWith("/admin/") ? (
         <AdminApp />
       ) : (

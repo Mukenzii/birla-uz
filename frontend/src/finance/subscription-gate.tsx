@@ -1,12 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "./api";
 import { LanguageSelect } from "./header-actions";
 import { t, useLanguage } from "./i18n";
-import { Subscriptions } from "./subscriptions";
 import { Button, Card, Text } from "./ui/primitives";
 import { Skeleton } from "./ui/skeleton";
 
-type Access = {
+export type Access = {
+  can_manage: boolean;
+  trial_until: number | null;
+  trial_days: number;
   enforced: boolean;
   allowed: boolean;
   now: number;
@@ -14,16 +16,13 @@ type Access = {
 };
 type Phase = "checking" | "open" | "locked" | "error";
 
-function billingAddress() {
-  sessionStorage.removeItem("birla.mode");
-  if (location.pathname !== "/subscriptions" || location.search || location.hash)
-    history.replaceState(null, "", "/subscriptions");
-}
+export const AccessContext = createContext<Access | null>(null);
 
 // The API enforces access on each request. This also clears already rendered
 // pages in an idle tab and detects a renewal without another Telegram login.
-export function SubscriptionGate({ children }: { children: ReactNode }) {
+export function SubscriptionGate({ children, restricted }: { children: ReactNode; restricted: ReactNode }) {
   useLanguage();
+  const [access, setAccess] = useState<Access | null>(null);
   const [phase, setPhase] = useState<Phase>("checking");
   const [logoutError, setLogoutError] = useState(false);
 
@@ -38,7 +37,7 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
       generation++;
       locked = true;
       signedIn = true;
-      billingAddress();
+      sessionStorage.removeItem("birla.mode");
       setPhase("locked");
       window.clearTimeout(deadline);
       window.clearTimeout(timer);
@@ -53,8 +52,9 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
         if (ticket !== generation) return;
         signedIn = true;
         if (!state || typeof state.allowed !== "boolean") throw new Error();
+        if (locked && state.allowed) return location.replace("/overview");
+        setAccess(state);
         if (!state.allowed) return lock();
-        if (locked) return location.replace("/overview");
         setPhase("open");
         window.clearTimeout(deadline);
         if (!state.enforced) return;
@@ -76,48 +76,47 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
           setPhase("open"); // the normal login screen
           return;
         }
-        if (!locked) setPhase("error");
+        setPhase(locked ? "locked" : "error");
       }
       timer = window.setTimeout(check, 10000);
     }
     function resume() {
       if (!document.hidden) void check();
     }
-    function navigate() {
-      if (locked) billingAddress();
-      resume();
+    function recheck() {
+      setPhase("checking");
+      void check();
     }
-    window.addEventListener("birla:subscription-required", lock);
+    window.addEventListener("birla:subscription-required", recheck);
     window.addEventListener("birla:access-check", check);
     window.addEventListener("focus", resume);
     window.addEventListener("pageshow", resume);
-    window.addEventListener("popstate", navigate);
-    window.addEventListener("hashchange", navigate);
+    window.addEventListener("popstate", resume);
+    window.addEventListener("hashchange", resume);
     document.addEventListener("visibilitychange", resume);
     void check();
     return () => {
       generation++;
       window.clearTimeout(timer);
       window.clearTimeout(deadline);
-      window.removeEventListener("birla:subscription-required", lock);
+      window.removeEventListener("birla:subscription-required", recheck);
       window.removeEventListener("birla:access-check", check);
       window.removeEventListener("focus", resume);
       window.removeEventListener("pageshow", resume);
-      window.removeEventListener("popstate", navigate);
-      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("popstate", resume);
+      window.removeEventListener("hashchange", resume);
       document.removeEventListener("visibilitychange", resume);
     };
   }, []);
 
-  if (phase === "open") return children;
+  if (phase === "open" || phase === "locked")
+    return <AccessContext.Provider value={access}>{phase === "locked" ? restricted : children}</AccessContext.Provider>;
   if (phase === "checking") return <Skeleton shape="line" card />;
   return (
     <div role="main" className="ui-page billing-locked">
       <Card className="billing-stack">
         <Text role="status">
-          {phase === "error"
-            ? t("Сервер недоступен")
-            : t("Для доступа к магазину продлите подписку. Данные магазина сохранены.")}
+          {t("Сервер недоступен")}
         </Text>
         <div className="acct-actions">
           <LanguageSelect />
@@ -137,7 +136,7 @@ export function SubscriptionGate({ children }: { children: ReactNode }) {
         </div>
         {logoutError && <Text role="alert">{t("Сервер недоступен")}</Text>}
       </Card>
-      {phase === "locked" && <Subscriptions renewalOnly />}
+
     </div>
   );
 }

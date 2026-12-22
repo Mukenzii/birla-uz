@@ -17,7 +17,8 @@ from .db import db
 from .security import authenticated, current
 from .telegram_auth import phone_of
 
-TRIAL_SECONDS = 3 * 86400
+TRIAL_DAYS = 7
+TRIAL_SECONDS = TRIAL_DAYS * 86400
 
 router = APIRouter()
 log = logging.getLogger("uvicorn.error")
@@ -244,7 +245,15 @@ def linked_access(c, tenant, uid):
 @router.get("/api/birla/access")
 def check_access(user=Depends(authenticated)):
     with db() as c:
-        return {**access_for(c, user), "enforced": enforcement_enabled()}
+        state = access_for(c, user)
+        owner = billing_owner(c, user["tenant_id"])
+        trial = None
+        if owner and (not state["allowed"] or state["valid_until"]):
+            terms = coverage(c, owner["id"], state["now"] if state["allowed"] else 0)["periods"]
+            if terms and terms[-1]["plan"] == "trial":
+                trial = terms[-1]["valid_until"]
+        return {**state, "enforced": enforcement_enabled(), "trial_until": trial, "trial_days": TRIAL_DAYS,
+                "can_manage": not team_seat(c, user)}
 
 
 class SubscriptionEdit(BaseModel):
@@ -528,7 +537,7 @@ def summary(user=Depends(authenticated)):
             LEFT JOIN referral_rewards w ON w.buyer_id=r.user_id WHERE r.referrer_id=?""", (uid,)).fetchone()
         orders = [dict(row) for row in c.execute("""SELECT id,plan,extra,list_price,amount,discount,state,
             created_at,paid_at,valid_from,valid_until FROM subscription_orders
-            WHERE user_id=? AND state!='cancelled' ORDER BY created_at DESC""", (uid,))]
+            WHERE user_id=? AND state!='cancelled' ORDER BY created_at DESC,rowid DESC""", (uid,))]
         for order in orders:
             if order["state"] == "pending":
                 order["drafts"] = telegram_drafts(order)
@@ -547,6 +556,7 @@ def summary(user=Depends(authenticated)):
 
 
 class Purchase(BaseModel):
+    previous_order: str | None = Field(default=None, max_length=64)
     plan: str
     extra: int = Field(default=0, strict=True, ge=0, le=100)
     expected_amount: int = Field(strict=True, gt=0)
@@ -566,6 +576,11 @@ def request_order(body: Purchase, user=Depends(authenticated)):
         pending = c.execute("SELECT id FROM subscription_orders WHERE user_id=? AND state='pending'", (uid,)).fetchone()
         if pending:
             raise HTTPException(409, "Заявка уже создана.")
+        if "previous_order" in body.model_fields_set:
+            last = c.execute("""SELECT id FROM subscription_orders WHERE user_id=? AND state!='cancelled'
+                ORDER BY created_at DESC,rowid DESC LIMIT 1""", (uid,)).fetchone()
+            if body.previous_order != (last[0] if last else None):
+                raise HTTPException(409, "Сумма изменилась. Обновите страницу.")
         full, discount, amount = price(body.plan, body.extra, rewards(c, uid)>0)
         if body.expected_amount != amount:
             raise HTTPException(409, "Сумма изменилась. Обновите страницу.")
