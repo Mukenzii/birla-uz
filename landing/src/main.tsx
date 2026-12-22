@@ -16,9 +16,21 @@ import "./problems.css";
 /* Birla landing, built 1:1 from the Figma frame "Birla" (node 8131:5636): header, hero, FAQ, footer.
    Icons are animated Jiggicons. */
 
-/* The Birla app lives in a separate project; the store form opens its sign-up. */
+/* Standalone previews and the integrated site share the same sign-in links. */
 const APP_URL = (import.meta.env.VITE_APP_URL || (import.meta.env.DEV ? "http://127.0.0.1:5178" : location.origin)).replace(/\/$/, "");
-const guide = (lang: Lang) => (import.meta.env.VITE_GUIDE_URL || (import.meta.env.DEV ? "http://127.0.0.1:5180" : APP_URL+"/guide"))+"/"+lang;
+const guide = (lang: Lang) => import.meta.env.VITE_GUIDE_URL
+  ? import.meta.env.VITE_GUIDE_URL.replace(/\/$/, "") + "/" + lang
+  : "#start";
+
+function appLink(lang: Lang, shop?: string) {
+  const url = new URL(APP_URL + (shop ? "/check" : "/overview"));
+  url.searchParams.set("login", "1");
+  url.searchParams.set("lang", lang);
+  const ref = new URLSearchParams(location.search).get("ref");
+  if (ref) url.searchParams.set("ref", ref);
+  if (shop) url.searchParams.set("shop", shop);
+  return url.href;
+}
 
 /* Current language and its copy, set by the language menu in the header. */
 const LangContext = createContext<{ lang: Lang; t: Copy; setLang: (l: Lang) => void }>({ lang: "en", t: COPY.en, setLang: () => {} });
@@ -196,7 +208,7 @@ function MobileMenu() {
             <a href="#faq" onClick={close}>{t.faqTitle}</a>
             <a href="#audit" onClick={close}>{t.analyse}</a>
           </nav>
-          <a className="mobile-video" href={APP_URL+"/overview?login=1&lang="+lang} onClick={close}>{t.video}</a>
+          <a className="mobile-video" href={appLink(lang)} onClick={close}>{t.video}</a>
           <div className="mobile-langs" role="group" aria-label={t.language}>
             {LANGS.map(([code, name]) => (
               <button key={code} type="button" lang={code} aria-pressed={code === lang} onClick={() => { setLang(code); close(); }}>{code === "ru" && lang !== "ru" ? (lang === "en" ? "Russian" : "Ruscha") : name}</button>
@@ -231,7 +243,7 @@ function Header() {
         <div className="header-actions">
           <LangMenu />
           <div className="header-buttons">
-            <a className="head-btn ghost" href={APP_URL+"/overview?login=1&lang="+lang}>{t.video}</a>
+            <a className="head-btn ghost" href={appLink(lang)}>{t.video}</a>
             <a className={floating ? "head-btn demo-secondary" : "head-btn solid"} href="#audit">{t.analyse}</a>
           </div>
           <MobileMenu />
@@ -252,8 +264,7 @@ function StoreForm({ value, setValue }: StoreValue) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!value.trim()) { setError(true); return; }
-    // Funnel: the free store check starts right away with the link the visitor typed.
-    location.href = `${APP_URL.replace(/\/$/, "")}/check?shop=${encodeURIComponent(value.trim())}&lang=${lang}`;
+    location.href = appLink(lang, value.trim());
   };
   return (
     <form className="store-form" onSubmit={submit} noValidate>
@@ -422,7 +433,7 @@ function Footer() {
       <div className="footer-grid">
         <img className="footer-logo" src={import.meta.env.BASE_URL+"assets/birla-ink.svg"} alt="Birla" width={100} height={36} />
         <div className="footer-col"><a href={guide(lang)}>{t.nav.guide}</a><a href="#faq">{t.faqTitle}</a></div>
-        <div className="footer-col"><a href={APP_URL+"/overview?login=1&lang="+lang}>{t.video}</a><a href="#top">{t.analyse}</a></div>
+        <div className="footer-col"><a href={appLink(lang)}>{t.video}</a><a href="#top">{t.analyse}</a></div>
         <span className="footer-copy">© 2026</span>
       </div>
     </footer>

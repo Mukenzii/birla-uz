@@ -44,7 +44,7 @@ The database records successful delivery per owner and trial start and retries f
 
 In **Users → Add user** (`/admin/users`), enter a name, a Telegram phone number and optionally a store or company name. If omitted, the workspace uses the seller’s name. Select Trial, Standard or Business and create the account. The admin API (`POST /api/admin/users`) normalizes local nine-digit Uzbek numbers and rejects duplicates, reserved admin logins and unknown plans. It creates an independent workspace with the new seller as its owner and records the action in the audit log.
 
-The term starts at creation. Trial uses the standard three-day trial. Standard and Business are administrative grants for one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
+The term starts at creation. Trial uses the standard three-day trial. For Standard and Business, select 1 month, 3 months, 6 months or 1 year. The default is one calendar month. A later paid month follows the assigned period. The directory shows the current plan and the end of coverage, including renewals. No payment, referral credit, invitation or Telegram verification is created by this action. The seller signs in through the usual Telegram flow with their own number. Existing accounts are never overwritten.
 
 ## Production access
 
@@ -60,9 +60,11 @@ Only `BIRLA_ENV=production` enforces subscriptions and coworker limits. Developm
 
 Use **Users → Subscription**, or **Manage subscription** inside user details. Only platform admins can edit a subscription. The directory and the seller’s Subscriptions page both use the same effective periods.
 
-- Change the current plan to Trial, Standard or Business immediately. Its end date and already scheduled renewals stay fixed. For an inactive account, assign a new three-day trial or one calendar month of Standard or Business.
-- Extend the last covered period by 1–3,650 days or 1–120 calendar months. Months use Tashkent time, with the day clamped to the last day of the target month.
+- Change the current plan to Trial, Standard or Business immediately. Its end date and already scheduled renewals stay fixed. For an inactive account, assign a new three-day trial or choose 1, 3, 6 or 12 months of Standard or Business.
+- For an active paid plan, the dialog opens on Extend. Pick 1 month, 3 months, 6 months or 1 year. Choose Custom for 1–3,650 days or 1–120 calendar months. Extensions start at the end of the last covered period, including scheduled renewals. Months use Tashkent time, with the day clamped to the last day of the target month.
 - Confirm cancellation to end current and scheduled coverage immediately. Existing sessions, account data, paid orders, referral credits and unconfirmed payment requests remain intact. A newly confirmed payment starts fresh after cancellation. No refund or automatic charge occurs.
+
+For new accounts and inactive-plan assignments, the optional integer `months` accepts 1, 3, 6 or 12 for Standard and Business. Omit it for trials and active plan switches. No grant changes prices or records payment.
 
 `POST /api/admin/users/{uid}/subscription` requires the version from the user list. Refresh the list after a conflict. Actions are recorded in the audit log and `subscription_changes` with the seller, actor, term start and resulting plan and end. Use `subscriptions.coverage` to apply these changes to the original `subscription_periods` view. Original receipts always reflect the purchase.
 

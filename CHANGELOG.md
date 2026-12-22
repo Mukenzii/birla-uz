@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.0 — 2026-12-22
+
+- Added admin presets for 1, 3, 6 and 12 calendar months on new Standard and Business grants, inactive accounts and extensions. Custom day and month extensions remain available. Existing terms, trial rules, prices and payment records are unchanged.
+- Integrated the multilingual landing page into the Docker and native server builds. Guests see it before signing in. The Telegram login link preserves language and referral codes. Direct invitations and authenticated sessions keep their existing destinations.
+- Corrected the landing trial text to three days. The store form prefills the signed-in competitor search for confirmation. The seller guide defaults to the getting-started section.
+
 ## 0.17.1 — 2026-12-21
 
 - Updated Telegram sign-in and confirmation with language and theme controls, a responsive layout and four localized static product previews on desktop. The Telegram API and account access rules are unchanged.

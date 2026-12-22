@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .db import db, init, ROOT
 from . import skus
-from .security import current, permit, digest, password_hash, verify, rate_limit, cipher, session_token, SESSION_COOKIE, LEGACY_SESSION_COOKIE
+from .security import authenticated, current, permit, digest, password_hash, verify, rate_limit, cipher, session_token, SESSION_COOKIE, LEGACY_SESSION_COOKIE
 from .analytics import period_range, summarize, market_report, stamp, today
 from .uzum import run_sync
 from .demo import sample
@@ -433,12 +433,35 @@ def draft(rid:str,a:Draft,u=Depends(current)):
     return {"ok":True}
 @app.get("/api/health")
 def health():return {"status":"ok","service":"birla-uz","version":APP_VERSION}
-DIST=ROOT/"frontend/dist"
+DIST = ROOT / "frontend/dist"
+
+
+def show_landing(request: Request) -> bool:
+    """Serve the public home page without interrupting a session or a direct login."""
+    if request.url.path not in ("/", "/overview", "/overview/"):
+        return False
+    if any(key in request.query_params for key in ("login", "demo", "invite")):
+        return False
+    if not session_token(request):
+        return True
+    try:
+        authenticated(request)
+    except HTTPException as exc:
+        if exc.status_code != 401:
+            raise
+        return True
+    return False
+
+
 if DIST.exists():
+    landing = DIST / "landing"
+    if (landing / "index.html").is_file():
+        app.mount("/landing", StaticFiles(directory=landing, html=True), name="landing")
     app.mount("/assets",StaticFiles(directory=DIST/"assets"),name="assets")
     app.mount("/brand",StaticFiles(directory=DIST/"brand"),name="brand")
     if (DIST/"fonts").exists():app.mount("/fonts",StaticFiles(directory=DIST/"fonts"),name="fonts")
     @app.get("/{path:path}")
-    def spa(path:str):
+    def spa(path: str, request: Request):
         if path.startswith("api/"):raise HTTPException(404,"Not found")
-        return FileResponse(DIST/"index.html")
+        entry = landing if (landing / "index.html").is_file() and show_landing(request) else DIST
+        return FileResponse(entry / "index.html", headers={"Cache-Control": "private, no-store", "Vary": "Cookie"})

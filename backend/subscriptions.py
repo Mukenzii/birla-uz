@@ -77,11 +77,18 @@ def create_link(user=Depends(current)):
         return {"code": referral_code(c, user["user_id"]), "base": public_base()}
 
 
+def assignment_end(start, plan, months):
+    if months is not None and (plan == "trial" or months not in (1, 3, 6, 12)):
+        raise HTTPException(422, "Проверьте параметры подписки.")
+    return start + TRIAL_SECONDS if plan == "trial" else month_after(start, months or 1)
+
+
 class ManualUser(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     workspace: str = Field(default="", max_length=100)
     phone: str = Field(min_length=1, max_length=32)
     plan: str
+    months: int | None = Field(default=None, strict=True)
     model_config = ConfigDict(extra="forbid")
 
 
@@ -106,16 +113,15 @@ def create_user(body: ManualUser, admin=Depends(admin_api.require_admin)):
             raise HTTPException(409, "Этот номер уже занят. Проверьте список пользователей.")
         uid, tenant = secrets.token_hex(16), secrets.token_hex(16)
         now = time.time()
+        until = assignment_end(now, body.plan, body.months)
         # Telegram accounts use the canonical phone in the legacy email column.
         c.execute("INSERT INTO users(id,email,password,name,phone) VALUES(?,?,'',?,?)",
                   (uid, phone, name, phone))
         c.execute("INSERT INTO tenants VALUES(?,?,?)", (tenant, workspace, stamp()))
         c.execute("INSERT INTO members VALUES(?,?,'owner')", (tenant, uid))
         if body.plan == "trial":
-            until = now + TRIAL_SECONDS
             c.execute("INSERT INTO subscription_trials VALUES(?,?,?)", (uid, now, until))
         else:
-            until = month_after(now)
             c.execute("INSERT INTO subscription_grants VALUES(?,?,?,?,?)",
                       (uid, admin["user_id"], body.plan, now, until))
         c.execute("INSERT INTO audit(tenant_id,actor,action,at) VALUES(?,?,?,?)",
@@ -265,14 +271,16 @@ def edit_subscription(uid: str, body: SubscriptionEdit, admin=Depends(admin_api.
         periods = state["periods"]
         action = body.action
         if action == "change":
-            if body.plan not in (*PLANS, "trial") or body.plan == state["plan"] or body.days or body.months:
+            if body.plan not in (*PLANS, "trial") or body.plan == state["plan"] or body.days:
                 raise HTTPException(422, "Выберите другой тариф.")
             if state["plan"]:
+                if body.months is not None:
+                    raise HTTPException(422, "Проверьте параметры подписки.")
                 period = periods[0]
                 updates = [(period["valid_from"], body.plan, period["valid_until"])]
             elif not periods:
                 action = "assign"
-                updates = [(now, body.plan, now + TRIAL_SECONDS if body.plan == "trial" else month_after(now))]
+                updates = [(now, body.plan, assignment_end(now, body.plan, body.months))]
             else:
                 raise HTTPException(409, "Подписка изменилась. Обновите список пользователей.")
         elif action == "extend" and periods and not body.plan and bool(body.days) != bool(body.months):

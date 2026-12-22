@@ -91,6 +91,7 @@ export const pathFor = (page: Page) => ROUTES.find((r) => r.page === page)!.path
 export function pageFromLocation(): Page {
   const legacy = location.hash.match(/^#\/([\w-]+)/)?.[1];
   const path = location.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/check") return "competitors";
   const byPath = ROUTES.find((r) => r.path === path);
   if (byPath) return byPath.page;
   const byHash = ROUTES.find((r) => r.page === legacy);

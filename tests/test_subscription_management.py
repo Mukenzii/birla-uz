@@ -124,3 +124,29 @@ def test_admin_can_assign_to_legacy_user_without_coverage(client, seller):
     jan = datetime(2028,1,31,19,15,tzinfo=TZ).timestamp()
     assert month_after(jan) == datetime(2028,2,29,19,15,tzinfo=TZ).timestamp()
     assert month_after(jan,2) == datetime(2028,3,31,19,15,tzinfo=TZ).timestamp()
+
+
+@pytest.mark.parametrize("months", [1, 3, 6, 12])
+def test_assign_and_extend_preset(client, seller, months):
+    original = state(client)
+    assert edit(client, seller, original["version"], "change", plan="business", months=months).status_code == 422
+    cancelled = edit(client, seller, original["version"], "cancel", confirmed=True).json()
+    for plan, invalid in [("trial", 3), ("business", 2), ("standard", 13)]:
+        assert edit(client, seller, cancelled["version"], "change", plan=plan, months=invalid).status_code == 422
+    assigned = edit(client, seller, cancelled["version"], "change", plan="business", months=months).json()
+    assert assigned["valid_until"] == month_after(assigned["periods"][0]["valid_from"], months)
+    purchase(client, "standard", "renewal")
+    prior = state(client)
+    assert prior["periods"][1]["valid_from"] == assigned["valid_until"]
+    extended = edit(client, seller, prior["version"], "extend", months=months).json()
+    assert extended["periods"][0] == prior["periods"][0]
+    assert extended["valid_until"] == month_after(prior["valid_until"], months)
+    assert edit(client, seller, prior["version"], "extend", months=months).status_code == 409
+    assert client.get(ADMIN).json()["counts"]["paid"] == 1
+
+
+def test_year_and_quarter_clamp_end_of_month_in_tashkent():
+    leap_day = datetime(2028, 2, 29, 0, 15, tzinfo=TZ).timestamp()
+    assert month_after(leap_day, 12) == datetime(2029, 2, 28, 0, 15, tzinfo=TZ).timestamp()
+    january = datetime(2028, 1, 31, 23, 50, tzinfo=TZ).timestamp()
+    assert month_after(january, 3) == datetime(2028, 4, 30, 23, 50, tzinfo=TZ).timestamp()

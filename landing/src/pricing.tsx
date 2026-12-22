@@ -9,7 +9,7 @@ const maxStores = 30;
 
 const copy = {
   ru: {
-    title: "Подписка Birla", trial: "10 дней бесплатно для одного магазина Uzum. Без привязки карты",
+    title: "Подписка Birla", trial: "3 дня бесплатно для одного магазина Uzum. Без привязки карты",
     stores: "До 3 магазинов включено", monthly: "сум в месяц", action: "Бесплатный анализ",
     all: "Что входит в подписку", features: [
       ["Продажи и прибыль", "Выручка, себестоимость, комиссии, логистика, выкупы и возвраты по товарам"],
@@ -23,7 +23,7 @@ const copy = {
     minus: "Убрать магазин", plus: "Добавить магазин",
   },
   en: {
-    title: "Birla subscription", trial: "Try Birla free for 10 days with one Uzum store. No card required",
+    title: "Birla subscription", trial: "Try Birla free for 3 days with one Uzum store. No card required",
     stores: "Up to 3 stores included", monthly: "sum per month", action: "Get a free analysis",
     all: "What’s included", features: [
       ["Sales and profit", "Track revenue, product costs, fees, shipping, completed sales and returns by product"],
@@ -37,7 +37,7 @@ const copy = {
     minus: "Remove a store", plus: "Add a store",
   },
   uz: {
-    title: "Birla obunasi", trial: "Bitta Uzum do‘konida 10 kun bepul sinab ko‘ring. Karta kerak emas",
+    title: "Birla obunasi", trial: "Bitta Uzum do‘konida 3 kun bepul sinab ko‘ring. Karta kerak emas",
     stores: "3 tagacha do‘kon tarifga kiradi", monthly: "so‘m oyiga", action: "Bepul tahlil",
     all: "Tarifga nimalar kiradi", features: [
       ["Savdo va foyda", "Har bir tovar bo‘yicha tushum, tannarx, komissiya, logistika, sotuvlar va qaytarishlar"],

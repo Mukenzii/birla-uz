@@ -1,11 +1,11 @@
 {
   "name": "birla-uz",
   "private": true,
-  "version": "0.17.1",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5178",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && npm --prefix ../landing run build -- --base=/landing/ --outDir ../frontend/dist/landing --emptyOutDir",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

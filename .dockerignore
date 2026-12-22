@@ -6,6 +6,14 @@
 !backend/assets/reports/**
 !backend/catalogs/*.json
 !backend/locales/*.json
+!landing/package.json
+!landing/package-lock.json
+!landing/index.html
+!landing/vite.config.ts
+!landing/tsconfig.json
+!landing/public/**
+!landing/src/**
+!landing/scripts/check-currency.mjs
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/tsconfig.json

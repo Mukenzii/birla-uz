@@ -1,6 +1,6 @@
 # Deploy Birla on a Linux server
 
-Use this guide for **one production server** running Birla v0.17.1 with Docker Compose, SQLite and Caddy HTTPS. The app serves the frontend and API and runs the background jobs. Keep one app replica and one Uvicorn worker.
+Use this guide for **one production server** running Birla with Docker Compose, SQLite and Caddy HTTPS. The app serves the frontend and API and runs the background jobs. Keep one app replica and one Uvicorn worker.
 
 | Starting point | Path |
 | --- | --- |
@@ -16,7 +16,7 @@ Use Ubuntu 24.04 LTS with local SSD storage, SSH access and a deploy account tha
 
 Point the domain's A record to the server. If you use AAAA, verify it points to working IPv6 on this server. Allow inbound TCP 80 and 443 for [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https/), restrict SSH to trusted administrators and keep 5178, 8877 and 8878 private. Keep untrusted containers off the production network.
 
-Run these commands **on the server**. Use GitHub credentials with read access to the repository. If you use a read-only deploy key, replace the HTTPS clone URL with `git@github.com:Mukenzii/birla-uz.git`. The release tag pins the code independently of the default branch.
+Run these commands **on the server**. Use GitHub credentials with read access to the repository. If you use a read-only deploy key, replace the HTTPS clone URL with `git@github.com:Mukenzii/birla-uz.git`. The example uses the published v0.17.1 tag. For the public landing page and admin duration presets, deploy a published v0.18.0 or later release when available, or the reviewed commit with those changes. Check the version against `frontend/package.json`.
 
 ```bash
 docker info >/dev/null
@@ -184,7 +184,7 @@ birla_prod ps
 curl --fail --show-error "https://$domain/api/health"
 ```
 
-Expect `{"status":"ok","service":"birla-uz","version":"0.17.1"}`. Check that the browser opens the sign-in screen over HTTPS. Telegram login starts working after the next step.
+Check for `status=ok` and the version of the selected release. From v0.18.0, open the root URL in a private window and follow Sign in to the Telegram screen. Earlier versions open the sign-in screen directly. Telegram login starts working after the next step.
 
 1. Confirm the Mac app and any other poller using this token are stopped. Set `BIRLA_TELEGRAM=1` in `.env.production`. This also enables overdue free-trial messages.
 2. Run `birla_prod up -d --wait`. Sign in through Telegram, open `/admin/users` and verify the intended accounts, stores and subscriptions.

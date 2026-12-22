@@ -192,8 +192,10 @@ function Dot({ active, payload }: { active?: boolean; payload?: { payload: { nam
 }
 
 export default function CompetitorsPage() {
-  const [shop, setShop] = useState(() => localStorage.getItem(STORAGE) || "");
-  const [query, setQuery] = useState(shop);
+  // Prefill the landing search. Only a confirmed analysis should replace the saved shop.
+  const [requested] = useState(() => new URLSearchParams(location.search).get("shop")?.trim().slice(0, 300));
+  const [shop, setShop] = useState(() => requested ? "" : localStorage.getItem(STORAGE) || "");
+  const [query, setQuery] = useState(requested || shop);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [choices, setChoices] = useState<Suggestion[]>([]);
   const [mine, setMine] = useState<MyStore[]>([]);
@@ -258,7 +260,7 @@ export default function CompetitorsPage() {
       setMine(r.rows);
       // First visit: start from the user's own store instead of an empty search.
       const first = r.rows.find((x) => x.slug);
-      if (!localStorage.getItem(STORAGE) && first?.slug) analyze(first.slug);
+      if (!requested && !localStorage.getItem(STORAGE) && first?.slug) analyze(first.slug);
     }).catch(() => setMine([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

@@ -2,6 +2,9 @@ FROM node:24-alpine AS web
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund && npm cache clean --force
+COPY landing/package*.json /build/landing/
+RUN npm --prefix ../landing ci --ignore-scripts --no-audit --no-fund && npm cache clean --force
+COPY landing/ /build/landing/
 COPY config/features.json /build/config/features.json
 COPY backend/catalogs/uzum-categories.json /build/backend/catalogs/
 COPY frontend/ ./

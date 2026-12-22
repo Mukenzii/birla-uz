@@ -83,6 +83,40 @@ type InitialPlan = "trial" | Order["plan"];
 const initialPlanName = (plan: InitialPlan) =>
   plan === "trial" ? t("Пробный") : planName(plan);
 
+function DurationPicker({
+  value,
+  onChange,
+  busy,
+  extension = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  busy: boolean;
+  extension?: boolean;
+}) {
+  const label = t(extension ? "Срок продления" : "Срок подписки");
+  const items: [string, string][] = [
+    ["1", t("1 месяц")],
+    ["3", t("3 месяца")],
+    ["6", t("6 месяцев")],
+    ["12", t("1 год")],
+  ];
+  if (extension) items.push(["custom", t("Свой срок")]);
+  return (
+    <>
+      <Text size="label">{label}</Text>
+      <Segments
+        label={label}
+        items={items}
+        value={value}
+        onChange={(next) => {
+          if (!busy) onChange(next);
+        }}
+      />
+    </>
+  );
+}
+
 function AddUser({
   onCreated,
   onClose,
@@ -91,6 +125,7 @@ function AddUser({
   onClose: () => void;
 }) {
   const [plan, setPlan] = useState<InitialPlan>("trial");
+  const [duration, setDuration] = useState("1");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -109,6 +144,7 @@ function AddUser({
             phone: fields.get("phone"),
             workspace: fields.get("workspace"),
             plan,
+            ...(plan !== "trial" && { months: Number(duration) }),
           },
         },
       );
@@ -166,11 +202,14 @@ function AddUser({
             if (!busy) setPlan(next);
           }}
         />
+        {plan !== "trial" && (
+          <DurationPicker value={duration} onChange={setDuration} busy={busy} />
+        )}
         <Text size="label" tone="muted" aria-live="polite">
           {t(
             plan === "trial"
               ? "Пробный период начнётся сразу и продлится 3 дня."
-              : "Тариф начнёт действовать сразу на один месяц. Оплата не регистрируется.",
+              : "Тариф начнёт действовать сразу. Оплата не регистрируется.",
           )}
         </Text>
         {error && <Text role="alert">{error}</Text>}
@@ -198,7 +237,11 @@ function ManageSubscription({
   close: () => void;
   saved: (message: string) => void;
 }) {
-  const [mode, setMode] = useState<EditMode>("change");
+  const [mode, setMode] = useState<EditMode>(
+    user.plan && user.plan !== "trial" ? "extend" : "change",
+  );
+  const [duration, setDuration] = useState("1");
+  const [extension, setExtension] = useState("1");
   const [plan, setPlan] = useState<InitialPlan>(user.plan ?? "trial");
   const [unit, setUnit] = useState<"months" | "days">("months");
   const [amount, setAmount] = useState("1");
@@ -207,7 +250,8 @@ function ManageSubscription({
   const last = user.periods.at(-1);
   const max = unit === "months" ? 120 : 3650;
   const valid =
-    /^\d+$/.test(amount) && Number(amount) > 0 && Number(amount) <= max;
+    extension !== "custom" ||
+    (/^\d+$/.test(amount) && Number(amount) > 0 && Number(amount) <= max);
 
   function change(next: EditMode) {
     if (busy) return;
@@ -227,9 +271,14 @@ function ManageSubscription({
             version: user.version,
             action: mode,
             ...(mode === "extend"
-              ? { [unit]: Number(amount) }
+              ? extension === "custom"
+                ? { [unit]: Number(amount) }
+                : { months: Number(extension) }
               : mode === "change"
-                ? { plan }
+                ? {
+                    plan,
+                    ...(!user.plan && plan !== "trial" && { months: Number(duration) }),
+                  }
                 : { confirmed: true }),
           },
         },
@@ -324,6 +373,9 @@ function ManageSubscription({
                     (p) => [p, initialPlanName(p)] as const,
                   )}
                 />
+                {!user.plan && plan !== "trial" && (
+                  <DurationPicker value={duration} onChange={setDuration} busy={busy} />
+                )}
                 <Text size="label" tone="muted">
                   {user.plan
                     ? t(
@@ -332,42 +384,52 @@ function ManageSubscription({
                     : t(
                         plan === "trial"
                           ? "Пробный период начнётся сразу и продлится 3 дня."
-                          : "Тариф начнёт действовать сразу на один месяц. Оплата не регистрируется.",
+                          : "Тариф начнёт действовать сразу. Оплата не регистрируется.",
                       )}
                 </Text>
               </>
             ) : (
               <>
-                <Segments<"months" | "days">
-                  label={t("Срок продления")}
-                  value={unit}
-                  onChange={(u) => {
-                    if (!busy) setUnit(u);
-                  }}
-                  items={[
-                    ["months", t("Месяцы")],
-                    ["days", t("Дни")],
-                  ]}
+                <DurationPicker
+                  extension
+                  value={extension}
+                  onChange={setExtension}
+                  busy={busy}
                 />
-                <Field
-                  type="number"
-                  label={t(
-                    unit === "months"
-                      ? "Количество месяцев"
-                      : "Количество дней",
-                  )}
-                  min={1}
-                  max={max}
-                  step={1}
-                  value={amount}
-                  disabled={busy}
-                  onChange={(e) => setAmount(e.target.value)}
-                  error={
-                    !valid
-                      ? formatMessage("Введите целое число от 1 до {0}.", max)
-                      : undefined
-                  }
-                />
+                {extension === "custom" && (
+                  <>
+                    <Segments<"months" | "days">
+                      label={t("Единица времени")}
+                      value={unit}
+                      onChange={(u) => {
+                        if (!busy) setUnit(u);
+                      }}
+                      items={[
+                        ["months", t("Месяцы")],
+                        ["days", t("Дни")],
+                      ]}
+                    />
+                    <Field
+                      type="number"
+                      label={t(
+                        unit === "months"
+                          ? "Количество месяцев"
+                          : "Количество дней",
+                      )}
+                      min={1}
+                      max={max}
+                      step={1}
+                      value={amount}
+                      disabled={busy}
+                      onChange={(e) => setAmount(e.target.value)}
+                      error={
+                        !valid
+                          ? formatMessage("Введите целое число от 1 до {0}.", max)
+                          : undefined
+                      }
+                    />
+                  </>
+                )}
                 {last && (
                   <Text tone="muted" size="label">
                     {formatMessage(

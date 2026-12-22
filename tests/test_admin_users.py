@@ -78,3 +78,27 @@ def test_create_is_admin_only_and_atomic(client, admin):
     assert client.post(USERS, json=FORM).status_code == 401
     register(client, "ordinary@example.test")
     assert client.post(USERS, json=FORM).status_code == 403
+
+
+@pytest.mark.parametrize("plan", ["standard", "business"])
+@pytest.mark.parametrize("months", [1, 3, 6, 12])
+def test_manual_subscription_duration(client, admin, plan, months):
+    response = client.post(USERS, json={**FORM, "plan": plan, "months": months})
+    assert response.status_code == 201
+    account = response.json()
+    with db() as c:
+        grant, = c.execute("SELECT * FROM subscription_grants WHERE user_id=?", (account["id"],))
+        assert grant["plan"] == plan
+        assert account["valid_until"] == grant["valid_until"] == subscriptions.month_after(grant["valid_from"], months)
+        assert not c.execute("SELECT 1 FROM subscription_orders").fetchone()
+    register(client, account["phone"])
+    assert client.get(SELLER).json()["grant"]["valid_until"] == account["valid_until"]
+
+
+def test_invalid_duration_cannot_create_partial_account(client, admin):
+    for months in [0, 2, 9, 13, True, 3.5, "3"]:
+        assert client.post(USERS, json={**FORM, "plan": "standard", "months": months}).status_code == 422
+    assert client.post(USERS, json={**FORM, "months": 12}).status_code == 422
+    with db() as c:
+        for table in ["users", "members", "tenants"]:
+            assert c.execute("SELECT COUNT(*) FROM " + table).fetchone()[0] == 1

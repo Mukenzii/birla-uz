@@ -2,10 +2,11 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.17.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.18.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
+- **Public home.** The combined server build serves the [landing page](landing/README.md) to guests on `/` and `/overview`. Sign in opens the Telegram screen in the same tab with the selected language and any referral. Existing sessions go directly to the dashboard or renewal gate. Direct invitations, admin links and explicit login and demo URLs keep their original flow.
 - **Sign-in:** The Telegram sign-in screen uses the account language and theme controls. Desktop slides rotate every five seconds using localized, light 3× WebP images under `frontend/src/finance/login/screens`. Compact layouts omit the carousel. Telegram confirmation, cancellation, invitations and referral redirects use the existing session flow.
 - **Separate from FalaqSync:** its own code, database, accounts and environment. Never copy FalaqSync's `.env`.
 
@@ -47,7 +48,7 @@ cp .env.example .env      # then fill in what you need; see Configuration
 sh run.sh
 ```
 
-`run.sh` creates `.venv`, installs `requirements.txt`, installs and builds the frontend into `frontend/dist`, then starts the server at http://127.0.0.1:8877. Sign in through Telegram. Demo mode is clearly labelled and never touches live seller data.
+`run.sh` creates `.venv`, installs `requirements.txt`, installs and builds the app and landing page into `frontend/dist`, then starts the server at http://127.0.0.1:8877. Sign in through Telegram. Demo mode is clearly labelled and never touches live seller data.
 
 Later starts:
 
@@ -57,13 +58,13 @@ Later starts:
 
 Always keep `--workers 1`. The schedulers run inside the server process, so a second worker would run every job twice.
 
-After frontend changes, rebuild and restart the backend:
+For manual builds, run `npm ci` in both `frontend/` and `landing/` once per lockfile change. Rebuild both from the frontend and restart the backend:
 
 ```sh
 cd frontend && npm run build && cd ..
 ```
 
-Frontend hot reload during development: `cd frontend && npm run dev`, which serves on http://127.0.0.1:5178 and proxies `/api` to port 8877. Start the backend with `BIRLA_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
+Test public routing with the combined FastAPI or Docker server. For standalone landing development run `cd landing && npm run dev` on port 5179. Frontend hot reload during development: `cd frontend && npm run dev`, which serves on http://127.0.0.1:5178 and proxies `/api` to port 8877. Start the backend with `BIRLA_ORIGIN=http://127.0.0.1:5178` so the dev server's requests are accepted.
 
 ## How it runs
 
@@ -172,7 +173,7 @@ Current flags: `forecast`, `marketResearch`, `businessPlanner` and `team` are on
 - **Free trial.** New trials last 72 hours. Production sends the verified owner a localized private Telegram message linking to Subscriptions when the trial expires without renewal. Existing terms keep their dates. Local installations never send automatic expiry notices.
 - **Subscription access.** In `BIRLA_ENV=production` expired and cancelled accounts are restricted to `/subscriptions`. The API checks each protected request. Open tabs check every 10 seconds and on focus. The workspace owner covers 2 coworkers on Standard or 5 on Business, including pending invitations. Existing never-subscribed stores keep access. Local development leaves access and invitations unrestricted. [Production rules](docs/admin.md#production-access).
 - **Manage subscriptions.** In Admin → Users, choose Subscription on an existing account to switch its current plan, add days or calendar months, confirm immediate cancellation or assign a new plan. These changes preserve payment and referral history. [Rules and renewal handling](docs/admin.md#managing-existing-subscriptions).
-- **Manual seller accounts.** Under [Admin → Users](docs/admin.md#manual-seller-accounts), platform admins can create a separate workspace for a Telegram phone number and assign Trial, Standard or Business. The user verifies the number when signing in. A grant does not count as revenue.
+- **Manual seller accounts.** Under [Admin → Users](docs/admin.md#manual-seller-accounts), platform admins can create a separate workspace for a Telegram phone number and assign Trial, Standard or Business. The user verifies the number when signing in. Choose 1, 3, 6 or 12 calendar months when granting Standard or Business. The same presets and custom extensions are available in Users → Subscription. A grant does not count as revenue.
 - **Subscriptions and referrals.** Sellers can compare monthly plans and open an editable purchase message to the configured Telegram sales account. Use `/referral` to get a personal link and `/admin` for the owner panel. Confirm actual payments manually. A new customer’s first payment earns the referrer 10% off one future payment. [Setup and limits](docs/admin.md).
 - **Sign-in and linking:** the site has one "Войти через Telegram" button and every step happens in the bot (`telegram_auth.py`). Each linked chat keeps its own language, quiet hours and per-kind switches ([docs/notification-settings.md](docs/notification-settings.md)).
 - **Alerts** (`telegram_bot.py`): new orders, buyouts/cancellations/returns, FBS/DBS orders to accept, logistics dearer than at order time, review receipts, low and out-of-stock, back in stock, paid storage, changed dimensions, blocked products, lost or defective units, market hits and rivals running out, and sync problems.

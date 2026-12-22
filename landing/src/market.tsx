@@ -14,7 +14,7 @@ const copy = {
     labels: ["Полотенца", "Постельное бельё", "Наволочки"],
     clear: "Очистить поиск", search: "Название товара на Uzum", action: "Сравнить",
     offer: "Сравните свой товар с конкурентами",
-    benefit: "С подпиской Birla можно сравнивать цены, отзывы и позиции своих товаров на Uzum. Первые 10 дней бесплатно.",
+    benefit: "С подпиской Birla можно сравнивать цены, отзывы и позиции своих товаров на Uzum. Первые 3 дня бесплатно.",
     pricing: "Посмотреть тариф",
   },
   en: {
@@ -24,7 +24,7 @@ const copy = {
     labels: ["Towels", "Bedding", "Pillowcases"],
     clear: "Clear search", search: "Product name on Uzum", action: "Compare",
     offer: "Compare your own product",
-    benefit: "With a Birla subscription, you can compare your prices, reviews and rankings with competitors on Uzum. Try it free for 10 days.",
+    benefit: "With a Birla subscription, you can compare your prices, reviews and rankings with competitors on Uzum. Try it free for 3 days.",
     pricing: "View pricing",
   },
   uz: {
@@ -34,7 +34,7 @@ const copy = {
     labels: ["Sochiqlar", "Choyshab", "Yostiq jildlari"],
     clear: "Qidiruvni tozalash", search: "Uzum’dagi tovar nomi", action: "Solishtirish",
     offer: "O‘z tovaringizni raqobatchilarniki bilan solishtiring",
-    benefit: "Birla obunasi bilan Uzum’dagi narxlar, sharhlar va toifadagi o‘rinlarni solishtiring. Dastlabki 10 kun bepul.",
+    benefit: "Birla obunasi bilan Uzum’dagi narxlar, sharhlar va toifadagi o‘rinlarni solishtiring. Dastlabki 3 kun bepul.",
     pricing: "Tarifni ko‘rish",
   },
 };
