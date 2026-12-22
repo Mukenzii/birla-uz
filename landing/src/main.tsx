@@ -1,4 +1,6 @@
+import Earth from "jiggicons-react/icons/earth";
 import { MarketPreview } from "./market";
+import { RisingDust } from "./rising-dust";
 import { Pricing } from "./pricing";
 import { TelegramPreview } from "./telegram";
 import { Features } from "./features";
@@ -17,6 +19,8 @@ import "./problems.css";
 import { StoreAnalysis } from "./store-analysis";
 import { useTrial, publicLink } from "./use-trial";
 import { trialCopy } from "./trial-copy";
+
+import "./split.css";
 
 /* Birla landing, built 1:1 from the Figma frame "Birla" (node 8131:5636): header, hero, FAQ, footer.
    Icons are animated Jiggicons. */
@@ -142,13 +146,45 @@ function useCabinetTilt() {
   return ref;
 }
 
-function NavLink({ href,label, icon }: { href: string; label: string; icon?: "external" | "more" }) {
+function NavLink({ href, label, icon, onClick }: { onClick?: () => void; href: string; label: string; icon?: "external" | "more" }) {
   return (
-    <a href={href} className={icon ? "nav-with-icon" : undefined}>
+    <a href={href} onClick={onClick} className={icon ? "nav-with-icon" : undefined}>
       {label}
       {icon === "external" && <img className="nav-icon" src={import.meta.env.BASE_URL+"assets/icon-external.svg"} alt="" width={18} height={18} />}
       {icon === "more" && <img className="nav-icon" src={import.meta.env.BASE_URL+"assets/icon-chevron-down.svg"} alt="" width={18} height={18} />}
     </a>
+  );
+}
+
+/* Language menu on the globe button: English, Russian, Uzbek. Closes on choice, outside click or Escape. */
+function LangMenu() {
+  const { lang, t, setLang } = useContext(LangContext);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); trigger.current?.focus(); } };
+    addEventListener("pointerdown", onDown);
+    addEventListener("keydown", onKey);
+    return () => { removeEventListener("pointerdown", onDown); removeEventListener("keydown", onKey); };
+  }, [open]);
+  return (
+    <div className="lang-wrap" ref={ref} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+      <button type="button" className="lang" aria-label={t.language} ref={trigger} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Earth variant="solid" animate="none" size={24} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="lang-menu" aria-label={t.language}>
+          {LANGS.map(([code, name]) => (
+            <li key={code}>
+              <button type="button" lang={code} aria-current={code === lang} onClick={() => { setLang(code); setOpen(false); trigger.current?.focus(); }}>{code === "ru" && lang !== "ru" ? (lang === "en" ? "Russian" : "Ruscha") : name}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -166,6 +202,18 @@ function LanguageSwitch() {
   );
 }
 
+function HeaderLinks({ onSelect }: { onSelect?: () => void }) {
+  const { lang, t } = useContext(LangContext);
+  return (
+    <>
+      <NavLink href="#features" label={heroText[lang].features} onClick={onSelect} />
+      <NavLink href="#pricing" label={heroText[lang].pricing} onClick={onSelect} />
+      <NavLink href={guide(lang)} label={t.nav.guide} icon="external" onClick={onSelect} />
+      <NavLink href="#faq" label="FAQ" onClick={onSelect} />
+    </>
+  );
+}
+
 function MobileMenu() {
   const { lang, t } = useContext(LangContext);
   const [open, setOpen] = useState(false);
@@ -174,7 +222,7 @@ function MobileMenu() {
     if (!open) return;
     const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    const onResize = () => { if (innerWidth > 900) setOpen(false); };
+    const onResize = () => { if (innerWidth > 1020) setOpen(false); };
     addEventListener("pointerdown", onDown);
     addEventListener("keydown", onKey);
     addEventListener("resize", onResize);
@@ -189,8 +237,8 @@ function MobileMenu() {
       {open && (
         <div className="mobile-menu" id="mobile-menu">
           <nav className="mobile-nav" aria-label={t.menu}>
-            <a href={guide(lang)} onClick={close}>{t.nav.guide}</a>
-            <a href="#faq" onClick={close}>{t.faqTitle}</a>
+            <HeaderLinks onSelect={close} />
+            <a href={appLink(lang)} onClick={close}>{t.video}</a>
             <a href="#audit" onClick={close}>{t.analyse}</a>
           </nav>
         </div>
@@ -200,6 +248,12 @@ function MobileMenu() {
 }
 
 /* Header (8131:5781) */
+const heroText = {
+  ru: { title: ["Аналитика продаж", "для продавцов", "Uzum Market"], features: "Возможности", pricing: "Тарифы" },
+  en: { title: ["Find ways to", "sell more on", "Uzum Market"], features: "Features", pricing: "Pricing" },
+  uz: { title: ["Uzum Market", "sotuvchilari uchun", "savdo tahlili"], features: "Imkoniyatlar", pricing: "Tariflar" },
+};
+
 function Header() {
   const {lang,t} = useContext(LangContext);
   const [floating, setFloating] = useState(() => window.scrollY > 24);
@@ -213,14 +267,13 @@ function Header() {
     <header className={floating ? "header is-floating" : "header"}>
       <div className="header-inner">
         <a href="#top" className="logo" aria-label="Birla">
-          <img src={import.meta.env.BASE_URL+"assets/birla-white.svg"} alt="" width={100} height={36} />
+          <img src={import.meta.env.BASE_URL+(floating ? "assets/birla-white.svg" : "assets/birla-ink.svg")} alt="" width={100} height={36} />
         </a>
         <nav className="nav" aria-label={t.menu}>
-          <NavLink href={guide(lang)} label={t.nav.guide} icon="external" />
-          <NavLink href="#faq" label={t.faqTitle} />
+          <HeaderLinks />
         </nav>
         <div className="header-actions">
-          <LanguageSwitch />
+          <LangMenu />
           <div className="header-buttons">
             <a className="head-btn ghost" href={appLink(lang)}>{t.video}</a>
             <a className={floating ? "head-btn demo-secondary" : "head-btn solid"} href="#audit">{t.analyse}</a>
@@ -278,18 +331,15 @@ function Hero({ store, formRef, remaining }: { remaining?:number; store: StoreVa
   const cabinet = useCabinetTilt();
   return (
     <section className="hero">
-      <div className="hero-canvas" aria-hidden="true" />
+      <RisingDust density={0.75} />
       <div className="hero-copy">
-        <a href={remaining != null && remaining < 3 ? publicLink("/store-analysis",lang) : "#audit"} className="chip rise" style={{ "--d": 0 } as CSSProperties}>
-          <span className="chip-tag">{t.chipTag}</span>
-          <span className="chip-text">{remaining != null && remaining < 3 ? trialCopy[lang].recent+" · "+(3-remaining)+" / 3" : t.chip}</span>
-        </a>
-        <h1 lang={lang}>
-          <span className="rise" style={{ "--d": 1 } as CSSProperties}>{t.h1[0]}{t.h1.length === 3 && <><br />{t.h1[1]}</>}</span>
-          <span className="h1-soft rise" style={{ "--d": 2 } as CSSProperties}>{t.h1[t.h1.length - 1]}</span>
-        </h1>
-        <p className="hero-sub rise" style={{ "--d": 3 } as CSSProperties}>{store.exhausted ? trialCopy[lang].exhausted : t.sub}</p>
-        <div className="form-rise rise" style={{ "--d": 4 } as CSSProperties} id="audit" ref={formRef}><StoreForm {...store} /></div>
+        <h1 lang={lang}>{heroText[lang].title.map((line,i) => <span key={line}>{i > 0 && " "}{line}</span>)}</h1>
+        <div className="split-action">
+          <p className="hero-sub">{store.exhausted ? trialCopy[lang].exhausted : t.sub}</p>
+          <div id="audit" ref={formRef}><StoreForm {...store} /></div>
+          {!store.exhausted && remaining != null && remaining < 3 &&
+            <a className="recent-link" href={publicLink("/store-analysis",lang)}>{trialCopy[lang].recent} · {3-remaining} / 3</a>}
+        </div>
       </div>
       <div className="cabinet-rise">
         <div className="cabinet" ref={cabinet}>
@@ -488,7 +538,7 @@ function Landing() {
     <LangContext.Provider value={{ lang, t, setLang }}>
     {trial.active ? <StoreAnalysis lang={lang} trial={trial} login={appLink(lang)}
       language={<LanguageSwitch/>} form={<StoreForm {...store}/>}/> :
-    <div className="page" id="top">
+    <div className="page split" id="top">
       <Header />
       <main>
         <Hero store={store} formRef={formRef} remaining={trial.data?.remaining} />

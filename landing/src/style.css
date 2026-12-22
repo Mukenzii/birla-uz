@@ -49,13 +49,13 @@ img { display: block; }
 .burger svg { width: 24px; height: 24px; }
 .mobile-menu {
   position: absolute; z-index: 30; top: calc(100% - 4px); left: 16px; right: 16px; display: flex; flex-direction: column; gap: 12px; padding: 8px 8px 12px;
-  max-height: calc(100dvh - 88px); overflow-y: auto; border-radius: 20px; background: #fff; box-shadow: 0 16px 40px rgb(1 42 102 / 18%);
+  max-height: calc(100dvh - 88px); overflow-y: auto; border-radius: 20px;
   animation: rise .25s cubic-bezier(.2, .7, .2, 1) both;
 }
 .mobile-nav { display: flex; flex-direction: column; }
 .mobile-nav a {
-  display: flex; align-items: center; gap: 4px; padding: 14px 12px; border-bottom: 1px solid #eef0f3;
-  font-size: 17px; line-height: 25.5px; font-weight: 500; letter-spacing: -0.34px; color: #1a1a1a;
+  display: flex; align-items: center; gap: 4px; padding: 14px 12px; border-bottom: 1px solid rgb(255 255 255 / 14%);
+  font-size: 17px; line-height: 25.5px; font-weight: 500; letter-spacing: -0.34px; color: #fff;
 }
 .mobile-nav a:last-child { border-bottom: 0; }
 .mobile-nav-icon { flex: none; width: 18px; height: 18px; opacity: .6; filter: brightness(0); }
@@ -270,8 +270,8 @@ img { display: block; }
 .pinned-form .store-field input::placeholder { color: #fff; }
 .pinned-form .store-form { flex-direction: column-reverse; }
 .pinned-form .store-error { padding: 4px 12px; border-radius: 10px; background: #1a1a1a; color: #fff; }
-@media (max-width: 560px) {
-  .pinned-form { bottom: max(12px, env(safe-area-inset-bottom)); }
+@media (max-width: 900px) {
+  .pinned-form { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -350,6 +350,19 @@ html { scroll-padding-top:88px; }
   max-width:calc(100% - 32px);
   padding:6px 6px 6px 22px;
   border-radius:25px;
+}
+/* A filter on the parent would prevent the menu from sampling the page. */
+.is-floating .header-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+.is-floating .header-inner::before,
+.is-floating .lang-menu,
+.mobile-menu {
   background:rgb(20 20 20 / 72%);
   -webkit-backdrop-filter:blur(10px);
   backdrop-filter:blur(10px);

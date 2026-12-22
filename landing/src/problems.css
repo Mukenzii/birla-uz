@@ -45,7 +45,7 @@
   .seller-problems h3 { font-size: 20px; }
 }
 @media (max-width: 680px) {
-  .seller-problems { padding: 16px 16px 24px; }
+  .seller-problems { padding: 32px 16px 24px; }
   .seller-problems h2 { font-size: 28px; }
   .seller-problems ul { grid-template-columns: 1fr; gap: 12px; margin-top: 22px; }
   .seller-problems li { padding: 20px; border-radius: 20px; }
