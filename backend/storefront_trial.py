@@ -69,10 +69,48 @@ def review_mix(products):
     return {"sample": len(counts), "empty": counts.count(0), "total": sum(counts), "top": sum(counts[:3])}
 
 
-def store_row(profile):
+def review_change(profile, observations):
+    seen = market.parse_time(profile["observed_at"])
+    if seen and profile["reviews"] is not None:
+        for obs in observations:
+            date = market.parse_time(obs["observed_at"])
+            if date and obs["reviews"] is not None and 1 <= (seen-date).days <= 30:
+                return {"since": obs["observed_at"], "delta": profile["reviews"] - obs["reviews"]}
+    return None
+
+
+def ranked_by_reviews(products):
+    return sorted((p for p in products if (p["reviews"] or 0) > 0),
+                  key=lambda p: (-p["reviews"], p["id"]))
+
+
+def store_detail(profile, observations):
+    products = profile["products"]
+    priced = [p for p in products if (p["min_price"] or 0) > 0]
+    prices = sorted(p["min_price"] for p in priced)
+    comparable = [p for p in priced if (p["full_price"] or 0) > 0]
+    discounts = [100 * (1 - p["min_price"] / p["full_price"]) for p in comparable
+                 if p["min_price"] < p["full_price"]]
+    known = [p["stock_type"] for p in products if p["stock_type"] in ("FBO", "FBS", "DBS")]
+    leaders = ranked_by_reviews(products)[:3]
+    quartiles = statistics.quantiles(prices, method="inclusive") if len(prices) >= 4 else []
+    return {
+        "registered": profile.get("registered_at"),
+        "change": review_change(profile, observations),
+        "range": [prices[0], prices[-1]] if prices else None,
+        "middle": [round(quartiles[0]), round(quartiles[-1])] if quartiles else None,
+        "discounted": len(discounts), "comparable": len(comparable),
+        "median_discount": round(statistics.median(discounts), 1) if discounts else None,
+        "fbo": known.count("FBO"), "known_shipping": len(known),
+        "leaders": [{k: p[k] for k in ("title", "id", "reviews", "min_price", "rating")} for p in leaders],
+    }
+
+
+def store_row(profile, observations):
     # Keep missing counters distinct from observed zeroes, including on sparse storefronts.
     return {k: profile.get(k) for k in ("slug", "title", "observed_at", "orders", "reviews",
                                        "total_products", "listed")} | {
+        "detail": store_detail(profile, observations),
         "mix": review_mix(profile["products"]),
         "rating": profile.get("rating") or None,
         "price": profile["median_listed_price"],
@@ -88,14 +126,6 @@ def snapshot(slug, tenant=None):
         products = seller["products"]
         if not products and not any(seller.get(k) for k in ("orders", "reviews", "rating")):
             return {"status": "empty"}
-        prior = None
-        seen = market.parse_time(seller["observed_at"])
-        if seen and seller["reviews"] is not None:
-            for obs in market.history(c, [slug])[slug]:
-                date = market.parse_time(obs["observed_at"])
-                if date and obs["reviews"] is not None and 1 <= (seen-date).days <= 30:
-                    prior = {"since": obs["observed_at"], "delta": seller["reviews"] - obs["reviews"]}
-                    break
         candidates = market.candidate_slugs(c, seller, preview=True)
         peers = [p for p in market.load_profiles(c, candidates).values()
                  if p["products"] and not market.same_brand(seller, p) and p["slug"] != slug]
@@ -107,12 +137,14 @@ def snapshot(slug, tenant=None):
             ranked.append((sim["total"], p))
     ranked.sort(key=lambda pair: (-pair[0], -(pair[1]["reviews"] or 0), pair[1]["slug"]))
     closest = [p for _, p in ranked[:3]]
-    rivals = [store_row(p) for p in closest]
+    with db() as c:
+        history_rows = market.history(c, [slug, *(p["slug"] for p in closest)])
+    store = store_row(seller, history_rows[slug])
+    rivals = [store_row(p, history_rows[p["slug"]]) for p in closest]
     pairs = price_pairs(products, closest)
     prices = [r["price"] for r in rivals if r["price"]]
     price = seller["median_listed_price"]
-    priced = [p for p in products if p.get("min_price") and p.get("full_price")]
-    reviewed = sorted((p for p in products if p["reviews"]), key=lambda p: -p["reviews"])
+    reviewed = ranked_by_reviews(products)
     weakest = min((p for p in reviewed if p["rating"]), key=lambda p: p["rating"], default=None)
     leaders = reviewed[:3]
     if weakest and weakest not in leaders:
@@ -125,14 +157,15 @@ def snapshot(slug, tenant=None):
         leaders = sorted(products, key=lambda p: -(p["orders_counter"] or 0))[:3]
     rev = seller["revenue"]
     estimate = rev["monthly_revenue"] if rev["basis"] == "growth" and (rev["window_days"] or 0) >= 1 else None
-    return {"matches": pairs, "status": "ok", "store": store_row(seller), "rivals": rivals, "review_change": prior,
+    return {"matches": pairs, "status": "ok", "store": store, "rivals": rivals,
+            "review_change": store["detail"]["change"],
             "price_gap_pct": round((price / statistics.median(prices) - 1) * 100, 1) if price and prices else None,
             "estimated_30d": estimate, "window_days": rev.get("window_days") if estimate is not None else None,
             "no_reviews": len(empty),
             "unreviewed": [{"id": p["id"], "title": p["title"]} for p in empty[:12]],
             "reviewed_sample": sum(p["reviews"] is not None for p in products),
-            "discounted": sum(p["min_price"] < p["full_price"] for p in priced),
-            "priced": len(priced),
+            "discounted": store["detail"]["discounted"],
+            "priced": store["detail"]["comparable"],
             "products": [{k: p[k] for k in ("id", "title", "reviews", "min_price")} |
                          {"rating": p["rating"] or None} for p in leaders]}
 
@@ -193,7 +226,8 @@ def plan_context(report):
         weakest = min((p for p in products if p["reviews"] and p["rating"] and p["rating"] < 5),
                       key=lambda p: p["rating"], default=products[0] if products else None)
         focus = next((p for p in products if p["reviews"] == 0), weakest)
-    return {"focus": focus, "peer": bool(rivals), "store": report["store"]}, rivals
+    store = {k: v for k, v in report["store"].items() if k != "detail"}
+    return {"focus": focus, "peer": bool(rivals), "store": store}, rivals
 
 
 def write_plan(key, facts):
@@ -298,7 +332,7 @@ def analyze(body: Search, request: Request, tasks: BackgroundTasks):
         cached = previous(history(c, visitor), slug, None if is_url else body.shop.strip())
         if cached:
             old = c.execute("SELECT facts FROM storefront_reports WHERE id=?", (cached["id"],)).fetchone()
-            if "matches" in json.loads(old["facts"]):
+            if "detail" in json.loads(old["facts"])["store"]:
                 return cached
     if not MAX_LOOKUPS.acquire(blocking=False):
         raise HTTPException(429, "busy")
@@ -318,7 +352,7 @@ def analyze(body: Search, request: Request, tasks: BackgroundTasks):
         cached = previous(history(c, visitor), slug, None)
         if cached:
             old = c.execute("SELECT facts FROM storefront_reports WHERE id=?", (cached["id"],)).fetchone()
-            if "matches" not in json.loads(old["facts"]):
+            if "detail" not in json.loads(old["facts"])["store"]:
                 key = reserve_plan(c, tasks, facts, now)
                 c.execute("UPDATE storefront_reports SET facts=?,plan_key=? WHERE id=?", (facts,key,cached["id"]))
             return cached

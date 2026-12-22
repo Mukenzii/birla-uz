@@ -1,0 +1,43 @@
+import type { Lang } from "./i18n";
+
+const en = {
+  title:"Compare store details", select:"Choose a rival", free:"Switching rivals is free",
+  registered:"Registered", observed:"Data as of", range:"Lowest to highest price", middle:"Middle 50% of prices",
+  deals:"Listings on sale", discount:"Median discount on sale items", warehouse:"Shipped from Uzum’s warehouse",
+  change:"Change in reviews", leaders:"Most-reviewed products", noReviews:"No reviewed products in the sample.",
+  note:"Percentages use listings with known values. Review periods can differ. A dash means the data is unavailable.",
+  above:"Your median price is {gap} higher.", below:"Your median price is {gap} lower.",
+  expensive:"Compare the most-reviewed products below. Check size, contents and delivery before deciding whether the price difference matters.",
+  cheap:"Check which of your lower-priced products still earn a margin after shipping. Start with one that gets frequent reviews.",
+  shipping:"This rival uses Uzum’s warehouse more often. Check delivery dates to the same address on comparable items before moving stock.",
+  reviews:"This rival has a smaller share of listings without reviews. Compare its most-reviewed listing with one of yours that gets views but few orders.",
+  same:"Compare how each store presents its most-reviewed products. Test one change to the title or first photo and track orders per 100 views.",
+};
+export const profileCopy:Record<Lang,typeof en> = {en,
+  ru:{
+    title:"Подробное сравнение магазинов", select:"Выберите конкурента", free:"Смена конкурента не расходует попытки",
+    registered:"Дата регистрации", observed:"Данные на", range:"От минимальной до максимальной цены", middle:"Цены средних 50% товаров",
+    deals:"Карточки со скидкой", discount:"Медианная скидка на товары по акции", warehouse:"Доставка со склада Uzum",
+    change:"Изменение числа отзывов", leaders:"Товары с наибольшим числом отзывов", noReviews:"В выборке нет товаров с отзывами.",
+    note:"Доли рассчитаны по карточкам с известными значениями. Периоды наблюдения за отзывами могут отличаться. Прочерк означает, что данных нет.",
+    above:"Ваша медианная цена выше на {gap}.", below:"Ваша медианная цена ниже на {gap}.",
+    expensive:"Сравните товары с наибольшим числом отзывов ниже. Проверьте размер, комплектацию и доставку, прежде чем делать выводы о разнице в цене.",
+    cheap:"Проверьте, какие из ваших недорогих товаров остаются прибыльными после доставки. Начните с товара, о котором часто пишут отзывы.",
+    shipping:"Конкурент чаще использует склад Uzum. Перед перемещением запасов сравните сроки доставки похожих товаров на один адрес.",
+    reviews:"У конкурента меньше доля карточек без отзывов. Сравните его самый обсуждаемый товар с вашей карточкой, у которой много просмотров, но мало заказов.",
+    same:"Сравните оформление товаров с наибольшим числом отзывов. Измените заголовок или первое фото и следите за числом заказов на 100 просмотров.",
+  },
+  uz:{
+    title:"Do‘konlarni batafsil taqqoslash", select:"Raqobatchini tanlang", free:"Raqobatchini almashtirish bepul",
+    registered:"Ro‘yxatdan o‘tgan sana", observed:"Ma’lumot sanasi", range:"Eng past va eng yuqori narx", middle:"O‘rtadagi 50% mahsulot narxlari",
+    deals:"Chegirmadagi kartochkalar", discount:"Aksiyadagi mahsulotlarning median chegirmasi", warehouse:"Uzum omboridan jo‘natiladi",
+    change:"Sharhlar sonidagi o‘zgarish", leaders:"Eng ko‘p sharh olgan mahsulotlar", noReviews:"Tanlanmada sharh olgan mahsulot yo‘q.",
+    note:"Ulushlar ma’lumoti mavjud kartochkalar bo‘yicha hisoblandi. Sharhlarni kuzatish davri farq qilishi mumkin. Chiziqcha ma’lumot yo‘qligini bildiradi.",
+    above:"Sizning median narxingiz {gap} yuqori.", below:"Sizning median narxingiz {gap} past.",
+    expensive:"Quyida eng ko‘p sharh olgan mahsulotlarni solishtiring. Narx farqini baholashdan oldin o‘lcham, to‘plam va yetkazish shartlarini tekshiring.",
+    cheap:"Arzonroq mahsulotlaringizdan qaysilari yetkazish xarajatidan keyin ham foyda keltirishini tekshiring. Ko‘p sharh olgan mahsulotdan boshlang.",
+    shipping:"Bu raqobatchi Uzum omboridan ko‘proq foydalanadi. Tovarlarni ko‘chirishdan avval o‘xshash mahsulotlarning bir manzilga yetkazish muddatlarini taqqoslang.",
+    reviews:"Raqobatchida sharhsiz kartochkalar ulushi kamroq. Uning eng ko‘p sharh olgan mahsulotini ko‘rishlar ko‘p, buyurtmalar kam bo‘lgan kartochkangiz bilan solishtiring.",
+    same:"Eng ko‘p sharh olgan mahsulotlarning taqdimotini solishtiring. Nom yoki asosiy rasmni o‘zgartirib, har 100 ta ko‘rishga nechta buyurtma tushishini kuzating.",
+  },
+};

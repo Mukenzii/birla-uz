@@ -3,7 +3,14 @@ import type { Lang } from "./i18n";
 
 type Shop = {slug:string; title:string};
 type Mix = {sample:number; empty:number; total:number; top:number};
-type Store = Shop & {mix?:Mix; observed_at:string; rating:number|null; reviews:number|null; orders:number|null; price:number|null; total_products:number|null; listed:number};
+type StoreDetail = {
+  registered:string|null; change:{since:string;delta:number}|null;
+  range:[number,number]|null; middle:[number,number]|null;
+  discounted:number; comparable:number; median_discount:number|null;
+  fbo:number; known_shipping:number;
+  leaders:{id:string;title:string;reviews:number;min_price:number|null;rating:number|null}[];
+};
+export type Store = Shop & {detail?:StoreDetail; mix?:Mix; observed_at:string; rating:number|null; reviews:number|null; orders:number|null; price:number|null; total_products:number|null; listed:number};
 export type Report = {
   store: Store; rivals: Store[]; estimated_30d:number|null; price_gap_pct:number|null;
   discounted:number; priced:number; no_reviews:number; reviewed_sample:number; review_change:{delta:number;since:string}|null;

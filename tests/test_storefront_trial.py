@@ -41,6 +41,15 @@ def test_three_successes_and_no_read_through(client):
     r = result["report"]
     assert r["store"]["price"] == 60000 and r["review_change"]["delta"] == 10
     assert r["estimated_30d"] is None
+    assert r["store"]["detail"]["change"] == r["review_change"]
+    assert len(r["store"]["detail"]["leaders"]) == 3
+    assert r["store"]["detail"]["leaders"] == r["products"][:3]
+    rival = next(x["detail"] for x in r["rivals"] if x["slug"] == "bigbooks")
+    assert rival["leaders"][0]["id"] == "bw"
+    assert rival["median_discount"] == 25 and rival["discounted"] == 8 and rival["comparable"] == 9
+    assert rival["range"] == [45000,50000] and rival["middle"] == [45000,45000]
+    assert rival["fbo"] == rival["known_shipping"] == 9
+    assert rival["change"] is None
     assert r["reviewed_sample"] == 6 and r["no_reviews"] == 3
     assert {x["slug"] for x in r["rivals"]} == {"bigbooks", "tinybooks"}
     assert r["price_gap_pct"] == 16.5
@@ -183,9 +192,20 @@ def test_upgrade_after_exhaustion_preserves_quota_and_id(client):
     for name in ["bigbooks", "tinybooks"]:
         assert create(client, name).is_success
     with db() as c:
-        c.execute("UPDATE storefront_reports SET facts=json_remove(facts,'$.matches') WHERE id=?", (first,))
+        c.execute("UPDATE storefront_reports SET facts=json_remove(facts,'$.matches','$.store.detail') WHERE id=?", (first,))
     assert create(client,"mybooks").json() == {"id":first}
     state = view(client,first).json()
     assert state["remaining"] == 0 and "matches" in state["report"]
     assert len(state["report"]["unreviewed"]) == 3
     assert create(client, "toyland").status_code == 429
+
+
+def test_no_fake_metrics_for_missing_rival_data():
+    profile = dict(reviews=None, observed_at=None, products=[
+        dict(min_price=None, full_price=None, stock_type=None, reviews=None),
+        dict(min_price=9000, full_price=9000, stock_type="FBS", reviews=0)])
+    details = trial.store_detail(profile, [])
+    assert details["range"] == [9000,9000] and details["middle"] is None
+    assert details["leaders"] == [] and details["change"] is None
+    assert details["discounted"] == 0 and details["median_discount"] is None
+    assert details["known_shipping"] == 1 and details["fbo"] == 0

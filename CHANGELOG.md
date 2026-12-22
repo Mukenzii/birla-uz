@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 — 2026-12-22
+
+- Added side-by-side profiles of the seller and each rival on the landing report. Switch rivals for free to inspect public price distributions, discounts, fulfilment, review trends, and linked products. Previous reports can upgrade in place.
+
+- Removed the OpenAI badge and provider name from the public seven-day plan and its loading message in all three languages. Recommendations and fallback behavior are unchanged.
+
 ## 0.20.0 — 2026-12-22
 
 - Added title-level price comparisons to the free Uzum analysis, with direct links, observed prices, review counts and the largest price differences. Titles alone cannot confirm identical variants.

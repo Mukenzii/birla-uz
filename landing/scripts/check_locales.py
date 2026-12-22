@@ -107,6 +107,11 @@ def check_public_report(page):
                               for i in [124,125])
     store["mix"] = dict(top=32,total=48,empty=2,sample=14)
     report["rivals"][0]["mix"] = dict(top=22,total=48,empty=0,sample=12)
+    store["detail"] = dict(registered="2024-12-03T00:00:00Z", change=dict(since="2026-12-07T00:00:00Z",delta=10),
+                           range=[20000,85000],middle=[35000,60000],discounted=5,comparable=12,
+                           median_discount=12.5,fbo=6,known_shipping=8,leaders=report["products"])
+    report["rivals"][0]["detail"] = dict(store["detail"], change=None, leaders=[dict(report["products"][0],title="Beta item")])
+    report["rivals"].append(dict(store,title="Shop Gamma",slug="gamma",detail=dict(store["detail"],leaders=[],median_discount=None)))
     report["matches"] = dict(count=4, lower=4, higher=0, examples=[
         dict(title="Matching offer "+str(i), id=str(i), price=38000, reviews=16, peer="beta",
              peer_id=str(10+i), peer_price=49000, peer_reviews=None, difference=-11000) for i in range(4)])
@@ -117,6 +122,16 @@ def check_public_report(page):
         page.locator(f".language-switch button[lang={lang}]").click()
         expect(page.locator(".audit-plan li").first).to_contain_text(lang + "0")
         expect(page.locator(".audit-head")).not_to_contain_text("M12")
+        expect(page.locator("#test-plan .ui-badge")).to_have_count(0)
+        expect(page.locator("#test-plan")).not_to_contain_text("OpenAI")
+        panel = page.locator(".audit-profile")
+        expect(panel.locator("h2")).to_have_text({"en":"Compare store details","ru":"Подробное сравнение магазинов","uz":"Do‘konlarni batafsil taqqoslash"}[lang])
+        expect(panel.locator(".audit-leaders")).to_contain_text("Beta item")
+        panel.get_by_role("button",name="Shop Gamma").press("Enter")
+        expect(panel.locator(".audit-leaders")).not_to_contain_text("Beta item")
+        expect(panel.locator(".audit-profile-names")).to_contain_text("Shop Gamma")
+        expect(page.locator(".audit-quota")).to_contain_text("2 / 3")
+        panel.get_by_role("button",name="Shop Beta").click()
         compare = page.locator(".audit-matches button")
         compare.click()
         expect(page.locator(".audit-matches article")).to_have_count(4)
@@ -128,7 +143,7 @@ def check_public_report(page):
         for width in (320, 768, 1024, 1440):
             page.set_viewport_size({"width": width, "height": 800})
             assert page.evaluate("""() => document.documentElement.scrollWidth === innerWidth &&
-                [...document.querySelectorAll('.audit-row, .audit-plan li, .ui-metric, .audit-cta, .audit-insights, .audit-breakdown, .audit-target')]
+                [...document.querySelectorAll('.audit-row, .audit-plan li, .ui-metric, .audit-cta, .audit-insights, .audit-breakdown, .audit-target, .audit-profile-line, .audit-leaders, .audit-profile button')]
                     .every(el => el.scrollWidth <= el.clientWidth+1)"""), (width, lang)
         show.click()
         compare.click()
