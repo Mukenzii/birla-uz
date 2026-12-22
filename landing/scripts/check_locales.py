@@ -22,7 +22,7 @@ def offline(route):
         return route.fulfill(status=401, json={"detail": "unauthorized"})
     if path == "/overview":
         path = "/index.html"
-    elif path in ("/", "/landing/"):
+    elif path in ("/", "/landing/", "/store-analysis"):
         path = "/landing/index.html"
     file = (DIST / path.lstrip("/")).resolve()
     if file.is_relative_to(DIST) and file.is_file():
@@ -72,6 +72,54 @@ def check(page, lang):
     print(lang, "passed")
 
 
+def check_public_report(page):
+    """Exercise guest entry, saved reports, fallback and AI without a provider or a seller session."""
+    store = dict(title="Shop Alpha", slug="alpha", observed_at="2026-12-22T08:00:00Z",
+                 rating=4.9, reviews=54, listed=14, total_products=20, price=49000, orders=None)
+    report = dict(store=store, rivals=[dict(store, title="Shop Beta", slug="beta", price=50000)],
+                  price_gap_pct=-2, no_reviews=2, reviewed_sample=14, priced=12, discounted=5,
+                  products=[dict(title="Alpha", id="123", min_price=38000, reviews=16, rating=4.5)])
+    posted = []
+    use_ai = False
+
+    def respond(route):
+        if route.request.method == "POST":
+            posted.append(route.request.post_data_json)
+            return route.fulfill(json={"id": "sample"})
+        state = {"remaining": 2 if posted else 3, "reports": [dict(store, id="sample")] if posted else []}
+        if "report=sample" in route.request.url:
+            state["report"] = report
+            if use_ai:
+                state["plan"] = {lang: [lang + str(n) for n in range(3)] for lang in COPY}
+        route.fulfill(json=state)
+
+    page.route("**/api/store-trial*", respond)
+    page.goto(BASE + "/?lang=en&ref=trial-check")
+    page.locator("#audit input").fill("alpha")
+    page.locator("#audit input").press("Enter")
+    expect(page.locator(".audit-plan")).to_be_visible()
+    assert urlsplit(page.url).path == "/store-analysis"
+    expect(page.locator(".audit-plan")).to_contain_text("Shop Beta")
+    expect(page.locator(".audit-quota")).to_contain_text("2 / 3")
+    use_ai = True
+    page.reload()
+    for lang in COPY:
+        page.locator(f".language-switch button[lang={lang}]").click()
+        expect(page.locator(".audit-plan li").first).to_contain_text(lang + "0")
+        expect(page.locator(".audit-head")).not_to_contain_text("M12")
+        for width in (320, 768, 1024, 1440):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.evaluate("""() => document.documentElement.scrollWidth === innerWidth &&
+                [...document.querySelectorAll('.audit-row, .audit-plan li, .ui-metric, .audit-cta')]
+                    .every(el => el.scrollWidth <= el.clientWidth+1)"""), (width, lang)
+    assert posted == [{"shop": "alpha"}]
+    link = page.locator(".audit-cta a")
+    assert "ref=trial-check" in link.get_attribute("href")
+    link.click()
+    expect(page.locator(".login-form h1")).to_have_text(COPY["uz"][3])
+    print("Public report passed")
+
+
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
@@ -83,4 +131,5 @@ if __name__ == "__main__":
         expect(page.locator("h1")).to_contain_text(COPY["en"][0])
         for language in COPY:
             check(page, language)
+        check_public_report(page)
         browser.close()

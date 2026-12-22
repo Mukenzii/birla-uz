@@ -49,6 +49,14 @@ def init():
     with db() as c:
         c.execute("PRAGMA journal_mode=WAL")
         c.executescript("""
+CREATE TABLE IF NOT EXISTS storefront_reports(
+ id TEXT PRIMARY KEY, visitor TEXT NOT NULL, slug TEXT NOT NULL, created REAL NOT NULL,
+ facts TEXT NOT NULL, plan_key TEXT NOT NULL, UNIQUE(visitor,slug));
+CREATE INDEX IF NOT EXISTS storefront_expiry ON storefront_reports(created);
+CREATE TABLE IF NOT EXISTS storefront_plans(
+ key TEXT PRIMARY KEY, created REAL NOT NULL, plan TEXT);
+CREATE INDEX IF NOT EXISTS storefront_plan_time ON storefront_plans(created);
+CREATE TABLE IF NOT EXISTS storefront_requests(source TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,password TEXT NOT NULL,name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS tenants(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS members(tenant_id TEXT REFERENCES tenants(id),user_id TEXT REFERENCES users(id),role TEXT NOT NULL,PRIMARY KEY(tenant_id,user_id));

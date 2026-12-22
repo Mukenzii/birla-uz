@@ -9,6 +9,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client"],
+    "paths": {"react": ["./node_modules/@types/react"], "react/*": ["./node_modules/@types/react/*"]},
     "ignoreDeprecations": "6.0"
   },
   "include": ["src", "vite.config.ts"]

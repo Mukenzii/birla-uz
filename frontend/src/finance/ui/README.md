@@ -8,6 +8,7 @@ Open `#/ui-kit` (or `finance.html#/ui-kit` in the full frontend). The live catal
 
 - `tokens.css`: semantic colors, spacing scale, typography sizes/weights/leading/tracking, display versus table numerals, radii, control/icon sizes, border/focus, shadows, motion, layers and disabled opacity.
 - `fonts.css`: local Onest variable font subsets and license files under `public/fonts/onest`.
+- `surface.tsx` contains the presentational primitives shared with the landing build. Import through `primitives.tsx` inside Finance for automatic translation. The landing supplies its own localized content.
 - `primitives.tsx`: Button, Input, Field, Textarea, TextareaField, Card, Heading, Text, NumberValue, Badge and ChartTooltip.
 - `select.tsx`, `segments.tsx`, `controls.tsx`, `dialog.tsx`: shared custom selection, calendar, checkbox, segmented controls/tabs and modal.
 - `metric-card.tsx`: equal-zone KPI card used by all six Buyouts metrics.

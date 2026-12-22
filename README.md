@@ -2,11 +2,14 @@
 
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.18.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.19.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).
 - **Public home.** The combined server build serves the [landing page](landing/README.md) to guests on `/` and `/overview`. The header offers EN, RU and UZ on phones and desktops. Use `/landing/?lang=en`, `?lang=ru` or `?lang=uz` to open a specific translation. Sign in opens the Telegram screen in the same tab with the selected language and any referral. Existing sessions go directly to the dashboard or renewal gate. Direct invitations, admin links and explicit login and demo URLs keep their original flow.
+- **Public store reports.** Both home-page audit forms open `/store-analysis` before sign-in. The report compares up to three similar Uzum stores, prices, products, ratings and review counts using only public observations. It displays the observation date and listing sample size. Partial coverage, differing catalogues and missing counters limit comparison. A 30-day estimate needs observed order growth over at least a day. The final call to action leads to Telegram sign-in.
+- **Free analyses.** `/api/store-trial` records three successful distinct stores per anonymous browser cookie for up to a year. The cookie is HttpOnly and Secure in production. This is a browser limit, so clearing cookies or using another browser starts a separate allowance. The IP guard allows 24 submissions per 15 minutes. Reports are saved snapshots. Reopening, selecting a language and retrying AI cost no attempts. This allowance is separate from the three-day subscription trial.
+- **Public AI advice.** OpenAI receives the displayed public shop and product facts, with no seller API credentials, private data or visitor identifiers. The service caches one multilingual plan per identical snapshot and limits provider attempts including retries. When unavailable, the report gives a rule-based plan and offers retry after a one-minute cooldown. Max simultaneous public lookups is three per process.
 - **Sign-in:** The Telegram sign-in screen uses the account language and theme controls. Desktop slides rotate every five seconds using localized, light 3× WebP images under `frontend/src/finance/login/screens`. Compact layouts omit the carousel. Telegram confirmation, cancellation, invitations and referral redirects use the existing session flow.
 - **Separate from FalaqSync:** its own code, database, accounts and environment. Never copy FalaqSync's `.env`.
 
@@ -236,7 +239,8 @@ Settings come from environment variables and the local `.env` file. Existing env
 | `BIRLA_TELEGRAM` | `1` | Telegram bot polling and alerts |
 | `BIRLA_TELEGRAM_TOKEN` | empty (`data/telegram.token`) | Bot token from @BotFather |
 | `BIRLA_TELEGRAM_REPORTS` | `1` | Scheduled Telegram reports |
-| `BIRLA_OPENAI_API_KEY` / `BIRLA_OPENAI_MODEL` | empty / `gpt-5.6` | Optional AI advice on the forecast page |
+| `BIRLA_OPENAI_API_KEY` / `BIRLA_OPENAI_MODEL` | empty / `gpt-5.6` | OpenAI key for forecast and guest advice. Model override applies to forecast only |
+| `BIRLA_TRIAL_MODEL` / `BIRLA_TRIAL_AI_DAILY_LIMIT` | `gpt-4.1-mini` / `60` | Public report model and maximum calls in a rolling 24 hours. Set the limit to zero to disable new AI calls |
 | `BIRLA_PAYOUT_HOLD_DAYS` / `BIRLA_DELIVERY_DAYS` | `10` / `3` | Payout timing assumptions in finance views |
 | `BIRLA_COLLECTOR` | `1` | Public collector worker (still waits for **Ishga tushirish**) |
 | `BIRLA_COLLECT_INTERVAL` | `2` | Seconds between collector requests |

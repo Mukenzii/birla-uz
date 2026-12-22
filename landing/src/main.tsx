@@ -14,6 +14,9 @@ import "./style.css";
 import "./raised-button.css";
 import { Wallet, BoxDismiss, DocumentText, Tag } from "./icons";
 import "./problems.css";
+import { StoreAnalysis } from "./store-analysis";
+import { useTrial, publicLink } from "./use-trial";
+import { trialCopy } from "./trial-copy";
 
 /* Birla landing, built 1:1 from the Figma frame "Birla" (node 8131:5636): header, hero, FAQ, footer.
    Icons are animated Jiggicons. */
@@ -25,13 +28,12 @@ const guide = (lang: Lang) => import.meta.env.VITE_GUIDE_URL
   ? import.meta.env.VITE_GUIDE_URL.replace(/\/$/, "") + "/" + lang
   : "#start";
 
-function appLink(lang: Lang, shop?: string) {
-  const url = new URL(APP_URL + (shop ? "/check" : "/overview"));
+function appLink(lang: Lang) {
+  const url = new URL(APP_URL + "/overview");
   url.searchParams.set("login", "1");
   url.searchParams.set("lang", lang);
   const ref = new URLSearchParams(location.search).get("ref");
   if (ref) url.searchParams.set("ref", ref);
-  if (shop) url.searchParams.set("shop", shop);
   return url.href;
 }
 
@@ -231,17 +233,18 @@ function Header() {
 }
 
 /* Store link form (8131:5765). The hero form and the pinned copy at the bottom share one value. */
-type StoreValue = { value: string; setValue: (v: string) => void };
+type StoreValue = { exhausted:boolean; search: (q:string)=>void; value: string; setValue: (v: string) => void };
 
-function StoreForm({ value, setValue }: StoreValue) {
+function StoreForm({ value, setValue, search, exhausted }: StoreValue) {
   const {lang,t} = useContext(LangContext);
   const [error, setError] = useState(false);
   const store = useRef<JiggiconHandle>(null);
   const submitIcon = useIconPlay();
+  if (exhausted) return <a className="head-btn solid" href={publicLink("/store-analysis",lang)}>{trialCopy[lang].recent} →</a>;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!value.trim()) { setError(true); return; }
-    location.href = appLink(lang, value.trim());
+    search(value.trim());
   };
   return (
     <form className="store-form" onSubmit={submit} noValidate>
@@ -270,22 +273,22 @@ function StoreForm({ value, setValue }: StoreValue) {
 }
 
 /* Hero: canvas (8131:5751) + section (8131:5753). The cabinet straightens a little as you scroll past it. */
-function Hero({ store, formRef }: { store: StoreValue; formRef: RefObject<HTMLDivElement | null> }) {
+function Hero({ store, formRef, remaining }: { remaining?:number; store: StoreValue; formRef: RefObject<HTMLDivElement | null> }) {
   const {lang,t} = useContext(LangContext);
   const cabinet = useCabinetTilt();
   return (
     <section className="hero">
       <div className="hero-canvas" aria-hidden="true" />
       <div className="hero-copy">
-        <a href="#audit" className="chip rise" style={{ "--d": 0 } as CSSProperties}>
+        <a href={remaining != null && remaining < 3 ? publicLink("/store-analysis",lang) : "#audit"} className="chip rise" style={{ "--d": 0 } as CSSProperties}>
           <span className="chip-tag">{t.chipTag}</span>
-          <span className="chip-text">{t.chip}</span>
+          <span className="chip-text">{remaining != null && remaining < 3 ? trialCopy[lang].recent+" · "+(3-remaining)+" / 3" : t.chip}</span>
         </a>
         <h1 lang={lang}>
           <span className="rise" style={{ "--d": 1 } as CSSProperties}>{t.h1[0]}{t.h1.length === 3 && <><br />{t.h1[1]}</>}</span>
           <span className="h1-soft rise" style={{ "--d": 2 } as CSSProperties}>{t.h1[t.h1.length - 1]}</span>
         </h1>
-        <p className="hero-sub rise" style={{ "--d": 3 } as CSSProperties}>{t.sub}</p>
+        <p className="hero-sub rise" style={{ "--d": 3 } as CSSProperties}>{store.exhausted ? trialCopy[lang].exhausted : t.sub}</p>
         <div className="form-rise rise" style={{ "--d": 4 } as CSSProperties} id="audit" ref={formRef}><StoreForm {...store} /></div>
       </div>
       <div className="cabinet-rise">
@@ -452,7 +455,7 @@ function Landing() {
     const focusStore = (e: MouseEvent) => {
       if (!(e.target instanceof Element) || !e.target.closest('a[href="#audit"]') || e.metaKey || e.ctrlKey) return;
       e.preventDefault();
-      const field = document.querySelector<HTMLInputElement>("#audit input");
+      const field = document.querySelector<HTMLElement>("#audit input, #audit a");
       field?.scrollIntoView({ block: "center", behavior: reduceMotion() ? "instant" : "smooth" });
       field?.focus({preventScroll:true});
     };
@@ -463,6 +466,7 @@ function Landing() {
     if (["#forecast", "#market", "#pricing"].includes(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
   }, []);
   const [lang, setLangState] = useState<Lang>(initialLang);
+  const trial = useTrial(lang);
   useScrollReveals(lang);
   const t = COPY[lang];
   const setLang = (next: Lang) => {
@@ -474,18 +478,20 @@ function Landing() {
   };
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = t.title;
+    document.title = trial.active ? trialCopy[lang].title + " · Birla" : t.title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", t.sub);
-  }, [lang, t]);
+  }, [lang, t, trial.active]);
   const [value, setValue] = useState("");
-  const store = { value, setValue };
+  const store = { value, setValue, search:trial.search, exhausted:trial.data?.remaining===0 };
   const formRef = useRef<HTMLDivElement>(null);
   return (
     <LangContext.Provider value={{ lang, t, setLang }}>
+    {trial.active ? <StoreAnalysis lang={lang} trial={trial} login={appLink(lang)}
+      language={<LanguageSwitch/>} form={<StoreForm {...store}/>}/> :
     <div className="page" id="top">
       <Header />
       <main>
-        <Hero store={store} formRef={formRef} />
+        <Hero store={store} formRef={formRef} remaining={trial.data?.remaining} />
         <SellerProblems />
         <Features lang={lang} />
         <GettingStarted />
@@ -497,7 +503,7 @@ function Landing() {
       </main>
       <Footer />
       <PinnedForm store={store} formRef={formRef} />
-    </div>
+    </div>}
     </LangContext.Provider>
   );
 }

@@ -198,7 +198,7 @@ def revenue_estimate(prof: dict, now: datetime | None = None) -> dict:
 
 
 # ------------------------------------------------------------------ candidates and similarity
-def candidate_slugs(c, seller: dict) -> list[str]:
+def candidate_slugs(c, seller: dict, *, preview=False) -> list[str]:
     sections = set(seller["sections"])
     scored = []
     for r in c.execute("SELECT slug,categories FROM pub_shops WHERE status='ok' AND slug!=?", (seller["slug"],)):
@@ -206,7 +206,8 @@ def candidate_slugs(c, seller: dict) -> list[str]:
         if sections & set(vec):
             scored.append((cosine(seller["section_vec"], vec), r["slug"]))
     found = {s for _, s in sorted(scored, reverse=True)[:MAX_CANDIDATES]}
-    found |= keyword_shops(c, seller)
+    if not preview:
+        found |= keyword_shops(c, seller)
     leaves = list(seller["leaves"])
     if leaves:
         marks = ",".join("?" * len(leaves))

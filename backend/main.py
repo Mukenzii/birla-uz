@@ -62,7 +62,8 @@ async def lifespan(app):
 APP_VERSION = json.loads((ROOT / "frontend" / "package.json").read_text())["version"]
 app=FastAPI(title="Birla",version=APP_VERSION,lifespan=lifespan)
 app.include_router(birla_api.router)
-from . import competitors_api
+from . import competitors_api, storefront_trial
+app.include_router(storefront_trial.router)
 app.include_router(competitors_api.router)
 from . import birla_insights, birla_catalog, birla_account
 app.include_router(birla_insights.router)
@@ -438,6 +439,8 @@ DIST = ROOT / "frontend/dist"
 
 def show_landing(request: Request) -> bool:
     """Serve the public home page without interrupting a session or a direct login."""
+    if request.url.path in ("/store-analysis", "/store-analysis/"):
+        return True
     if request.url.path not in ("/", "/overview", "/overview/"):
         return False
     if any(key in request.query_params for key in ("login", "demo", "invite")):

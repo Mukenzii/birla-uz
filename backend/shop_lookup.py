@@ -199,7 +199,8 @@ def finish(slug, first_html=None):
         fetcher.close()
 
 
-def lookup(value, tenant, background, refresh=False):
+def lookup(value, tenant, background, refresh=False, *, reader=None):
+    read = reader or competitors.analyze
     value = value.strip()
     slug, is_url = input_shop(value)
     fetcher = None
@@ -215,13 +216,13 @@ def lookup(value, tenant, background, refresh=False):
         if not is_url and len(exact) == 1:
             slug = exact[0]["slug"]
         if slug:
-            cached = competitors.analyze(slug, tenant)
+            cached = read(slug, tenant)
             if cached["status"] == "ok":
                 if refresh:
                     check_access()
                     if claim(slug):
                         background.add_task(finish, slug)
-                return competitors.analyze(slug, tenant)
+                return read(slug, tenant) if refresh else cached
         if not slug:
             fetcher = ShopFetcher()
             choices = search_choices(fetcher, value)
@@ -234,7 +235,7 @@ def lookup(value, tenant, background, refresh=False):
                 raise HTTPException(404, "Uzum не нашёл магазин с таким названием. Уточните название или вставьте ссылку на магазин.")
         check_access()
         if not claim(slug):
-            return competitors.analyze(slug, tenant)
+            return read(slug, tenant)
         claimed = True
         fetcher = fetcher or ShopFetcher()
         url = f"{C.BASE}/uz/shop/{slug}"
@@ -253,7 +254,7 @@ def lookup(value, tenant, background, refresh=False):
         save_progress(slug, shop, complete=not more)
         if more:
             background.add_task(finish, slug, html)
-        return competitors.analyze(slug, tenant)
+        return read(slug, tenant)
     except C.Gone as error:
         failure(error, slug if claimed else None)
         if not is_url:

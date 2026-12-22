@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 — 2026-12-22
+
+- Added a public, multilingual Uzum store report on `/store-analysis` with Birla UI kit cards, rival comparisons, product review signals and a sign-in call to action. Only public observations are used. Coverage varies by store.
+- Allowed three distinct successful store reports per browser. Saved reports, language changes, unsuccessful lookups and AI retries do not consume additional reports. Account access and trial durations are unchanged.
+- Added a seven-day OpenAI plan in three languages, cached per public snapshot, with a bounded request budget and local advice when the provider is unavailable.
+
 ## 0.18.1 — 2026-12-22
 
 - Made English, Russian and Uzbek directly selectable in the landing header at all screen sizes. Sign-in stays visible on phones.

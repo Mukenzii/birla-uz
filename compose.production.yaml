@@ -18,6 +18,8 @@ services:
       BIRLA_COLLECTOR: ${BIRLA_COLLECTOR:-0}
       BIRLA_BACKUP: ${BIRLA_BACKUP:-1}
       BIRLA_OPENAI_API_KEY: ${BIRLA_OPENAI_API_KEY:-}
+      BIRLA_TRIAL_MODEL: ${BIRLA_TRIAL_MODEL:-gpt-4.1-mini}
+      BIRLA_TRIAL_AI_DAILY_LIMIT: ${BIRLA_TRIAL_AI_DAILY_LIMIT:-60}
       # The only inbound connection to this unexposed service is the HTTPS proxy.
       FORWARDED_ALLOW_IPS: "*"
 
