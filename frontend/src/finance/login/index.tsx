@@ -1,3 +1,4 @@
+import { TelegramQr, telegramPath } from "./qr";
 import { RisingDust } from "../rising-dust";
 import { useState, useEffect } from "react";
 import { useLoginTheme } from "../theme";
@@ -20,7 +21,7 @@ function Telegram() {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path
         fill="currentColor"
-        d="M21.9 3.8c.3-1.4-.7-2-1.8-1.5L2 9.3c-1.4.5-1.4 1.4-.2 1.8l4.6 1.5L17 6c.5-.3.9-.1.5.3l-8.6 7.8-.3 4.7c.5 0 .7-.2 1-.5l2.2-2.1 4.8 3.6c.9.6 1.6.3 1.9-.9z"
+        d={telegramPath}
       />
     </svg>
   );
@@ -114,16 +115,32 @@ function Showcase() {
   );
 }
 
+function RetryNotice({ until }: { until: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  return <p className="login-retry">{t("Слишком много попыток. Вход будет доступен через")}{" "}
+    <span role="timer" aria-live="off">{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>
+  </p>;
+}
+
 type LoginProps = {
+  retryAt: number;
   busy: boolean;
   error: string;
   referral: boolean;
   start: () => void;
+  desktop: boolean;
+  startQr: () => void;
+  botUrl?: string;
   cancel: () => void;
   reopen?: () => void;
 };
 
-export function LoginScreen({ busy, error, referral, start, cancel, reopen }: LoginProps) {
+export function LoginScreen({ busy, retryAt, error, referral, desktop, start, startQr, botUrl, cancel, reopen }: LoginProps) {
   useLanguage();
   const { dark, toggle } = useLoginTheme();
   const waiting = Boolean(reopen);
@@ -146,10 +163,17 @@ export function LoginScreen({ busy, error, referral, start, cancel, reopen }: Lo
         </header>
         <div className="login-form" aria-live="polite">
           <h1>{waiting ? t("Подтвердите вход") : t("Войти в Birla")}</h1>
-          <p>{waiting ? t("Откройте чат с ботом Birla в Telegram и подтвердите вход в аккаунт") : t("Управляйте продажами, прибылью и остатками в одном месте")}</p>
+          {!botUrl && <p>{waiting ? t("Откройте чат с ботом Birla в Telegram и подтвердите вход в аккаунт") : t("Управляйте продажами, прибылью и остатками в одном месте")}</p>}
           {referral && <p className="login-referral">{t("Вы перешли по реферальной ссылке. Она действует при создании нового аккаунта.")}</p>}
+          {retryAt > 0 && <RetryNotice until={retryAt} />}
           {waiting ? (
             <>
+              {botUrl && (
+                <div className="login-qr">
+                  <TelegramQr value={botUrl} label={t("QR-код для входа через Telegram")} />
+                  <small>{t("Отсканируйте код камерой телефона и подтвердите вход в Telegram.")}</small>
+                </div>
+              )}
               <div role="status">
                 <RefreshCw />
                 {t("Ждём подтверждения в Telegram")}
@@ -163,10 +187,15 @@ export function LoginScreen({ busy, error, referral, start, cancel, reopen }: Lo
             </>
           ) : (
             <>
-              <Button variant="primary" size="lg" onClick={start} loading={busy}>
+              <Button variant="primary" size="lg" onClick={start} disabled={retryAt > 0} loading={busy}>
                 <Telegram />
                 {t("Войти через Telegram")}
               </Button>
+              {desktop && (
+                <Button variant="secondary" className="login-qr-start" size="lg" onClick={startQr} disabled={busy || retryAt > 0}>
+                  {t("Войти по QR-коду")}
+                </Button>
+              )}
               <small>{t("Впервые в Birla? Создадим аккаунт автоматически при первом входе.")}</small>
             </>
           )}

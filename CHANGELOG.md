@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0 — 2026-12-22
+
+- Add on-demand desktop QR sign-in using the existing Telegram approval flow. Keep direct sign-in on phones. Render rounded codes locally with a Telegram logo, light Ocean background and a blue ripple that respects reduced motion.
+- Reuse unscanned links in the same browser and invitation or referral context without extending expiry. Show the remaining cooldown, then re-enable sign-in without an automatic request.
+
 ## 0.22.0 — 2026-12-22
 
 - Grant seven free days on new Telegram signups and fresh admin trials. Keep existing end dates and the independent three-store analysis allowance. Update Russian, Uzbek and English copy.

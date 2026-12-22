@@ -9,7 +9,8 @@
   --color-brand-hover: #0057db;
   --color-brand-soft: #edf3ff;
   --color-brand-chart-soft: #dbeafe;
-  --color-canvas: #f5f6f8;
+  --color-ocean-light: #f5f6f8;
+  --color-canvas: var(--color-ocean-light);
   --color-surface: #ffffff;
   --color-ocean: var(--color-canvas);
   --color-island: var(--color-surface);

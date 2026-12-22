@@ -1,6 +1,6 @@
-"""Sign-in with the Birla Telegram bot. The site has one button; every step happens in the bot.
+"""Sign-in with the Birla Telegram bot. The browser can show a QR or open Telegram.
 
-1. The browser presses «Войти через Telegram»: the server makes a request, sets a private cookie that only
+1. The browser requests a login link: the server makes a request, sets a private cookie that only
    this browser holds, and returns a t.me link (?start=login_<nonce>) that opens the bot.
 2. In the bot:
    - a Telegram user without a confirmed phone taps «Поделиться номером» (Telegram only lets a user share
@@ -97,12 +97,33 @@ class Poll(BaseModel):
 
 @router.post("/start")
 def start(a: Start, request: Request, response: Response):
-    rate_limit(request.client.host)
+    # Reloading the page must not rotate the browser cookie or consume a fresh
+    # attempt. Only an unscanned link with the same invite/referral can be reused.
+    previous = request.cookies.get(COOKIE)
+    pending = None
+    if previous:
+        with db() as c:
+            pending = c.execute("""
+                SELECT r.nonce, r.expires FROM login_requests r
+                LEFT JOIN referral_codes f ON f.user_id=r.referrer_id
+                WHERE r.browser=? AND r.state='new' AND r.expires>?
+                  AND r.invite_token IS ? AND f.code IS ?
+                  AND (r.invite_token IS NULL OR EXISTS (
+                    SELECT 1 FROM invites WHERE token=r.invite_token AND used=0 AND expires>?
+                  ))
+            """, (digest(previous), time.time(), digest(a.invite) if a.invite else None,
+                  None if a.invite else a.referral or None, time.time())).fetchone()
+    if not pending:
+        rate_limit(request.client.host)
     if not bot.token():
         raise HTTPException(503, "Telegram-бот не настроен.")
     name = bot.bot_username()
     if not name:
         raise HTTPException(503, "Telegram недоступен. Попробуйте позже.")
+    if pending:
+        nonce = pending["nonce"]
+        return {"nonce": nonce, "bot_url": f"https://t.me/{name}?start={LOGIN_PREFIX}{nonce}",
+                "expires_in": max(0, int(pending["expires"] - time.time()))}
     nonce, secret = secrets.token_urlsafe(12), secrets.token_urlsafe(24)
     with db() as c:
         invite_hash = digest(a.invite) if a.invite else None

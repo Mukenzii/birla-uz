@@ -143,7 +143,14 @@ export function SessionRoot({
 /* The demo-mode button is hidden until the demo is ready. */
 export function AuthScreen({ serverError, onDone }: { serverError: string; onDone: () => void }) {
   useLanguage();
-  const [login, setLogin] = useState<{ nonce: string; bot_url: string } | null>(null);
+  const [login, setLogin] = useState<{ nonce: string; bot_url: string; opened: boolean } | null>(null);
+  const [desktop, setDesktop] = useState(() => matchMedia("(min-width: 851px)").matches);
+  useEffect(() => {
+    const media = matchMedia("(min-width: 851px)");
+    const update = () => setDesktop(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const done = useRef(onDone);
@@ -152,7 +159,14 @@ export function AuthScreen({ serverError, onDone }: { serverError: string; onDon
   const params = new URLSearchParams(location.search);
   const invitation = location.pathname.startsWith("/admin") ? null : params.get("invite");
   const referral = invitation || location.pathname.startsWith("/admin") ? null : params.get("ref");
-  const autoStarted = useRef(false);
+  const [retryAt, setRetryAt] = useState(0);
+  useEffect(() => {
+    if (!retryAt) return;
+    const timer = window.setTimeout(() => {
+      setRetryAt(0);
+    }, Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
 
   function openTelegram(botUrl: string) {
     const url = new URL(botUrl);
@@ -163,32 +177,30 @@ export function AuthScreen({ serverError, onDone }: { serverError: string; onDon
     window.location.href = `tg://resolve?${params}`;
   }
 
-  async function start() {
+  async function start(mode: "app" | "qr" = "app") {
     setBusy(true);
     setError("");
     try {
       const r = await api<{ nonce: string; bot_url: string }>("/api/auth/telegram/start", { method: "POST", body: { invite: invitation, referral } });
-      setLogin(r);
-      openTelegram(r.bot_url);
+      setLogin({ ...r, opened: mode === "app" });
+      if (mode === "app") openTelegram(r.bot_url);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 429 && err.retryAfter > 0) {
+        setRetryAt(Date.now() + err.retryAfter * 1000);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Ошибка");
     } finally {
       setBusy(false);
     }
   }
 
-  useEffect(() => {
-    if (invitation && !autoStarted.current) {
-      autoStarted.current = true;
-      void start();
-    }
-  }, [invitation]);
-
   // Wait for the confirmation in Telegram.
   useEffect(() => {
     if (!login) return;
     let stopped = false;
     const tick = async () => {
+      if (stopped) return;
       try {
         const r = await api<{ status: "waiting" | "ok" | "expired" | "cancelled"; invited?: boolean }>("/api/auth/telegram/poll", {
           method: "POST",
@@ -222,7 +234,11 @@ export function AuthScreen({ serverError, onDone }: { serverError: string; onDon
       busy={busy}
       error={diagnosticText(error || serverError)}
       referral={Boolean(referral)}
-      start={start}
+      desktop={desktop}
+      retryAt={retryAt}
+      start={() => start()}
+      startQr={() => start("qr")}
+      botUrl={desktop && !login?.opened ? login?.bot_url : undefined}
       cancel={() => setLogin(null)}
       reopen={login ? () => openTelegram(login.bot_url) : undefined}
     />

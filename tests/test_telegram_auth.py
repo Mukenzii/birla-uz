@@ -251,3 +251,59 @@ def test_approved_invite_checks_coverage_again_before_creating_member(client, tg
     assert poll(browser, nonce) == "ok"
     seats = client.get("/api/birla/account/team").json()["capacity"]
     assert seats == {"limit": 2, "members": 1, "pending": 0}
+
+
+def test_reload_reuses_only_unscanned_browser_request(client, tg):
+    nonce = press_button(client)
+    with db() as c:
+        expiry = c.execute("SELECT expires FROM login_requests WHERE nonce=?", (nonce,)).fetchone()[0]
+    for _ in range(20):
+        assert press_button(client) == nonce
+    with db() as c:
+        assert c.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] == 1
+        assert c.execute("SELECT expires FROM login_requests WHERE nonce=?", (nonce,)).fetchone()[0] == expiry
+    assert client.post("/api/auth/telegram/start", json={"referral": "invalid"}).status_code == 400
+    other = TestClient(app, headers={"X-Birla-Request": "1"})
+    assert press_button(other) != nonce
+    msg(text=f"/start login_{nonce}")
+    assert press_button(client) != nonce
+
+
+def test_login_limit_keeps_active_qr_and_reports_remaining_time(client, tg, monkeypatch):
+    now = auth.time.time()
+    monkeypatch.setattr(auth.time, "time", lambda: now)
+    for _ in range(15):
+        client.cookies.clear()
+        nonce = press_button(client)
+    now += 60
+    assert press_button(client) == nonce
+    client.cookies.clear()
+    limited = client.post("/api/auth/telegram/start", json={})
+    assert limited.status_code == 429
+    assert limited.headers["retry-after"] == "840"
+    now += 840
+    assert press_button(client) != nonce
+
+
+def test_reload_matches_invitation_and_referral(client, tg):
+    owner = register(client, "owner@example.test")
+    browser = TestClient(app, headers={"X-Birla-Request": "1"})
+    url = "/api/auth/telegram/start"
+    token, invite_nonce = invite_login(client, browser)
+    assert browser.post(url, json={"invite": token}).json()["nonce"] == invite_nonce
+    plain = press_button(browser)
+    assert plain != invite_nonce
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO referral_codes(user_id, code, created_at) VALUES(?,?,?)",
+                  (owner["user_id"], "example", "2026-12-22"))
+    referral = browser.post(url, json={"referral": "example"}).json()["nonce"]
+    assert referral != plain
+    assert browser.post(url, json={"referral": "example"}).json()["nonce"] == referral
+    assert press_button(browser) != referral
+
+
+def test_expired_code_is_not_reused_on_reload(client, tg):
+    nonce = press_button(client)
+    with db() as c:
+        c.execute("UPDATE login_requests SET expires=0 WHERE nonce=?", (nonce,))
+    assert press_button(client) != nonce

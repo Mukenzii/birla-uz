@@ -1,4 +1,4 @@
-import hashlib, hmac, os, secrets, time
+import hashlib, hmac, math, os, secrets, time
 from cryptography.fernet import Fernet
 from fastapi import HTTPException, Request
 from .db import db, DATA
@@ -56,7 +56,11 @@ def permit(user, roles=("owner","editor")):
 
 def rate_limit(ip):
     with db() as c:
-        c.execute("DELETE FROM attempts WHERE at<?",(time.time()-900,))
-        count=c.execute("SELECT COUNT(*) FROM attempts WHERE ip=?",(ip,)).fetchone()[0]
-        if count>=15:raise HTTPException(429,"Juda ko‘p urinish. 15 daqiqadan so‘ng qaytaring.")
-        c.execute("INSERT INTO attempts VALUES(?,?)",(ip,time.time()))
+        now = time.time()
+        c.execute("DELETE FROM attempts WHERE at<=?", (now - 900,))
+        count, oldest = c.execute("SELECT COUNT(*), MIN(at) FROM attempts WHERE ip=?", (ip,)).fetchone()
+        if count >= 15:
+            retry = max(1, math.ceil(oldest + 900 - now))
+            raise HTTPException(429, "Juda ko‘p urinish. 15 daqiqadan so‘ng qaytaring.",
+                                headers={"Retry-After": str(retry)})
+        c.execute("INSERT INTO attempts VALUES(?,?)", (ip, now))

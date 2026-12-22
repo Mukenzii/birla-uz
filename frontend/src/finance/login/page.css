@@ -361,3 +361,36 @@
   background: var(--color-brand-soft);
   color: var(--color-brand);
 }
+
+.login-qr { margin-top: 20px; text-align: center; --qr-paper: var(--color-ocean); }
+/* Black QR modules need a light surface in both themes. */
+[data-theme="dark"] .login-qr { --qr-paper: var(--color-ocean-light); }
+.login-qr-code {
+  display: block;
+  width: min(224px, 100%);
+  margin: auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 17%;
+  cursor: pointer;
+  color: var(--color-brand-fill);
+}
+.login-qr-code canvas { display: block; width: 100%; aspect-ratio: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .login-qr-code { cursor: default; }
+}
+.login-qr small { margin-top: 12px; }
+.login-entry .login-form button.ui-button.login-qr-start { margin-top: 12px; }
+.login-entry .login-form .login-qr + [role="status"] { margin-top: 16px; }
+@media (min-width: 851px) {
+  .login-form { text-align: center; padding-bottom: 0; }
+}
+
+.login-form .login-retry {
+  padding: 16px;
+  background: var(--color-ocean);
+  border-radius: var(--radius-control);
+  font-size: 16px;
+}
+.login-retry [role="timer"] { color: var(--color-ink); font-variant-numeric: var(--number-width); }

@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public retryAfter = 0,
   ) {
     super(serverMessage(message));
   }
@@ -57,7 +58,7 @@ export async function api<T = unknown>(
           : response.status >= 500 || response.status === 0
             ? "Сервер недоступен"
             : "Ошибка " + response.status;
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, Number(response.headers.get("Retry-After")) || 0);
   }
   return data as T;
 }
