@@ -1,0 +1,54 @@
+.seller-problems {
+  max-width: 1070px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+  scroll-margin-top: 32px;
+}
+.seller-problems h2 {
+  font-size: 32px;
+  line-height: 1.16;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+.seller-problems ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.seller-problems li {
+  padding: 28px 32px 32px;
+  border-radius: 24px;
+  background: #f5f6f8;
+}
+.seller-problems svg { display: block; color: #0166ff; }
+.seller-problems h3 {
+  margin: 24px 0 8px;
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.seller-problems p {
+  color: #5f6b76;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -.01em;
+  text-wrap: pretty;
+}
+@media (max-width: 900px) {
+  .seller-problems { max-width: 720px; padding-block: 16px 32px; }
+  .seller-problems li { padding: 22px; }
+  .seller-problems h3 { font-size: 20px; }
+}
+@media (max-width: 680px) {
+  .seller-problems { padding: 16px 16px 24px; }
+  .seller-problems h2 { font-size: 28px; }
+  .seller-problems ul { grid-template-columns: 1fr; gap: 12px; margin-top: 22px; }
+  .seller-problems li { padding: 20px; border-radius: 20px; }
+  .seller-problems h3 { margin-top: 16px; }
+  .seller-problems p { font-size: 15px; line-height: 1.5; }
+}

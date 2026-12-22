@@ -1,0 +1,104 @@
+{
+  "ru": {
+    "orders": {
+      "title": "Новые заказы: 2",
+      "suffix": " · 318 000 сум",
+      "lines": [
+        "Комплект постельного белья × 1 · 249 000 сум Sokin Home",
+        "Полотенца вафельные, 2 шт. × 1 · 69 000 сум Sokin Home"
+      ]
+    },
+    "stock": {
+      "title": "Заканчиваются товары",
+      "suffix": "",
+      "lines": [
+        "Полотенца вафельные, 2 шт. (Sokin Home) — 12 шт., хватит на ~2 дн.",
+        "Комплект постельного белья (Sokin Home) — 9 шт., хватит на ~3 дн."
+      ]
+    },
+    "moreOrders": {
+      "title": "Новые заказы: 2",
+      "suffix": " · 278 000 сум",
+      "lines": [
+        "Плед хлопковый 150 × 200 × 1 · 189 000 сум Sokin Home",
+        "Простыня на резинке × 1 · 89 000 сум Sokin Home"
+      ]
+    },
+    "moreStock": {
+      "title": "Заканчиваются товары",
+      "suffix": "",
+      "lines": [
+        "Плед хлопковый 150 × 200 (Sokin Home) — 8 шт., хватит на ~6 дн.",
+        "Наволочки из сатина, 2 шт. (Sokin Home) — 21 шт., хватит на ~6 дн."
+      ]
+    }
+  },
+  "en": {
+    "orders": {
+      "title": "New orders: 2",
+      "suffix": " · 318 000 sum",
+      "lines": [
+        "Bedding set × 1 · 249 000 sum Sokin Home",
+        "Waffle towels, set of 2 × 1 · 69 000 sum Sokin Home"
+      ]
+    },
+    "stock": {
+      "title": "Products running low",
+      "suffix": "",
+      "lines": [
+        "Waffle towels, set of 2 (Sokin Home) — 12 units, enough for ~2 days",
+        "Bedding set (Sokin Home) — 9 units, enough for ~3 days"
+      ]
+    },
+    "moreOrders": {
+      "title": "New orders: 2",
+      "suffix": " · 278 000 sum",
+      "lines": [
+        "Cotton throw 150 × 200 × 1 · 189 000 sum Sokin Home",
+        "Fitted sheet × 1 · 89 000 sum Sokin Home"
+      ]
+    },
+    "moreStock": {
+      "title": "Products running low",
+      "suffix": "",
+      "lines": [
+        "Cotton throw 150 × 200 (Sokin Home) — 8 units, enough for ~6 days",
+        "Satin pillowcases, set of 2 (Sokin Home) — 21 units, enough for ~6 days"
+      ]
+    }
+  },
+  "uz": {
+    "orders": {
+      "title": "Yangi buyurtmalar: 2",
+      "suffix": " · 318 000 so‘m",
+      "lines": [
+        "Choyshab to‘plami × 1 · 249 000 so‘m Sokin Home",
+        "Vafli sochiqlar, 2 dona × 1 · 69 000 so‘m Sokin Home"
+      ]
+    },
+    "stock": {
+      "title": "Tovarlar tugab bormoqda",
+      "suffix": "",
+      "lines": [
+        "Vafli sochiqlar, 2 dona (Sokin Home) — 12 dona, yana ~2 kunga yetadi",
+        "Choyshab to‘plami (Sokin Home) — 9 dona, yana ~3 kunga yetadi"
+      ]
+    },
+    "moreOrders": {
+      "title": "Yangi buyurtmalar: 2",
+      "suffix": " · 278 000 so‘m",
+      "lines": [
+        "Paxtali pled 150 × 200 × 1 · 189 000 so‘m Sokin Home",
+        "Rezinkali choyshab × 1 · 89 000 so‘m Sokin Home"
+      ]
+    },
+    "moreStock": {
+      "title": "Tovarlar tugab bormoqda",
+      "suffix": "",
+      "lines": [
+        "Paxtali pled 150 × 200 (Sokin Home) — 8 dona, yana ~6 kunga yetadi",
+        "Satin yostiq jildlari, 2 dona (Sokin Home) — 21 dona, yana ~6 kunga yetadi"
+      ]
+    }
+  }
+}

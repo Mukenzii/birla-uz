@@ -1,0 +1,31 @@
+.features { max-width:1070px; margin:auto; padding:60px 20px; scroll-margin-top:20px; }
+.features h2 { font-size:32px; font-weight:600; line-height:1.16; letter-spacing:-.02em; text-wrap:balance; }
+.feature-list { position:relative; margin-top:32px; min-height:432px; display:flex; flex-direction:column; justify-content:center; }
+.feature-item { width:40%; border-bottom:1px solid #e6e9ed; }
+.feature-item:last-child { border:0; }
+.feature-item h3 { font-size:22px; font-weight:600; line-height:1.25; }
+.feature-item button { display:flex; width:100%; align-items:center; text-align:left; padding:23px 0; outline-offset:-2px; background:none; border:0; letter-spacing:-.025em; }
+.feature-item button[aria-expanded=true] { color:#0166ff; cursor:default; }
+.feature-item p { font-size:16px; line-height:24px; letter-spacing:-.01em; color:#5f6b76; margin:-9px 12px 24px 0; text-wrap:pretty; }
+.feature-art { position:absolute; inset:0 0 0 auto; width:55%; border-radius:24px; background:linear-gradient(#0166ff,#0166ff),url(/assets/hero-bg.png) center top/cover; background-blend-mode:hue; display:flex; align-items:center; justify-content:center; padding:0 4%; }
+.feature-report { display:block; width:auto; max-width:100%; max-height:380px; border-radius:18px; }
+#feature-competitors .feature-report { background:white; padding:3.5%; }
+@media (prefers-reduced-motion:no-preference) {
+  .feature-report,.feature-item p { animation:rise .32s ease-out; }
+}
+@media(max-width:900px){
+  .features { max-width:720px; padding-block:32px; }
+  .feature-item h3 { font-size:20px; }
+  .feature-art { padding:0 3%; }
+
+}
+@media(max-width:680px){
+  .features { padding:32px 16px 24px; }
+  .features h2 { font-size:28px; }
+  .feature-list { margin-top:12px; }
+  .feature-item { width:100%; }
+  .feature-item button { scroll-margin-top:12px; padding:20px 0; }
+  .feature-item p { margin:-6px 0 16px; font-size:15px; line-height:1.5; }
+  .feature-art { position:static; width:100%; aspect-ratio:1.18; padding:24px 5%; background-size:cover,auto 132%; margin-bottom:16px; border-radius:20px; }
+  .feature-report { max-height:min(68vw,380px); border-radius:12px; }
+}

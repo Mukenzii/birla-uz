@@ -1,0 +1,57 @@
+.head-btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 7px 18px 7px 15px; border-radius: 14px;
+  font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.5px; white-space: nowrap;
+}
+
+@media (max-width: 400px) {
+  .head-btn { height: 36px; padding: 6px 12px; font-size: 15px; letter-spacing: -0.4px; }
+}
+
+/* Keep the hit area stationary while the raised face travels down to its base. */
+.raised-btn, .tg-logo {
+  --depth: 3px;
+  --button-base: #0044b9;
+  --button-face: radial-gradient(ellipse 85% 110% at 50% 115%, #338bff, #0166ff);
+  --button-shadow-color: rgb(0 0 0 / 35%);
+}
+.raised-btn:is(.head-btn, .store-submit, .market-submit) {
+  position: relative;
+  isolation: isolate;
+  color: #fff;
+  padding-block: 0 var(--depth);
+  transform: none;
+  transition: padding-block 140ms ease-out;
+}
+.raised-btn:is(.head-btn, .store-submit, .market-submit)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 var(--depth);
+  border-radius: inherit;
+  background: var(--button-face);
+  box-shadow: 0 var(--depth) var(--button-base), var(--button-shadow, 0 5px 7px -2px var(--button-shadow-color));
+  transition: transform 140ms ease-out, box-shadow 140ms ease-out, filter 140ms ease-out;
+}
+@media (hover:hover) {
+  .raised-btn:is(.head-btn, .store-submit, .market-submit):hover::before { filter: brightness(1.09); }
+}
+.raised-btn:is(.head-btn, .store-submit, .market-submit):active {
+  padding-block: var(--depth) 0;
+  transition-duration: 65ms;
+}
+.raised-btn:is(.head-btn, .store-submit, .market-submit):active::before {
+  transform: translateY(var(--depth));
+  box-shadow: 0 0 var(--button-base), var(--button-shadow-pressed, 0 1px 2px rgb(0 0 0 / 22%));
+  filter: brightness(.97);
+  transition-duration: 65ms;
+}
+.price-action .head-btn { height: 48px; }
+.price-action .head-btn, button.ui-button.head-btn.raised-btn {
+  min-height: 48px;
+  padding-inline: 24px;
+}
+button.ui-button.head-btn.raised-btn[data-variant="primary"] {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}

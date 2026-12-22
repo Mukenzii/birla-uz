@@ -1,0 +1,16 @@
+<svg width="1280" height="1280" viewBox="0 0 1280 1280" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="1280" height="1280" rx="640" fill="#0166FF"/>
+<mask id="mask0_22_29" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="1280">
+<path d="M1280 640C1280 1152.14 1152.14 1280 640 1280C127.86 1280 0 1152.14 0 640C0 127.86 127.86 0 640 0C1152.14 0 1280 127.86 1280 640Z" fill="white"/>
+</mask>
+<g mask="url(#mask0_22_29)">
+<rect width="1280" height="1280" fill="url(#paint0_linear_22_29)"/>
+</g>
+<path d="M940.003 410.668C950.003 364.001 916.67 344.001 880.003 360.668L276.67 594.001C230.003 610.668 230.003 640.668 270.003 654.001L423.336 704.001L776.67 484.001C793.336 474.001 806.67 480.668 793.336 494.001L506.67 754.001L496.67 910.668C513.336 910.668 520.003 904.001 530.003 894.001L603.336 824.001L763.336 944.001C793.336 964.001 816.67 954.001 826.67 914.001L940.003 410.668Z" fill="white"/>
+<defs>
+<linearGradient id="paint0_linear_22_29" x1="640" y1="0" x2="640" y2="1280" gradientUnits="userSpaceOnUse">
+<stop stop-color="#0166FF"/>
+<stop offset="1" stop-color="#428DFF"/>
+</linearGradient>
+</defs>
+</svg>

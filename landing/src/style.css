@@ -1,0 +1,394 @@
+@import "./fonts.css";
+
+/* All sizes, colours and spacing below are taken from the Figma frame "Birla" (8131:5636), designed at 1716px. */
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; background: #fff; }
+body { margin: 0; font-family: "Onest", sans-serif; color: #1a1a1a; background: #fff; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+img { display: block; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid #0166ff; outline-offset: 3px; }
+
+.page { position: relative; overflow-x: clip; }
+
+/* ── Header (8131:5781) ─────────────────────────────────── */
+.header { position: fixed; inset: 0 0 auto; z-index: 25; pointer-events:none; display: flex; justify-content: center; }
+/* Three columns with equal sides, so the navigation sits in the exact centre of the screen. */
+.header-inner {
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); column-gap: 24px; align-items: center;
+  width: 1200px; max-width: 100%; padding: 16px 20px;
+}
+.logo img { width: 100px; height: 36px; }
+.nav { display: flex; align-items: center; gap: 24px; }
+.nav a { font-size: 17px; line-height: 25.5px; font-weight: 500; letter-spacing: -0.34px; color: #fff; white-space: nowrap; }
+.nav-with-icon { display: inline-flex; align-items: center; gap: 2px; }
+.nav-icon { flex: none; width: 18px; height: 18px; opacity: .6; }
+.logo { justify-self: start; }
+.header-actions { display: flex; align-items: center; gap: 8px; justify-self: end; }
+.lang { display: inline-flex; align-items: center; justify-content: center; padding: 9px 18px 9px 14px; border: 0; border-radius: 100px; background: transparent; }
+.lang svg { width: 24px; height: 24px; color: #fff; }
+/* Language menu under the globe: English, Russian, Uzbek. */
+.lang-wrap { position: relative; }
+.lang-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 160px; margin: 0; padding: 6px; list-style: none;
+  border-radius: 16px; background: #fff; animation: rise .2s cubic-bezier(.2, .7, .2, 1) both;
+}
+.lang-menu button {
+  display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left;
+  font-size: 15px; line-height: 22.5px; font-weight: 500; letter-spacing: -0.15px; color: #1a1a1a;
+}
+.lang-menu button:hover { background: #f2f5fa; }
+.lang-menu button[aria-current="true"] { color: #0166ff; }
+.header-buttons { display: flex; align-items: flex-start; gap: 8px; }
+/* Burger menu: only on tablets and phones (see the ≤900px block). */
+.burger-wrap { display: none; }
+.burger { display: inline-flex; align-items: center; justify-content: center; padding: 7px; border: 0; border-radius: 12px; background: transparent; color: #fff; }
+.burger svg { width: 24px; height: 24px; }
+.mobile-menu {
+  position: absolute; z-index: 30; top: calc(100% - 4px); left: 16px; right: 16px; display: flex; flex-direction: column; gap: 12px; padding: 8px 8px 12px;
+  max-height: calc(100dvh - 88px); overflow-y: auto; border-radius: 20px; background: #fff; box-shadow: 0 16px 40px rgb(1 42 102 / 18%);
+  animation: rise .25s cubic-bezier(.2, .7, .2, 1) both;
+}
+.mobile-nav { display: flex; flex-direction: column; }
+.mobile-nav a {
+  display: flex; align-items: center; gap: 4px; padding: 14px 12px; border-bottom: 1px solid #eef0f3;
+  font-size: 17px; line-height: 25.5px; font-weight: 500; letter-spacing: -0.34px; color: #1a1a1a;
+}
+.mobile-nav a:last-child { border-bottom: 0; }
+.mobile-nav-icon { flex: none; width: 18px; height: 18px; opacity: .6; filter: brightness(0); }
+.mobile-video {
+  display: flex; align-items: center; justify-content: center; height: 44px; margin: 0 4px; border-radius: 14px; background: #eef4ff; color: #0166ff;
+  font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.5px;
+}
+/* Language choice inside the menu is for phones, where the globe is hidden. */
+.mobile-langs { display: none; gap: 6px; margin: 0 4px; padding: 4px; border-radius: 14px; background: #f2f5fa; }
+.mobile-langs button {
+  flex: 1; height: 36px; border: 0; border-radius: 10px; background: transparent;
+  font-size: 15px; line-height: 22.5px; font-weight: 500; letter-spacing: -0.15px; color: #1a1a1a;
+}
+.mobile-langs button[aria-pressed="true"] { background: #fff; color: #0166ff; }
+.head-btn.ghost { background: transparent; color: #fff; }
+
+/* ── Hero (8131:5751 + 8131:5753) ───────────────────────── */
+/* 1595px tall in the design: copy from y=134.75, cabinet box at y=681 (1400×843), FAQ from y=1594.79. */
+.hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; padding: 134.75px 0 70.8px; }
+/* Canvas: 1716×1234 image layer with a #0166ff hue blend on top, centred and cropped on narrower screens. */
+.hero-canvas {
+  position: absolute; z-index: -1; top: 0; left: 50%; width: 1716px; height: 1234px; transform: translateX(-50%); overflow: hidden;
+  background: url("/assets/hero-bg.png") 0 0 / 100% 100% no-repeat; isolation: isolate;
+}
+.hero-canvas::after { content: ""; position: absolute; inset: 0; background: #0166ff; mix-blend-mode: hue; }
+/* Performance: the hue-blended canvas is kept as its own GPU layer, so scrolling moves it instead of re-blending it every frame. */
+.hero-canvas { will-change: transform; contain: paint; }
+
+.hero-copy { display: flex; flex-direction: column; align-items: center; gap: 26px; width: 1000px; max-width: calc(100% - 40px); text-align: center; }
+.chip { text-decoration:none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 100px; }
+.chip-tag { padding: 4.5px 7px 3.5px 8px; border-radius: 100px; background: #fff; color: #0072e4; font-size: 14px; line-height: 16.8px; font-weight: 500; letter-spacing: -0.5px; }
+.chip-text { font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: -0.5px; color: #fff; white-space: nowrap; }
+.hero h1 {
+  display: flex; flex-direction: column; align-items: center; gap: 0; width: 1157px; max-width: calc(100vw - 40px);
+  font-size: 80.134px; line-height: 88.147px; font-weight: 600; letter-spacing: -.038em; color: #fff; text-wrap: balance;
+}
+@media (max-width: 620px) {
+  .hero h1[lang="en"] { font-size: min(9vw, 34px); line-height: 1.1; }
+}
+.hero h1 > span:first-child { margin-bottom: -7.3px; }
+.h1-soft { color: rgb(255 255 255 / 60%); }
+.hero-sub { width: 653px; max-width: 100%; font-size: 17px; line-height: 25.5px; font-weight: 400; letter-spacing: -0.34px; color: #fff; }
+
+.store-form { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 420px; max-width: 100%; }
+.store-box { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 6px 6px 16px; border-radius: 25px; background: #fff; overflow: hidden; }
+.store-field { flex: 1; display: flex; align-items: center; gap: 11px; min-width: 0; }
+.store-icon { width: 24px; height: 24px; flex: none; color: #98a3ae; }
+.store-field input {
+  flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; background: transparent;
+  font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: -0.5px; color: #1a1a1a;
+}
+.store-field input::placeholder { color: #b3b3b3; }
+.store-submit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 50px; padding: 7px 18px 7px 15px;
+  border: 0; border-radius: 18px; background: transparent; color: #fff;
+  font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.32px; white-space: nowrap;
+}
+.store-submit svg { width: 24px; height: 24px; flex: none; }
+.store-error { font-size: 14px; line-height: 21px; color: #fff; }
+
+/* Cabinet screenshot (8131:5780): transform translateX(-50%) translateZ(100px) rotateX(15deg) rotateY(-20deg),
+   radius 32.768px, white gradient from 49.941% down. No perspective is set in the design, so none here either. */
+.cabinet {
+  position: relative; flex: none; width: 1400px; max-width: calc(100vw - 40px); aspect-ratio: 1400 / 842.949; margin-top: 57.25px;
+  border-radius: 32.768px; overflow: hidden; transform: translateZ(100px) rotateX(15deg) rotateY(-20deg);
+}
+.cabinet img { width: 100%; height: 100%; object-fit: cover; border-radius: 32.768px; }
+.cabinet::after { content: ""; position: absolute; inset: 0; border-radius: 32.768px; background: linear-gradient(180deg, rgb(255 255 255 / 0%) 49.941%, #fff 100%); }
+
+/* ── FAQ (8131:5639) ────────────────────────────────────── */
+/* At least 497.5px tall as in the design (60px padding + 377.5px container); grows when answers are opened. */
+.faq { display: flex; justify-content: center; padding: 60px 0 0; min-height: 497.5px; }
+.faq-inner { display: grid; grid-template-columns: minmax(0, 327.328px) minmax(0, 678.672px); gap: 24px; width: 1070px; max-width: 100%; padding: 0 20px; align-items: start; }
+.faq h2 { font-size: 32px; line-height: 37.12px; font-weight: 600; letter-spacing: -0.64px; color: #1a1a1a; text-wrap: balance; }
+.faq-list { margin-top: -22px; }
+.faq-list details { border-bottom: 1px solid #e5e5e5; }
+.faq-list summary { list-style: none; cursor: pointer; display: flex; align-items: flex-start; justify-content: space-between; padding: 18px 0; }
+.faq-list summary::-webkit-details-marker { display: none; }
+.faq-list h3 { font-size: 17px; line-height: 26px; font-weight: 500; letter-spacing: -0.34px; color: #1a1a1a; text-wrap: pretty; }
+.faq-plus { flex: none; width: 24px; height: 24px; margin-top: 1px; color: #0166ff; }
+.faq-list details p { padding: 0 38px 18px 0; font-size: 16px; line-height: 24px; color: #5f6b76; }
+.faq-more { display: inline-flex; align-items: center; height: 62px; padding: 18px 0; font-size: 17px; line-height: 25.5px; font-weight: 500; letter-spacing: -0.34px; color: #0166ff; }
+/* The design rotates a chevron-down by -90° (8131:5688). */
+.faq-more-icon { flex: none; width: 20px; height: 20px; margin-left: 4px; transform: rotate(-90deg); }
+
+/* ── Footer (8131:5691) ─────────────────────────────────── */
+.footer { display: flex; flex-direction: column; align-items: center; gap: 32px; width: 1070px; max-width: 100%; margin: 0 auto; padding: 152px 0 88px; }
+.legal { width: 100%; padding: 21px 20px; font-size: 14px; line-height: 21px; letter-spacing: -0.14px; color: #728a96; text-wrap: pretty; }
+.legal::after { content: ""; display: block; height: 1px; margin-top: 38px; background: #e9e9e9; }
+.footer-grid {
+  display: grid; grid-template-columns: 179.72px 224.65px 224.65px 224.66px 224.66px; column-gap: 16px; row-gap: 32px;
+  width: 100%; padding: 0 20px; font-size: 15px; line-height: 22.5px; letter-spacing: -0.15px; color: #1a1a1a;
+}
+.footer-logo { width: 100px; height: 36px; }
+.footer-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.footer-col b { margin-bottom: 0; font-weight: 600; }
+.footer-col a { font-weight: 400; white-space: nowrap; }
+.footer-copy { opacity: .5; }
+
+/* ── Adaptive layouts ───────────────────────────────────── */
+/* The design is drawn at 1716px. Above 1240px the page is exactly the design; below it the same blocks
+   scale down in three steps: laptop (≤1240), tablet (≤900) and phone (≤560, with extra tightening at ≤400). */
+@media (max-width: 1240px) {
+  .hero h1 { font-size: 64px; line-height: 70px; }
+  .hero h1 > span:first-child { margin-bottom: -4px; }
+  .footer { width: 100%; max-width: 1070px; padding-top: 120px; }
+  .footer-grid { grid-template-columns: 140px repeat(3, minmax(0, 1fr)) auto; }
+}
+@media (max-width: 1100px) {
+  .head-btn.ghost { display: none; }
+}
+@media (max-width: 900px) {
+  .nav { display: none; }
+  .lang { padding: 9px; }
+  .burger-wrap { display: block; }
+  .header-inner { grid-template-columns: 1fr auto; }
+  .hero { padding: 112px 0 40px; }
+  /* The hero is shorter than the 1234px canvas here, so the canvas fills the hero instead of spilling over the FAQ. */
+  .hero-canvas { height: 100%; background-size: 1716px 100%; background-position: center top; }
+  .hero-copy { gap: 22px; }
+  .hero h1 { width: 680px; font-size: 52px; line-height: 58px; gap: 0; }
+  .hero h1 > span:first-child { margin-bottom: 0; }
+  .cabinet { margin-top: 40px; border-radius: 20px; }
+  .cabinet img, .cabinet::after { border-radius: 20px; }
+  .faq { min-height: 0; padding: 48px 0 0; }
+  .faq-inner { grid-template-columns: minmax(0, 1fr); gap: 24px; width: 720px; }
+  .faq-list { margin-top: 0; }
+  .footer { max-width: 720px; gap: 24px; padding: 72px 0 56px; }
+  .footer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 28px; }
+  .footer-logo, .footer-copy { grid-column: 1 / -1; }
+  .footer-copy { grid-row: 3; }
+  /* Long Russian and Uzbek links wrap instead of running past the screen edge. */
+  .footer-col a { white-space: normal; overflow-wrap: break-word; }
+}
+@media (max-width: 560px) {
+  .header-inner { padding: 14px 16px; }
+  /* On phones the language moves into the burger menu, which keeps the header on one line. */
+  .lang-wrap { display: none; }
+  .mobile-langs { display: flex; }
+  .hero { padding-top: 96px; }
+  .hero-copy { gap: 20px; max-width: calc(100% - 32px); }
+  .hero h1 { max-width: calc(100vw - 32px); font-size: 34px; line-height: 38px; }
+  .hero-sub { font-size: 16px; line-height: 24px; }
+  .store-box { flex-direction: column; align-items: stretch; gap: 8px; padding: 6px; border-radius: 22px; }
+  .store-field { height: 44px; padding: 0 10px; }
+  .store-submit { width: 100%; }
+  .cabinet { max-width: calc(100vw - 32px); margin-top: 32px; border-radius: 12px; }
+  .cabinet img, .cabinet::after { border-radius: 12px; }
+  .faq { padding-top: 40px; }
+  .faq-inner { padding: 0 16px; }
+  .faq h2 { font-size: 28px; line-height: 33px; }
+  .faq-list h3 { font-size: 16px; line-height: 24px; }
+  .faq-list details p { padding-right: 0; font-size: 15px; line-height: 22.5px; }
+  .footer { padding-top: 56px; }
+  .legal { padding: 16px; font-size: 13px; line-height: 19.5px; }
+  .legal::after { margin-top: 28px; }
+  .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 16px; }
+  .footer-copy { grid-row: auto; }
+  /* Resources has the longest links, so on phones it takes the full row. */
+  .footer-col:nth-child(4) { grid-column: 1 / -1; }
+}
+/* Small phones (iPhone SE and similar): a smaller logo and button keep the header on one line in every language. */
+@media (max-width: 400px) {
+  .header-inner { column-gap: 12px; }
+  .logo img { width: 80px; height: 29px; }
+  .header-actions { gap: 4px; }
+  .lang { padding: 7px; }
+  .hero h1 { font-size: 30px; line-height: 34px; }
+  .chip-text { font-size: 15px; }
+}
+
+/* ── Micro-animations ───────────────────────────────────── */
+/* Hero copy rises in one line after another; the cabinet follows and keeps the design's tilt at the top of the page.
+   --k goes from 1 (design pose) to 0.4 as the page scrolls, so the screenshot straightens a little on the way down. */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes cabinet-rise { from { opacity: 0; transform: translateY(60px); } }
+.rise { animation: rise .36s ease-out calc(var(--d, 0) * 55ms) backwards; }
+.form-rise { display: flex; justify-content: center; width: 100%; }
+.cabinet-rise { display: flex; justify-content: center; width: 100%; animation: cabinet-rise .52s cubic-bezier(.2,.7,.2,1) .24s backwards; }
+.cabinet { transform: translateZ(100px) rotateX(calc(15deg * var(--k, 1))) rotateY(calc(-20deg * var(--k, 1))); }
+
+/* Controls: a gentle lift on hover and a press on click. */
+.nav a, .footer-col a, .faq-more { transition: opacity .2s ease, color .2s ease; }
+.nav a:hover { opacity: .75; }
+.head-btn { transition: transform .2s cubic-bezier(.2, .7, .2, 1), background-color .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.head-btn.ghost:hover { background: rgb(255 255 255 / 14%); transform: translateY(-1px); }
+
+.head-btn:active { transform: scale(.97); }
+.store-box { transition: box-shadow .25s ease; }
+.store-box:focus-within { box-shadow: 0 0 0 4px rgb(255 255 255 / 30%); }
+.faq-more:hover { color: #0a4fd6; }
+.footer-col a:hover { color: #0166ff; }
+
+@media screen and (prefers-reduced-motion:no-preference) {
+  [data-reveal="pending"]:not(:focus-within) { opacity:0; }
+}
+
+.faq-list summary h3 { transition: color .2s ease; }
+.faq-list summary:hover h3 { color: #0166ff; }
+.faq-plus { transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.faq-list details[open] .faq-plus { transform: rotate(45deg); }
+:root { interpolate-size: allow-keywords; }
+.faq-list details::details-content { block-size: 0; overflow: hidden; transition: block-size .35s cubic-bezier(.2, .7, .2, 1), content-visibility .35s allow-discrete; }
+.faq-list details[open]::details-content { block-size: auto; }
+.faq-list details p { opacity: 0; transform: translateY(-4px); transition: opacity .3s ease .05s, transform .3s ease .05s; }
+.faq-list details[open] p { opacity: 1; transform: none; }
+
+/* Pinned store form, "island input" (8135:1315): fixed to the bottom centre, slides up once the hero form has scrolled away.
+   Dark glass with a 50px backdrop blur, white text and icons. The design's 8% black is darkened to 72% so white text reads on the white page. */
+.pinned-form {
+  position: fixed; z-index: 20; left: 50%; bottom: 24px; width: 420px; max-width: calc(100vw - 32px);
+  transform: translate(-50%, calc(100% + 40px)); opacity: 0; pointer-events: none; visibility: hidden;
+  transition: transform .45s cubic-bezier(.2, .7, .2, 1), opacity .3s ease, visibility 0s linear .45s;
+}
+/* Performance: visibility drops the hidden island (and its 50px backdrop blur) from rendering once it has slid away. */
+.pinned-form.is-shown { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.pinned-form .store-box { background: rgb(20 20 20 / 72%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pinned-form .store-box:focus-within { box-shadow: none; }
+.pinned-form .store-icon { color: #fff; }
+.pinned-form .store-field input { color: #fff; }
+.pinned-form .store-field input::placeholder { color: #fff; }
+.pinned-form .store-form { flex-direction: column-reverse; }
+.pinned-form .store-error { padding: 4px 12px; border-radius: 10px; background: #1a1a1a; color: #fff; }
+@media (max-width: 560px) {
+  .pinned-form { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::details-content { animation: none !important; transition: none !important; }
+  html { scroll-behavior:auto; }
+  .faq-list details p { opacity: 1; transform: none; }
+}
+
+.getting-started {
+  --step-gap:clamp(48px, calc(30vw - 222px), 100px);
+  max-width:1070px; margin:auto; padding:104px 20px;
+  display:grid; grid-template-columns:1fr auto; gap:80px 32px; align-items:center;
+}
+.getting-started h2 { font-size:32px; font-weight:600; line-height:1.16; letter-spacing:-.02em; text-wrap:balance; }
+.getting-started ol { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,1fr); gap:var(--step-gap); margin:0; padding:0; list-style:none; }
+.getting-started li { position:relative; }
+.getting-started li:not(:last-child)::after { content:""; position:absolute; top:20px; left:56px; right:calc(16px - var(--step-gap)); height:1px; background:#e6e9ed; }
+.getting-started li span { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:#edf3ff; color:#0166ff; font-weight:600; font-size:18px; }
+.getting-started h3 { margin:40px 0 20px; font-size:22px; line-height:1.25; font-weight:600; letter-spacing:-.025em; }
+.getting-started p { color:#5f6b76; font-size:16px; line-height:24px; letter-spacing:-.01em; text-wrap:pretty; }
+.getting-started .head-btn { grid-area:1/2; color:#1a1a1a; background:#f5f6f8; padding:0 20px; height:44px; }
+.getting-started .head-btn:hover { background:#e9ebef; }
+@media(max-width:900px) {
+  .getting-started { max-width:720px; padding-block:64px; row-gap:56px; --step-gap:40px; }
+  .getting-started h3 { font-size:20px; }
+}
+@media(max-width:680px) {
+  .getting-started { padding:52px 16px; grid-template-columns:1fr; gap:48px; }
+  .getting-started h2 { font-size:28px; }
+  .getting-started ol { grid-template-columns:1fr; gap:48px; }
+  .getting-started li { padding-left:66px; }
+  .getting-started li span { position:absolute; left:0; }
+  .getting-started li:not(:last-child)::after { left:20px; width:1px; height:auto; top:48px; bottom:-40px; }
+  .getting-started h3 { margin:0 0 14px; }
+  .getting-started .head-btn { grid-area:auto; }
+}
+
+.forecast-preview { max-width:1070px; margin:auto; padding:80px 20px; }
+.forecast-panels { display:grid; grid-template-columns:38% 56%; gap:6%; align-items:center; }
+.forecast-preview h2 { font-size:clamp(32px,3.6vw,40px); line-height:1.1; font-weight:600; letter-spacing:-.035em; text-wrap:balance; }
+.forecast-intro { display:grid; gap:24px; justify-items:start; }
+.forecast-preview p { min-height:96px; color:#5f6b76; font-size:16px; line-height:24px; letter-spacing:-.01em; text-wrap:pretty; }
+.forecast-switch { display:flex; padding:4px; background:#f5f6f8; border-radius:16px; }
+.forecast-switch button { border:0; background:none; padding:12px 18px; border-radius:12px; font-size:15px; font-weight:500; }
+.forecast-switch button[aria-pressed=true] { background:white; color:#0166ff; }
+.forecast-stage {
+  display:grid; place-items:center; aspect-ratio:1.12; padding:6%;
+  border-radius:32px; background:#edf3ff url("./forecast-dots.svg") center;
+}
+.forecast-stage img { display:block; min-width:0; width:100%; height:auto; background:white; border-radius:20px; }
+@media(prefers-reduced-motion:no-preference) {
+  .forecast-stage img { animation:rise .3s ease-out; }
+}
+@media(max-width:900px) {
+  .forecast-preview { max-width:720px; padding-block:48px; }
+  .forecast-panels { grid-template-columns:minmax(0,1fr); gap:28px; }
+  .forecast-intro { gap:18px; }
+  .forecast-preview p { min-height:0; }
+  .forecast-stage { border-radius:24px; }
+}
+@media(max-width:680px) {
+  .forecast-preview { padding:40px 16px; }
+  .forecast-preview h2 { font-size:28px; }
+  .forecast-stage { padding:4%; }
+  .forecast-stage img { border-radius:14px; }
+  .forecast-switch button { padding-inline:14px; }
+}
+
+/* Keep the transparent hero navigation at the top. */
+html { scroll-padding-top:88px; }
+.header-inner { pointer-events:auto; }
+.header.is-floating { top:max(12px, env(safe-area-inset-top)); }
+.is-floating .header-inner {
+  position:relative;
+  width:1030px;
+  max-width:calc(100% - 32px);
+  padding:6px 6px 6px 22px;
+  border-radius:25px;
+  background:rgb(20 20 20 / 72%);
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+}
+.is-floating .logo img { width:80px; height:auto; }
+.is-floating .nav a { font-size:16px; }
+.is-floating .lang { padding:9px; }
+.is-floating .head-btn { height:44px; padding:0 18px; border-radius:19px; color:white; }
+.hero .store-submit.raised-btn, .market-submit.raised-btn {
+  --button-base: #145edf;
+  --button-shadow: 0 4px 10px -3px rgb(0 71 180 / 16%);
+  --button-shadow-pressed: 0 1px 3px rgb(0 71 180 / 10%);
+}
+.head-btn.solid {
+  background: #fff;
+  color: #1a1a1a;
+}
+.is-floating .head-btn.ghost { padding-inline:12px; }
+.is-floating .demo-secondary { background:rgb(255 255 255 / 14%); }
+.is-floating .demo-secondary:hover { background:rgb(255 255 255 / 22%); }
+.is-floating .lang:hover { background:rgb(255 255 255 / 14%); }
+.is-floating .mobile-menu { top:calc(100% + 8px); left:0; right:0; }
+@media (max-width:900px) {
+  .is-floating .header-inner { padding-inline:18px 6px; column-gap:8px; }
+  .is-floating .header-buttons { order:1; }
+  .is-floating .head-btn { height:40px; border-radius:17px; padding-inline:14px; }
+}
+@media (max-width:400px) {
+  .is-floating .header-inner { max-width:calc(100% - 20px); padding-left:14px; }
+  .is-floating .logo img { width:68px; }
+  .is-floating .head-btn { font-size:14px; padding-inline:10px; }
+}

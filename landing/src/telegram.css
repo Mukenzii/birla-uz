@@ -1,0 +1,120 @@
+.tg-preview {
+  max-width:1110px;
+  padding:80px 20px;
+  margin:auto;
+  display:grid;
+  scroll-margin-top:20px;
+}
+.tg-intro {
+  grid-area:2/1;
+  text-align:center;
+  padding:32px 0;
+}
+.tg-intro h2 {
+  font-size:clamp(36px,5vw,60px);
+  font-weight:600;
+  letter-spacing:-.04em;
+  line-height:1.12;
+  text-wrap:balance;
+}
+.tg-intro p {
+  max-width:520px;
+  margin:20px auto 0;
+  color:#5f6b76;
+  line-height:1.5;
+  letter-spacing:-.01em;
+  text-wrap:balance;
+}
+.tg-messages { grid-area:1/1/4/2; display:grid; grid-template-rows:subgrid; pointer-events:none; }
+.tg-feed {
+  display:grid;
+  grid-row:1/4;
+  grid-template-rows:subgrid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:32px;
+}
+.tg-feed article {
+  width:min(100%,404px);
+  align-self:center;
+  padding:16px 20px 24px;
+  position:relative;
+  border-radius:22px 22px 22px 5px;
+  background:#edf3ff;
+  transform-origin:bottom left;
+}
+.tg-feed [data-slot="0"] { grid-area:1/1; margin-bottom:44px; }
+.tg-feed [data-slot="1"] { grid-area:1/2; justify-self:end; margin-top:44px; }
+.tg-feed [data-slot="2"] { grid-area:3/2; justify-self:end; margin-top:44px; }
+.tg-feed [data-slot="3"] { grid-area:3/1; margin-bottom:44px; }
+.tg-feed h3 { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; letter-spacing:-.02em; }
+.tg-feed svg { color:#0166ff; flex:none; }
+.tg-feed p { margin-top:6px; font-size:14px; line-height:1.45; color:#525968; text-wrap:pretty; }
+.tg-feed time { position:absolute; right:16px; bottom:7px; color:#65758d; font-size:12px; line-height:16px; }
+.tg-feed article::before {
+  content:"";
+  position:absolute;
+  bottom:0;
+  left:-44px;
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  background:#0166ff url("/assets/telegram/birla-avatar.png") center / cover no-repeat;
+}
+.tg-feed [data-position="-1"] { opacity:0; }
+@media(prefers-reduced-motion:no-preference) {
+  .tg-feed [data-position="-1"] { animation:tg-out .24s ease-in forwards; }
+  .tg-feed [data-position="2"] { animation:tg-in .32s cubic-bezier(.2,.75,.25,1) both; }
+}
+@keyframes tg-in {
+  from { opacity:0; filter:blur(3px); transform:translateY(-8px); }
+  to { opacity:1; filter:none; transform:none; }
+}
+@keyframes tg-out {
+  from { opacity:1; filter:none; transform:none; }
+  to { opacity:0; filter:blur(3px); transform:translateY(-16px) scale(.97); }
+}
+@media(min-width:761px) {
+  .tg-feed { padding-left:44px; column-gap:56px; }
+}
+@media(max-width:900px) {
+  .tg-preview { padding-block:48px; }
+}
+@media(max-width:760px) {
+  .tg-preview { padding:40px 16px; max-width:532px; }
+  .tg-intro h2 { font-size:clamp(28px,7.6vw,36px); }
+  .tg-intro p { margin-top:16px; }
+  .tg-feed { grid-template-columns:1fr; padding-left:38px; }
+  .tg-feed article { margin:0; padding:14px 16px 24px; }
+  .tg-feed article:is([data-slot="0"],[data-slot="2"]) { grid-area:1/1; }
+  .tg-feed article:is([data-slot="1"],[data-slot="3"]) { grid-area:3/1; }
+  .tg-feed [data-position="-1"] { animation:none; visibility:hidden; }
+  .tg-feed [data-position="0"] { opacity:0; }
+  @media(prefers-reduced-motion:no-preference) {
+    .tg-feed [data-position="0"] { animation:tg-out .16s ease-in forwards; }
+    .tg-feed [data-position="2"] { animation-delay:.16s; }
+  }
+  .tg-feed article::before { width:30px; height:30px; left:-38px; }
+}
+.tg-brand { white-space:nowrap; }
+.tg-logo {
+  --mark:url("./icons/telegram-service.svg");
+  display:inline-block;
+  position:relative;
+  width:1.22em;
+  height:1.22em;
+  margin:0 .28em 0 .08em;
+  vertical-align:-.21em;
+}
+.tg-logo::before, .tg-logo::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  mask:var(--mark) center/contain no-repeat;
+}
+.tg-logo::before {
+  transform:translateY(var(--depth));
+  background:var(--button-base);
+}
+.tg-logo::after {
+  background:url("./icons/telegram-plane.svg") center/contain no-repeat, var(--button-face);
+}
