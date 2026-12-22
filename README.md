@@ -1,8 +1,10 @@
 # Birla
 
+Local split hero preview — start the API on port 8886 and run `npm run dev` in `landing` on port 5186. Header and hero share 24px side margins, reduced to 12px at widths up to 620px. The globe menu sits 8px below the floating header and matches the header surface, with separate backdrop layers so each blurs the page behind it. Sign-in keeps its gray background in the white header. The desktop heading and description align at cap height. The hero uses the pricing particles at 75% density and 70% opacity. It shows a localized dashboard preview with scroll-linked tilt.
+
 Analytics and automation for marketplace sellers, built first for **Uzum** sellers in Uzbekistan, with **Wildberries** and **Ozon** account analytics alongside. It covers own-store sales and profit, stock and supply, review auto-replies, Telegram alerts and reports, forecasts, product-card creation, and public Uzum market research.
 
-- **Current release: 0.22.0.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
+- **Current release: 0.22.1.** `frontend/package.json` is the single source of truth. The sidebar, About page and `/api/health` all read it. Release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **Working branch:** `feat/birla-buyouts-prototype`.
 - **Stack:** FastAPI + SQLite backend in one Python process with background worker threads, and a React + Vite + TypeScript frontend with the Birla UI kit.
 - **Languages:** the interface, AI advice and Telegram messages are available in Russian, English and Uzbek (Latin script).

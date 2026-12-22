@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.1 — 2026-12-22
+
+- Enlarge the mobile split hero title and keep the three localized lines.
+- Hide the pinned store form at widths up to 900px in the split landing preview.
+- Share desktop navigation links with the burger menu and include sign-in and free analysis.
+- Share the floating header glass background and blur with the mobile navigation menu.
+- Keep the gray sign-in background in the white header.
+- Add a lighter version of the pricing particles behind the hero.
+- Preview a responsive split landing hero with aligned 24px side margins (12px on phones), a globe menu with independent background blur and an 8px gap below the floating header, top-aligned desktop copy, an inline store check and a tilted dashboard preview without playback controls.
+
 ## 0.22.0 — 2026-12-22
 
 - Grant seven free days on new Telegram signups and fresh admin trials. Keep existing end dates and the independent three-store analysis allowance. Update Russian, Uzbek and English copy.

@@ -52,12 +52,11 @@ function hash(index: number, channel: number) {
   return ((value ^ (value >>> 15)) >>> 0) / 4294967296
 }
 
-/** `count` is how many motes are in the air at once; omit it for the reference density. */
-function particlesAt(time: number, width: number, height: number, count?: number): Particle[] {
+function particlesAt(time: number, width: number, height: number, density: number): Particle[] {
   const spanX = width - PARTICLE_INSET * 2
   const spanY = height - PARTICLE_INSET * 2
   if (spanX <= 0 || spanY <= 0) return []
-  const rate = Math.min(count ?? PARTICLE_DENSITY * spanX * spanY * PARTICLE_LIFE, PARTICLE_MAX) / PARTICLE_LIFE
+  const rate = Math.min(PARTICLE_DENSITY * spanX * spanY * PARTICLE_LIFE, PARTICLE_MAX) * density / PARTICLE_LIFE
   // Also turns away NaN.
   if (!(rate > 0)) return []
   const particles: Particle[] = []
@@ -78,7 +77,7 @@ function particlesAt(time: number, width: number, height: number, count?: number
 }
 
 
-export function RisingDust() {
+export function RisingDust({ density = 1 }: { density?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -91,7 +90,7 @@ export function RisingDust() {
     const draw = (time: number) => {
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = "#fff";
-      for (const p of particlesAt(time / 1000, width, height)) {
+      for (const p of particlesAt(time / 1000, width, height, density)) {
         ctx.globalAlpha = p.alpha;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
@@ -126,6 +125,6 @@ export function RisingDust() {
       reduced.removeEventListener("change", update);
       document.removeEventListener("visibilitychange", update);
     };
-  }, []);
+  }, [density]);
   return <canvas className="rising-dust" ref={ref} aria-hidden="true" />;
 }
