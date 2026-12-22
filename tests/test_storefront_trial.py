@@ -98,7 +98,7 @@ def test_cached_plan_fallback_and_provider_budget(client,monkeypatch):
     def reply(obj):
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(obj)))])
     plan = {lang:[lang+str(i) for i in range(3)] for lang in trial.LANGUAGES}
-    raw = {lang:[steps[0], "Compare with [RIVAL]", steps[2]] for lang, steps in plan.items()}
+    raw = {lang:[steps[0], "[RIVAL] Test a new photo.", steps[2]] for lang, steps in plan.items()}
     call.side_effect = [reply({"en":[]}),reply(raw)]
     first = create(client,"mybooks").json()["id"]
     path = API+"/"+first+"/plan"
@@ -109,7 +109,10 @@ def test_cached_plan_fallback_and_provider_budget(client,monkeypatch):
     assert client.post(path).is_success
     result = view(client,first).json()
     for lang in plan:
-        plan[lang][1] = "Compare with " + result["report"]["rivals"][0]["title"]
+        step = result["plan"][lang][1]
+        assert result["report"]["rivals"][0]["title"] in step and step.endswith("Test a new photo.")
+        assert "[RIVAL]" not in step
+        plan[lang][1] = step
     assert result["plan"] == plan
     assert client.get(API).json()["remaining"] == 2
     client.cookies.clear()
@@ -122,7 +125,9 @@ def test_cached_plan_fallback_and_provider_budget(client,monkeypatch):
     payload = call.call_args.kwargs["messages"][1]["content"]
     assert "test-key" not in payload and "mybooks" in payload
     assert "tenant" not in payload and "cookie" not in payload
-    products = json.loads(payload)["products"]
+    assert json.loads(payload)["focus"]["reviews"] == 0
+    assert json.loads(payload)["focus"]["rating"] is None
+    products = result["report"]["products"]
     assert next(p for p in products if p["reviews"] == 0)["rating"] is None
     assert products[0]["rating"] == 4.4
 
@@ -136,5 +141,51 @@ def test_public_route_even_with_cookie(client):
 def test_rival_must_come_from_report():
     advice = {lang: ["Choose", "Compare with Rasim", "Measure"] for lang in trial.LANGUAGES}
     assert trial.bind_rival(advice, [{"title": "Big Books"}]) == {}
+    invented = {lang: ["Choose", "Do what [RIVAL] does", "Measure"] for lang in trial.LANGUAGES}
+    assert trial.bind_rival(invented, [{"title": "Big Books"}]) == {}
     no_peer = {lang: ["Choose", "Add sample pages", "Measure"] for lang in trial.LANGUAGES}
     assert trial.bind_rival(no_peer, []) == no_peer
+    no_peer["en"][1] = "Upload an interactive PDF."
+    assert trial.bind_rival(no_peer, []) == {}
+
+
+def test_price_comparisons_exclude_variants_and_ambiguous_titles():
+    def item(n, title, price=80, cat=1):
+        return dict(id=n, title=title, min_price=price, category_id=cat, reviews=None)
+
+    ours = [item(1, "O‘qish — birinchi kitob"), item(2, "Robot model Pro 15"),
+            item(3, "Yellow small toy"), item(4, "Puzzle box of animals"),
+            item(5, "Green canvas bag"), item(6, "Tablet pro 1.5"), item(7, "Large cotton shirt")]
+    peers = [{"slug": "a", "products": [item(8, "O'QISH birinchi kitob", 120),
+              item(9, "Robot model Pro 16"), item(10, "Yellow small toy", cat=2),
+              item(11, "Puzzle box of animals"), item(12, "Puzzle box of animals"),
+              item(13, "Green canvas bag", None), item(14, "Tablet pro 1 5"),
+              item(15, "Large cotton shirt", 70)]},
+             {"slug": "b", "products": [item(16, "Large cotton shirt")]}]
+    pairs = trial.price_pairs(ours, peers)
+    assert (pairs["count"], pairs["lower"], pairs["higher"]) == (3, 1, 1)
+    assert [(p["id"], p["difference"]) for p in pairs["examples"]] == [(1, -40), (7, 10), (7, 0)]
+    assert trial.price_pairs(ours, [])["examples"] == []
+    context, rivals = trial.plan_context({"matches":pairs, "store":{}, "rivals":list(reversed(peers))})
+    assert context["focus"]["id"] == 1 and rivals == [peers[0]]
+
+
+def test_mix_omits_unknown_counts_and_keeps_zeroes():
+    mix = trial.review_mix([{"reviews":n} for n in (0, None, 10, 15, 5, 2)])
+    assert mix == {"sample":5, "empty":1, "total":32, "top":30}
+
+
+def test_upgrade_after_exhaustion_preserves_quota_and_id(client):
+    with db() as c:
+        seed(c)
+    start(client)
+    first = create(client, "mybooks").json()["id"]
+    for name in ["bigbooks", "tinybooks"]:
+        assert create(client, name).is_success
+    with db() as c:
+        c.execute("UPDATE storefront_reports SET facts=json_remove(facts,'$.matches') WHERE id=?", (first,))
+    assert create(client,"mybooks").json() == {"id":first}
+    state = view(client,first).json()
+    assert state["remaining"] == 0 and "matches" in state["report"]
+    assert len(state["report"]["unreviewed"]) == 3
+    assert create(client, "toyland").status_code == 429

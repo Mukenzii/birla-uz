@@ -101,17 +101,38 @@ def check_public_report(page):
     assert urlsplit(page.url).path == "/store-analysis"
     expect(page.locator(".audit-plan")).to_contain_text("Shop Beta")
     expect(page.locator(".audit-quota")).to_contain_text("2 / 3")
+    # Old snapshots still render and can opt into the new analysis.
+    expect(page.get_by_text("Get the detailed comparison for free")).to_be_visible()
+    report["products"].extend(dict(title="Item "+str(i), id=str(i), min_price=42000, reviews=8, rating=4.8)
+                              for i in [124,125])
+    store["mix"] = dict(top=32,total=48,empty=2,sample=14)
+    report["rivals"][0]["mix"] = dict(top=22,total=48,empty=0,sample=12)
+    report["matches"] = dict(count=4, lower=4, higher=0, examples=[
+        dict(title="Matching offer "+str(i), id=str(i), price=38000, reviews=16, peer="beta",
+             peer_id=str(10+i), peer_price=49000, peer_reviews=None, difference=-11000) for i in range(4)])
+    report["unreviewed"] = [dict(id="888",title="New item")]
     use_ai = True
     page.reload()
     for lang in COPY:
         page.locator(f".language-switch button[lang={lang}]").click()
         expect(page.locator(".audit-plan li").first).to_contain_text(lang + "0")
         expect(page.locator(".audit-head")).not_to_contain_text("M12")
+        compare = page.locator(".audit-matches button")
+        compare.click()
+        expect(page.locator(".audit-matches article")).to_have_count(4)
+        expect(page.locator(".audit-target a").last).to_have_attribute("href", f"https://uzum.uz/{'ru' if lang=='ru' else 'uz'}/product/item-10")
+        show = page.locator(".audit-insights + button")
+        show.click()
+        expect(page.locator(".audit-empty-items")).to_contain_text("New item")
+        expect(page.locator(".audit-insights .ui-number").first).to_contain_text("66.7%" if lang == "en" else "66,7%")
         for width in (320, 768, 1024, 1440):
             page.set_viewport_size({"width": width, "height": 800})
             assert page.evaluate("""() => document.documentElement.scrollWidth === innerWidth &&
-                [...document.querySelectorAll('.audit-row, .audit-plan li, .ui-metric, .audit-cta')]
+                [...document.querySelectorAll('.audit-row, .audit-plan li, .ui-metric, .audit-cta, .audit-insights, .audit-breakdown, .audit-target')]
                     .every(el => el.scrollWidth <= el.clientWidth+1)"""), (width, lang)
+        show.click()
+        compare.click()
+        expect(page.locator(".audit-matches article")).to_have_count(3)
     assert posted == [{"shop": "alpha"}]
     link = page.locator(".audit-cta a")
     assert "ref=trial-check" in link.get_attribute("href")

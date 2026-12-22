@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import type { Lang } from "./i18n";
 
 type Shop = {slug:string; title:string};
-type Store = Shop & {observed_at:string; rating:number|null; reviews:number|null; orders:number|null; price:number|null; total_products:number|null; listed:number};
+type Mix = {sample:number; empty:number; total:number; top:number};
+type Store = Shop & {mix?:Mix; observed_at:string; rating:number|null; reviews:number|null; orders:number|null; price:number|null; total_products:number|null; listed:number};
 export type Report = {
   store: Store; rivals: Store[]; estimated_30d:number|null; price_gap_pct:number|null;
   discounted:number; priced:number; no_reviews:number; reviewed_sample:number; review_change:{delta:number;since:string}|null;
+  matches?:{count:number; lower:number; higher:number; examples:{
+    id:string; title:string; price:number; reviews:number|null; peer:string; peer_id:string;
+    peer_price:number; peer_reviews:number|null; difference:number;
+  }[]};
+  unreviewed?:{id:string;title:string}[];
   products:{id:string; title:string; reviews:number|null; min_price:number|null; rating:number|null}[];
 };
 type Trial = {

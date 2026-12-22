@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 — 2026-12-22
+
+- Added title-level price comparisons to the free Uzum analysis, with direct links, observed prices, review counts and the largest price differences. Titles alone cannot confirm identical variants.
+- Added review concentration, competitor benchmarks, listings without reviews and a seven-day experiment linked to a specific offer. The sign-up prompt explains how to check profit using connected data.
+- Earlier reports can be upgraded once without consuming a new store allowance. The public analysis continues to work without OpenAI.
+
 ## 0.19.0 — 2026-12-22
 
 - Added a public, multilingual Uzum store report on `/store-analysis` with Birla UI kit cards, rival comparisons, product review signals and a sign-in call to action. Only public observations are used. Coverage varies by store.
