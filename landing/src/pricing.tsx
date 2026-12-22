@@ -33,7 +33,7 @@ const copy = {
       ["Telegram bot", "Get daily and weekly reports, new order alerts and low-stock warnings"],
       ["Team access", "Invite teammates and assign roles in a shared workspace"],
     ],
-    question: "How many stores do you run?", extra: "Each additional store costs 50 000 sum per month",
+    question: "How many stores do you run?", extra: "Each additional store costs 50,000 sum per month",
     minus: "Remove a store", plus: "Add a store",
   },
   uz: {
@@ -95,7 +95,7 @@ export function Pricing({lang, href}: {lang: Lang; href: string}) {
     setCount(next);
     tick();
   }
-  const format = new Intl.NumberFormat("fr-FR").format;
+  const format = new Intl.NumberFormat(lang).format;
   const amount = basePrice + Math.max(0, count - included) * extraPrice;
   return <section className="pricing" id="pricing" aria-labelledby="pricing-title">
     <div className="price-banner">

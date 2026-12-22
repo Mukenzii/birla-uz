@@ -36,10 +36,10 @@
   "en": {
     "orders": {
       "title": "New orders: 2",
-      "suffix": " · 318 000 sum",
+      "suffix": " · 318,000 sum",
       "lines": [
-        "Bedding set × 1 · 249 000 sum Sokin Home",
-        "Waffle towels, set of 2 × 1 · 69 000 sum Sokin Home"
+        "Bedding set × 1 · 249,000 sum Sokin Home",
+        "Waffle towels, set of 2 × 1 · 69,000 sum Sokin Home"
       ]
     },
     "stock": {
@@ -52,10 +52,10 @@
     },
     "moreOrders": {
       "title": "New orders: 2",
-      "suffix": " · 278 000 sum",
+      "suffix": " · 278,000 sum",
       "lines": [
-        "Cotton throw 150 × 200 × 1 · 189 000 sum Sokin Home",
-        "Fitted sheet × 1 · 89 000 sum Sokin Home"
+        "Cotton throw 150 × 200 × 1 · 189,000 sum Sokin Home",
+        "Fitted sheet × 1 · 89,000 sum Sokin Home"
       ]
     },
     "moreStock": {

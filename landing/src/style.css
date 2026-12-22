@@ -1,3 +1,4 @@
+@import "../../frontend/src/finance/ui/tokens.css";
 @import "./fonts.css";
 
 /* All sizes, colours and spacing below are taken from the Figma frame "Birla" (8131:5636), designed at 1716px. */
@@ -29,20 +30,18 @@ img { display: block; }
 .nav-icon { flex: none; width: 18px; height: 18px; opacity: .6; }
 .logo { justify-self: start; }
 .header-actions { display: flex; align-items: center; gap: 8px; justify-self: end; }
-.lang { display: inline-flex; align-items: center; justify-content: center; padding: 9px 18px 9px 14px; border: 0; border-radius: 100px; background: transparent; }
-.lang svg { width: 24px; height: 24px; color: #fff; }
-/* Language menu under the globe: English, Russian, Uzbek. */
-.lang-wrap { position: relative; }
-.lang-menu {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 160px; margin: 0; padding: 6px; list-style: none;
-  border-radius: 16px; background: #fff; animation: rise .2s cubic-bezier(.2, .7, .2, 1) both;
+.language-switch {
+  display: flex; padding: var(--space-4); border-radius: var(--radius-14);
+  background: rgb(255 255 255 / 14%); color: var(--color-on-brand);
 }
-.lang-menu button {
-  display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 10px; background: transparent; text-align: left;
-  font-size: 15px; line-height: 22.5px; font-weight: 500; letter-spacing: -0.15px; color: #1a1a1a;
+.language-switch button {
+  border: 0; background: transparent; border-radius: var(--radius-12);
+  min-width: var(--space-40); height: var(--control-sm); padding: 0;
+  font-size: var(--text-label); font-weight: 600;
 }
-.lang-menu button:hover { background: #f2f5fa; }
-.lang-menu button[aria-current="true"] { color: #0166ff; }
+.language-switch button:hover { background: rgb(255 255 255 / 14%); }
+.language-switch button[aria-pressed="true"] { background: var(--color-on-brand); color: var(--color-brand-hover); }
+.language-switch button:focus-visible { outline-color: var(--color-on-brand); }
 .header-buttons { display: flex; align-items: flex-start; gap: 8px; }
 /* Burger menu: only on tablets and phones (see the ≤900px block). */
 .burger-wrap { display: none; }
@@ -60,17 +59,6 @@ img { display: block; }
 }
 .mobile-nav a:last-child { border-bottom: 0; }
 .mobile-nav-icon { flex: none; width: 18px; height: 18px; opacity: .6; filter: brightness(0); }
-.mobile-video {
-  display: flex; align-items: center; justify-content: center; height: 44px; margin: 0 4px; border-radius: 14px; background: #eef4ff; color: #0166ff;
-  font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.5px;
-}
-/* Language choice inside the menu is for phones, where the globe is hidden. */
-.mobile-langs { display: none; gap: 6px; margin: 0 4px; padding: 4px; border-radius: 14px; background: #f2f5fa; }
-.mobile-langs button {
-  flex: 1; height: 36px; border: 0; border-radius: 10px; background: transparent;
-  font-size: 15px; line-height: 22.5px; font-weight: 500; letter-spacing: -0.15px; color: #1a1a1a;
-}
-.mobile-langs button[aria-pressed="true"] { background: #fff; color: #0166ff; }
 .head-btn.ghost { background: transparent; color: #fff; }
 
 /* ── Hero (8131:5751 + 8131:5753) ───────────────────────── */
@@ -100,7 +88,7 @@ img { display: block; }
 .h1-soft { color: rgb(255 255 255 / 60%); }
 .hero-sub { width: 653px; max-width: 100%; font-size: 17px; line-height: 25.5px; font-weight: 400; letter-spacing: -0.34px; color: #fff; }
 
-.store-form { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 420px; max-width: 100%; }
+.store-form { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 480px; max-width: 100%; }
 .store-box { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 6px 6px 16px; border-radius: 25px; background: #fff; overflow: hidden; }
 .store-field { flex: 1; display: flex; align-items: center; gap: 11px; min-width: 0; }
 .store-icon { width: 24px; height: 24px; flex: none; color: #98a3ae; }
@@ -108,7 +96,7 @@ img { display: block; }
   flex: 1; min-width: 0; height: 24px; padding: 0; border: 0; outline: 0; background: transparent;
   font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: -0.5px; color: #1a1a1a;
 }
-.store-field input::placeholder { color: #b3b3b3; }
+.store-field input::placeholder { color: var(--color-muted); }
 .store-submit {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 50px; padding: 7px 18px 7px 15px;
   border: 0; border-radius: 18px; background: transparent; color: #fff;
@@ -123,7 +111,7 @@ img { display: block; }
   position: relative; flex: none; width: 1400px; max-width: calc(100vw - 40px); aspect-ratio: 1400 / 842.949; margin-top: 57.25px;
   border-radius: 32.768px; overflow: hidden; transform: translateZ(100px) rotateX(15deg) rotateY(-20deg);
 }
-.cabinet img { width: 100%; height: 100%; object-fit: cover; border-radius: 32.768px; }
+.cabinet img { width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 32.768px; }
 .cabinet::after { content: ""; position: absolute; inset: 0; border-radius: 32.768px; background: linear-gradient(180deg, rgb(255 255 255 / 0%) 49.941%, #fff 100%); }
 
 /* ── FAQ (8131:5639) ────────────────────────────────────── */
@@ -166,11 +154,12 @@ img { display: block; }
   .footer-grid { grid-template-columns: 140px repeat(3, minmax(0, 1fr)) auto; }
 }
 @media (max-width: 1100px) {
-  .head-btn.ghost { display: none; }
+  .header-inner { grid-template-columns: auto 1fr auto; }
+  .nav { justify-self: center; gap: var(--space-12); }
+  .header .header-inner { column-gap: var(--space-8); }
 }
 @media (max-width: 900px) {
   .nav { display: none; }
-  .lang { padding: 9px; }
   .burger-wrap { display: block; }
   .header-inner { grid-template-columns: 1fr auto; }
   .hero { padding: 112px 0 40px; }
@@ -191,11 +180,12 @@ img { display: block; }
   /* Long Russian and Uzbek links wrap instead of running past the screen edge. */
   .footer-col a { white-space: normal; overflow-wrap: break-word; }
 }
+@media (max-width: 620px) {
+  .header-buttons .head-btn:not(.ghost) { display: none; }
+  .header-buttons .head-btn.ghost { padding-inline: var(--space-8); }
+}
 @media (max-width: 560px) {
   .header-inner { padding: 14px 16px; }
-  /* On phones the language moves into the burger menu, which keeps the header on one line. */
-  .lang-wrap { display: none; }
-  .mobile-langs { display: flex; }
   .hero { padding-top: 96px; }
   .hero-copy { gap: 20px; max-width: calc(100% - 32px); }
   .hero h1 { max-width: calc(100vw - 32px); font-size: 34px; line-height: 38px; }
@@ -220,10 +210,10 @@ img { display: block; }
 }
 /* Small phones (iPhone SE and similar): a smaller logo and button keep the header on one line in every language. */
 @media (max-width: 400px) {
-  .header-inner { column-gap: 12px; }
+  .header .header-inner { padding-inline: var(--space-10); column-gap: var(--space-4); }
+  .language-switch button { min-width: var(--control-sm); font-size: var(--text-caption); }
   .logo img { width: 80px; height: 29px; }
   .header-actions { gap: 4px; }
-  .lang { padding: 7px; }
   .hero h1 { font-size: 30px; line-height: 34px; }
   .chip-text { font-size: 15px; }
 }
@@ -267,7 +257,7 @@ img { display: block; }
 /* Pinned store form, "island input" (8135:1315): fixed to the bottom centre, slides up once the hero form has scrolled away.
    Dark glass with a 50px backdrop blur, white text and icons. The design's 8% black is darkened to 72% so white text reads on the white page. */
 .pinned-form {
-  position: fixed; z-index: 20; left: 50%; bottom: 24px; width: 420px; max-width: calc(100vw - 32px);
+  position: fixed; z-index: 20; left: 50%; bottom: 24px; width: 480px; max-width: calc(100vw - 32px);
   transform: translate(-50%, calc(100% + 40px)); opacity: 0; pointer-events: none; visibility: hidden;
   transition: transform .45s cubic-bezier(.2, .7, .2, 1), opacity .3s ease, visibility 0s linear .45s;
 }
@@ -366,7 +356,6 @@ html { scroll-padding-top:88px; }
 }
 .is-floating .logo img { width:80px; height:auto; }
 .is-floating .nav a { font-size:16px; }
-.is-floating .lang { padding:9px; }
 .is-floating .head-btn { height:44px; padding:0 18px; border-radius:19px; color:white; }
 .hero .store-submit.raised-btn, .market-submit.raised-btn {
   --button-base: #145edf;
@@ -380,15 +369,19 @@ html { scroll-padding-top:88px; }
 .is-floating .head-btn.ghost { padding-inline:12px; }
 .is-floating .demo-secondary { background:rgb(255 255 255 / 14%); }
 .is-floating .demo-secondary:hover { background:rgb(255 255 255 / 22%); }
-.is-floating .lang:hover { background:rgb(255 255 255 / 14%); }
 .is-floating .mobile-menu { top:calc(100% + 8px); left:0; right:0; }
 @media (max-width:900px) {
   .is-floating .header-inner { padding-inline:18px 6px; column-gap:8px; }
-  .is-floating .header-buttons { order:1; }
   .is-floating .head-btn { height:40px; border-radius:17px; padding-inline:14px; }
 }
 @media (max-width:400px) {
   .is-floating .header-inner { max-width:calc(100% - 20px); padding-left:14px; }
   .is-floating .logo img { width:68px; }
   .is-floating .head-btn { font-size:14px; padding-inline:10px; }
+}
+
+@media (max-width: 359px) {
+  .header .header-inner { column-gap: var(--space-4); padding-inline: var(--space-8); }
+  .header .logo img { width: var(--space-64); height: auto; }
+  .header .head-btn.ghost { padding-inline: var(--space-4); font-size: var(--text-label); }
 }

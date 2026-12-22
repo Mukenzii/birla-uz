@@ -23,9 +23,8 @@ const copy = {
 
 const feed = ["orders", "stock", "moreOrders", "moreStock"] as const;
 
-const timeFormat = new Intl.DateTimeFormat("en-GB", {hour:"2-digit", minute:"2-digit"});
-
 function Notifications({lang}: {lang: Lang}) {
+  const timeFormat = new Intl.DateTimeFormat(lang, {hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
   const [queue, setQueue] = useState(() => {
     const now = Date.now();
     return [-1, 0, 1, 2].map(id => ({id, sent:now - (2 - id) * 60000}));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 — 2026-12-22
+
+- Made English, Russian and Uzbek directly selectable in the landing header at all screen sizes. Sign-in stays visible on phones.
+- Matched the dashboard preview, navigation labels, page description and price formatting to the selected language. The preview uses the same sample screens as sign-in.
+- Fixed language selection after reload on translated links and when English is the browser’s first supported language. The switch keeps referral codes and section anchors intact.
+
 ## 0.18.0 — 2026-12-22
 
 - Added admin presets for 1, 3, 6 and 12 calendar months on new Standard and Business grants, inactive accounts and extensions. Custom day and month extensions remain available. Existing terms, trial rules, prices and payment records are unchanged.

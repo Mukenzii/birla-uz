@@ -5,7 +5,9 @@ import { Features } from "./features";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from "react";
 import { createRoot } from "react-dom/client";
 import type { JiggiconHandle } from "jiggicons-react";
-import Earth from "jiggicons-react/icons/earth";
+import enPreview from "../../frontend/src/finance/login/screens/en-buyouts.webp";
+import ruPreview from "../../frontend/src/finance/login/screens/ru-buyouts.webp";
+import uzPreview from "../../frontend/src/finance/login/screens/uz-buyouts.webp";
 import { Add, CartLink, ChevronDown, DataBarVerticalSearch, Dismiss, Navigation } from "./icons";
 import { COPY, LANGS, initialLang, saveLang, type Copy, type Lang } from "./i18n";
 import "./style.css";
@@ -17,6 +19,7 @@ import "./problems.css";
    Icons are animated Jiggicons. */
 
 /* Standalone previews and the integrated site share the same sign-in links. */
+const previews = { en: enPreview, ru: ruPreview, uz: uzPreview };
 const APP_URL = (import.meta.env.VITE_APP_URL || (import.meta.env.DEV ? "http://127.0.0.1:5178" : location.origin)).replace(/\/$/, "");
 const guide = (lang: Lang) => import.meta.env.VITE_GUIDE_URL
   ? import.meta.env.VITE_GUIDE_URL.replace(/\/$/, "") + "/" + lang
@@ -147,42 +150,22 @@ function NavLink({ href,label, icon }: { href: string; label: string; icon?: "ex
   );
 }
 
-/* Language menu on the globe button: English, Russian, Uzbek. Closes on choice, outside click or Escape. */
-function LangMenu() {
+function LanguageSwitch() {
   const { lang, t, setLang } = useContext(LangContext);
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    addEventListener("pointerdown", onDown);
-    addEventListener("keydown", onKey);
-    return () => { removeEventListener("pointerdown", onDown); removeEventListener("keydown", onKey); };
-  }, [open]);
   return (
-    <div className="lang-wrap" ref={ref}>
-      <button type="button" className="lang" aria-label={t.language} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Earth variant="solid" animate="none" size={24} aria-hidden="true" />
-      </button>
-      {open && (
-        <ul className="lang-menu" aria-label={t.language}>
-          {LANGS.map(([code, name]) => (
-            <li key={code}>
-              <button type="button" lang={code} aria-current={code === lang} onClick={() => { setLang(code); setOpen(false); }}>{code === "ru" && lang !== "ru" ? (lang === "en" ? "Russian" : "Ruscha") : name}</button>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="language-switch" role="group" aria-label={t.language}>
+      {LANGS.map(([code, name]) => (
+        <button key={code} type="button" lang={code} aria-label={name} title={name}
+          aria-pressed={code === lang} onClick={() => setLang(code)}>
+          {code.toUpperCase()}
+        </button>
+      ))}
     </div>
   );
 }
 
-/* Burger menu for tablets and phones (≤900px), where the header has no room for the navigation.
-   Holds the same links as the desktop nav, the video button and, on phones, the language choice.
-   Closes on a link, outside click or Escape. */
 function MobileMenu() {
-  const { lang, t, setLang } = useContext(LangContext);
+  const { lang, t } = useContext(LangContext);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -208,12 +191,6 @@ function MobileMenu() {
             <a href="#faq" onClick={close}>{t.faqTitle}</a>
             <a href="#audit" onClick={close}>{t.analyse}</a>
           </nav>
-          <a className="mobile-video" href={appLink(lang)} onClick={close}>{t.video}</a>
-          <div className="mobile-langs" role="group" aria-label={t.language}>
-            {LANGS.map(([code, name]) => (
-              <button key={code} type="button" lang={code} aria-pressed={code === lang} onClick={() => { setLang(code); close(); }}>{code === "ru" && lang !== "ru" ? (lang === "en" ? "Russian" : "Ruscha") : name}</button>
-            ))}
-          </div>
         </div>
       )}
     </div>
@@ -236,12 +213,12 @@ function Header() {
         <a href="#top" className="logo" aria-label="Birla">
           <img src={import.meta.env.BASE_URL+"assets/birla-white.svg"} alt="" width={100} height={36} />
         </a>
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label={t.menu}>
           <NavLink href={guide(lang)} label={t.nav.guide} icon="external" />
           <NavLink href="#faq" label={t.faqTitle} />
         </nav>
         <div className="header-actions">
-          <LangMenu />
+          <LanguageSwitch />
           <div className="header-buttons">
             <a className="head-btn ghost" href={appLink(lang)}>{t.video}</a>
             <a className={floating ? "head-btn demo-secondary" : "head-btn solid"} href="#audit">{t.analyse}</a>
@@ -313,7 +290,7 @@ function Hero({ store, formRef }: { store: StoreValue; formRef: RefObject<HTMLDi
       </div>
       <div className="cabinet-rise">
         <div className="cabinet" ref={cabinet}>
-          <img src={import.meta.env.BASE_URL+"assets/hero-cabinet.png"} alt={t.cabinetAlt} width={3418} height={2058} decoding="async" fetchPriority="high" />
+          <img src={previews[lang]} alt={t.cabinetAlt} width={3840} height={2880} decoding="async" fetchPriority="high" />
         </div>
       </div>
     </section>
@@ -488,10 +465,17 @@ function Landing() {
   const [lang, setLangState] = useState<Lang>(initialLang);
   useScrollReveals(lang);
   const t = COPY[lang];
-  const setLang = (l: Lang) => { setLangState(l); saveLang(l); };
+  const setLang = (next: Lang) => {
+    const url = new URL(location.href);
+    url.searchParams.set("lang", next);
+    history.replaceState(history.state, "", url);
+    saveLang(next);
+    setLangState(next);
+  };
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title = t.title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", t.sub);
   }, [lang, t]);
   const [value, setValue] = useState("");
   const store = { value, setValue };

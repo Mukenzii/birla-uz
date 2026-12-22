@@ -57,7 +57,7 @@ export const COPY: Record<Lang, Copy> = {
     storeLabel: "Store name or link",
     analyse: "Get a free analysis",
     storeError: "Enter your store name or link",
-    cabinetAlt: "Buyouts and profit page of the Birla cabinet",
+    cabinetAlt: "Sales and profit in Birla",
     problems: {
       title: "Sound familiar?",
       profit: ["Sales are up. What about profit?", "Revenue is easy to see. To find out what you kept, you still have to subtract product costs, fees and shipping"],
@@ -90,7 +90,7 @@ export const COPY: Record<Lang, Copy> = {
       ["Why is my payout different from my profit?", "Uzum deducts fees and shipping from your sales. To see what you earned, enter your product costs. Birla also accounts for estimated tax."],
       ["How do I compare my figures with Uzum?", "Select the same store and dates in both reports. Use completed sales for the comparison, since some orders are cancelled or returned."],
       ["What can I use for free?", "You can check a store for free using its public link. You can also try Birla for 3 days with one Uzum store. No card required."],
-      ["How many stores does the subscription cover?", "The monthly price includes up to three stores. From the fourth store onward, you pay an extra 50 000 sum per store each month."],
+      ["How many stores does the subscription cover?", "The monthly price includes up to three stores. From the fourth store onward, you pay an extra 50,000 sum per store each month."],
       ["Will I be charged when the trial ends?", "No. To keep using Birla, submit a payment request via Telegram. There are no automatic charges."],
     ],
     more: "Learn more",
@@ -120,7 +120,7 @@ export const COPY: Record<Lang, Copy> = {
     storeLabel: "Название или ссылка",
     analyse: "Бесплатный анализ",
     storeError: "Введите название или ссылку",
-    cabinetAlt: "Страница «Выкупы и прибыль» в кабинете Birla",
+    cabinetAlt: "Страница «Продажи и прибыль» в кабинете Birla",
     problems: {
       title: "Знакомая ситуация?",
       profit: ["Продажи растут, а прибыль?", "Выручку видно сразу. Чтобы понять, сколько осталось, нужно вычесть себестоимость, комиссию и логистику"],
@@ -183,7 +183,7 @@ export const COPY: Record<Lang, Copy> = {
     storeLabel: "Nomi yoki havola",
     analyse: "Bepul tahlil",
     storeError: "Do‘kon nomi yoki havolasini kiriting",
-    cabinetAlt: "Birla kabinetidagi «Xaridlar va foyda» sahifasi",
+    cabinetAlt: "Birla kabinetidagi «Sotuvlar va foyda» sahifasi",
     problems: {
       title: "Tanish holatmi?",
       profit: ["Sotuvlar oshdi, foyda-chi?", "Tushum darrov ko‘rinadi. Qancha foyda qolganini bilish uchun tannarx, komissiya va logistika xarajatlarini ayirish kerak"],
@@ -234,18 +234,29 @@ export const COPY: Record<Lang, Copy> = {
 
 const STORAGE_KEY = "birla.landing.lang";
 
-/* Saved choice first, then the browser's languages, then English. */
+function supported(code: string | null): code is Lang {
+  return code === "en" || code === "ru" || code === "uz";
+}
+
 export function initialLang(): Lang {
-  const saved = new URLSearchParams(location.search).get("lang") || localStorage.getItem("birla.language") || localStorage.getItem(STORAGE_KEY);
-  if (saved === "en" || saved === "ru" || saved === "uz") return saved;
-  for (const l of navigator.languages ?? [navigator.language]) {
-    const code = l.slice(0, 2).toLowerCase();
-    if (code === "ru" || code === "uz") return code;
+  const requested = new URLSearchParams(location.search).get("lang");
+  if (supported(requested)) return requested;
+  try {
+    for (const key of ["birla.language", STORAGE_KEY]) {
+      const saved = localStorage.getItem(key);
+      if (supported(saved)) return saved;
+    }
+  } catch { /* Storage can be blocked in private browsing. */ }
+  for (const tag of navigator.languages ?? [navigator.language]) {
+    const code = tag.split("-")[0].toLowerCase();
+    if (supported(code)) return code;
   }
   return "en";
 }
 
 export function saveLang(lang: Lang) {
-  localStorage.setItem(STORAGE_KEY, lang);
-  localStorage.setItem("birla.language",lang);
+  try {
+    localStorage.setItem("birla.language", lang);
+    localStorage.setItem(STORAGE_KEY, lang);
+  } catch { /* The URL still carries the choice through reload and sign-in. */ }
 }
